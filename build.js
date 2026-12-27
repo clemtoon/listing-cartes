@@ -1,51 +1,51 @@
-// node build.js [ancien.csv] : télécharge les cartes, écrit index.html et catalogue.csv
+// node build.js : vérifie core.js sur tout le catalogue (cartes.js), puis écrit index.html
 const fs = require('fs'), assert = require('assert');
-const core = fs.readFileSync('core.js', 'utf8');
-const { ligne, csv, chercher, produitWhatnot, SETS_WHATNOT, RARETES_WHATNOT } = new Function(core + 'return { ligne, csv, chercher, produitWhatnot, SETS_WHATNOT, RARETES_WHATNOT };')();
+const core = fs.readFileSync('core.js', 'utf8'), catalogue = fs.readFileSync('cartes.js', 'utf8');
+const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre } =
+  new Function(catalogue + core + 'return { CARTES: deplier(CATALOGUE), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre };')();
+const fr = CARTES.filter(c => c.l === 'fr'), ja = CARTES.filter(c => c.l === 'ja');
+const trouve = (cartes, q) => chercher(cartes, q).map(c => c.c + ' ' + c.i);
 
-const SETS = [['base1','BASE'],['base2','JUNGLE'],['base3','FOSSIL'],['base5','ROCKET'],['neo1','NEOGEN'],['neo2','NEODIS'],['neo3','NEOREV'],['neo4','NEODES']];
-const CORRECTIONS = { 'Élector': 'Électhor' };
-const get = async u => { const r = await fetch('https://api.tcgdex.net/v2/fr/' + u); assert(r.ok, u + ' ' + r.status); return r.json(); };
+// Catalogue
+assert(fr.length > 20000 && ja.length > 13000, `catalogue incomplet : ${fr.length} FR, ${ja.length} JAP`);
+assert(CARTES.every(c => c.n && c.i && c.s));
+assert.strictEqual(new Set(CARTES.map(c => sku(c, ''))).size, CARTES.length, 'deux cartes ont le même SKU');
+for (const c of CARTES) for (const v of ['', 'ed1', 'rev']) { const l = ligne(c, v); assert(l.length === HEADER.length && !/undefined|null|NaN/.test(l.join()), l.join()); }
 
-(async () => {
-  const cartes = [];
-  for (const [id, code] of SETS) {
-    const set = await get('sets/' + id);
-    for (let k = 0; k < set.cards.length; k += 10) {
-      cartes.push(...await Promise.all(set.cards.slice(k, k + 10).map(async x => {
-        const d = await get('cards/' + x.id);
-        return { n: CORRECTIONS[d.name] || d.name, s: set.name, c: code, i: +d.localId, t: set.cardCount.official, h: d.variants.holo && !d.variants.normal, img: d.image, r: d.rarity };
-      })));
-    }
-    console.log(set.name, set.cards.length, 'cartes,', cartes.filter(c => c.c === code && c.h).length, 'holo');
-  }
+// Recherche
+const ecto = chercher(fr, 'ectoplasma fos');
+assert.deepStrictEqual(ecto.map(c => [c.i, c.h]), [['5', true], ['20', false]]);
+assert(chercher(fr, 'ELECTHOR').length >= 2);
+assert.deepStrictEqual(trouve(ja, 'sv2a 6'), ['SV2a 006']);
+assert.deepStrictEqual(trouve(ja, 'dracaufeu 006/165'), ['SV2a 006']);
+assert.deepStrictEqual(trouve(ja, 'リザードンex sv2a 6'), ['SV2a 006']);
+assert.deepStrictEqual(trouve(fr, 'dracaufeu 151 6'), ['sv03.5 006']);
+assert.deepStrictEqual(trouve(fr, 'tg12/tg30 astres'), ['swsh10tg TG12']);
 
-  const ecto = chercher(cartes, 'ectoplasma fos');
-  assert.deepStrictEqual(ecto.map(c => [c.i, c.h]), [[5, true], [20, false]]);
-  assert(chercher(cartes, 'ELECTHOR').length >= 2);
-  const { tarif } = new Function(core + 'return { tarif };')();
-  assert.deepStrictEqual([tarif(ecto[0], false), tarif(ecto[0], true), tarif(ecto[1], true), tarif(ecto[1], false)], [15, 15, 5, 3]);
-  assert(ligne(ecto[0], true)[3].includes('\nLangue : Français · Rareté : Rare Holo · Ensemble : Fossile\n'));
-  assert(!ligne({ ...ecto[1], r: undefined }, false)[3].includes('Rareté'));
-  const pw = produitWhatnot(ligne(ecto[0], true, 15, ['https://i.ibb.co/a.jpg', 'https://i.ibb.co/b.jpg']), cartes);
-  assert(pw.sku === 'PKM-FOSSIL-ED1-005' && pw.prix === '15' && pw.photos.length === 2);
-  assert(JSON.stringify(pw.attributs) === JSON.stringify([{ id: '936', value: 'Fossil' }, { id: '937', value: 'French' }, { id: '893', value: 'Card' }, { id: '894', value: 'Rare' }, { id: '197', value: '05/62' }]), JSON.stringify(pw.attributs));
-  assert(cartes.every(c => SETS_WHATNOT[c.c] && RARETES_WHATNOT[c.r]), 'set ou rareté sans équivalent Whatnot');
-  assert(csv([['a,b', 'c"d']]).includes('"a,b","c""d"'));
+// Numéros, prix, lignes CSV
+const carte = (c, i) => CARTES.find(x => x.c === c && x.i === i);
+assert.deepStrictEqual([['base3', '5'], ['swsh10tg', 'TG12'], ['g1', 'RC5'], ['SV2a', '006'], ['smp', 'SM01']].map(([c, i]) => numero(carte(c, i))), ['05/62', 'TG12/TG30', 'RC5', '006/165', 'SM01']);
+assert.deepStrictEqual([tarif(ecto[0], ''), tarif(ecto[0], 'ed1'), tarif(ecto[1], 'ed1'), tarif(ecto[1], '')], [15, 15, 5, 3]);
+const l = ligne(ecto[0], 'ed1');
+assert.strictEqual(l[2], 'Ectoplasma 05/62 - Fossile - EDITION 1');
+assert.strictEqual(l[12], 'PKM-FR-BASE3-ED1-5');
+assert(l[3].includes('\nLangue : Français · Rareté : Rare Holo · Ensemble : Fossile\n'));
+assert(!ligne({ ...ecto[1], r: '' }, '')[3].includes('Rareté'));
+const j = ligne(carte('SV2a', '006'), '');
+assert.strictEqual(j[2], 'Dracaufeu ex 006/165 - SV2a Pokémon Card 151 - JAP');
+assert(j[3].includes('(リザードンex)') && j[3].includes('Langue : Japonais · Rareté : Double rare'));
+assert(csv([['a,b', 'c"d']]).includes('"a,b","c""d"'));
 
-  if (process.argv[2]) { // les lignes ED1 doivent redonner l'ancien CSV
-    const anciennes = fs.readFileSync(process.argv[2], 'utf8').trim().split(/\r?\n/).slice(1);
-    const neuves = new Map(cartes.map(c => ligne(c, true, 5)).map(l => [l[12], l.join(',')]));
-    const diff = anciennes.filter(a => neuves.get(a.split(',')[12]) !== a);
-    console.log('ancien CSV :', anciennes.length, 'lignes,', diff.length, 'différentes', diff.map(a => a.split(',')[2]));
-  }
+// Carte saisie à la main, et liste enregistrée par l'ancienne version (lignes CSV seules)
+assert.strictEqual(ligne(carteManuelle('ja', 'Dialga', 'DP1 Space-Time', ' 012 / 080'), 'ed1')[2], 'Dialga 012/080 - DP1 Space-Time - EDITION 1 - JAP');
+assert.strictEqual(ligne(carteManuelle('fr', 'Mew', 'Promo', '8'), '')[12], 'PKM-FR-PROMO-8');
+const { c, v } = reprendre(['', '', 'Ectoplasma 05/62 - Fossile - EDITION 1', 'Rareté : Rare Holo']);
+assert.deepStrictEqual([c.n, numero(c), c.s, c.h, v], ['Ectoplasma', '05/62', 'Fossile', true, 'ed1']);
 
-  const html = fs.readFileSync('template.html', 'utf8')
-    .replace('/*CORE*/', () => core)
-    .replace("/*VERSION*/'dev'", () => JSON.stringify(new Date().toISOString()))
-    .replace('/*CARTES*/[]', () => JSON.stringify(cartes).replace(/</g, '\\u003c'));
-  fs.writeFileSync('index.html', html);
-  fs.writeFileSync('catalogue.csv', csv(cartes.flatMap(c => [ligne(c, true), ligne(c, false)])));
-  console.log('raretés', JSON.stringify(cartes.reduce((o, c) => (o[(c.h ? 'holo:' : '') + c.r] = (o[(c.h ? 'holo:' : '') + c.r] || 0) + 1, o), {})));
-  console.log('OK', cartes.length, 'cartes,', cartes.length * 2, 'lignes');
-})();
+// ?v= : l'iPhone recharge cartes.js quand il change
+const empreinte = require('crypto').createHash('sha256').update(catalogue).digest('hex').slice(0, 8);
+fs.writeFileSync('index.html', fs.readFileSync('template.html', 'utf8')
+  .replace('/*CORE*/', () => core)
+  .replace('src="cartes.js"', `src="cartes.js?v=${empreinte}"`)
+  .replace("/*VERSION*/'dev'", () => JSON.stringify(new Date().toISOString())));
+console.log('OK', fr.length, 'cartes FR,', ja.length, 'cartes JAP');

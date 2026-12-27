@@ -1,5 +1,5 @@
 // node tests/en-ligne.js : attend que le site serve exactement les fichiers d'ici (6 min au plus), puis vérifie que les fichiers internes n'y sont pas
-const { lire } = require('./outils.js'), U = 'https://easylist.pokegrapplercorp.workers.dev/';
+const fs = require('fs'), path = require('path'), lire = f => fs.readFileSync(path.join(__dirname, '..', f)), U = 'https://easylist.pokegrapplercorp.workers.dev/';
 const servis = (lire('.assetsignore') + '').split('\n').filter(l => l[0] === '!').map(l => l.slice(1));
 const pareil = async f => { const r = await fetch(U + f.replace(/(index)?\.html$/, ''), { signal: AbortSignal.timeout(20000) }); return r.ok && Buffer.from(await r.arrayBuffer()).equals(lire(f)); };
 (async () => {

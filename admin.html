@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2233d6">
+<title>EasyList admin</title>
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<style>
+:root { color-scheme: light dark; --bleu: #2233d6; --barre: #2233d6; --lien: #2233d6; --fond: #fff; --encre: #11132b; --doux: #5b5f7d; --trait: #e3e5f0; --creux: #eff0f8; --rouge: #c4283c; --vert: #13795b; --bord: max(16px, (100% - 60rem) / 2); }
+@media (prefers-color-scheme: dark) { :root { --barre: #7d8aff; --lien: #a5afff; --fond: #14151d; --encre: #f3f4fb; --doux: #a4a8c3; --trait: #2b2d3d; --creux: #232533; --rouge: #ff7b8a; --vert: #6fd6b0; } }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.4 Archivo, -apple-system, system-ui, sans-serif; }
+button, input { font: inherit; color: inherit; } button { cursor: pointer; border: 0; background: none; } button:disabled { opacity: .5; }
+:focus-visible { outline: 3px solid #ffe03a; outline-offset: 2px; box-shadow: 0 0 0 2px var(--encre); }
+h1, h2, dd { font-stretch: 118%; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; margin: 0; }
+h1 { font-size: 30px; } h2 { font-size: 24px; } ul { list-style: none; margin: 0; padding: 0; }
+.champ { background: var(--bleu); color: #fff; padding: calc(20px + env(safe-area-inset-top)) var(--bord) 24px; }
+.haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 20px 16px; margin: 24px 0 0; } dl div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+dt { color: #d5d9ff; font-size: 14px; } dd { font-size: 42px; } dd small { font-size: 18px; letter-spacing: 0; }
+section { padding: 28px var(--bord) 4px; }
+.doux { color: var(--doux); } .petit { font-size: 14px; }
+.plein, .leger { font-weight: 700; border-radius: 12px; padding: 0 16px; min-height: 46px; } .plein { background: var(--bleu); color: #fff; } .leger { background: var(--creux); } .champ .leger { background: #1a27ad; color: #fff; } .danger { color: var(--rouge); }
+input { background: var(--fond); border: 1.5px solid var(--trait); border-radius: 12px; padding: 0 14px; min-height: 48px; width: 100%; font-size: 16px; } input::placeholder { color: var(--doux); opacity: 1; }
+#creer { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 14px; }
+#acces { background: var(--creux); border-radius: 14px; padding: 16px; margin-top: 14px; } #acces pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 8px 0 14px; }
+#testeurs li { border-top: 1.5px solid var(--trait); padding: 18px 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px 20px; align-items: end; } #testeurs { margin-top: 16px; }
+#testeurs b { font-size: 20px; font-weight: 750; display: block; overflow-wrap: anywhere; } .coupe b { text-decoration: line-through; color: var(--doux); }
+.jours { display: flex; align-items: flex-end; gap: 2px; height: 56px; border-bottom: 1.5px solid var(--trait); position: relative; }
+.jours i { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; } .jours i::before { content: ""; width: 100%; max-width: 20px; height: var(--h); background: var(--barre); border-radius: 4px 4px 0 0; } .jours i:hover::before { opacity: .7; }
+.actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; } .actions .leger { padding: 0 12px; font-size: 15px; }
+#bulle { position: fixed; z-index: 2; background: #11132b; color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 14px; pointer-events: none; transform: translate(-50%, -120%); white-space: nowrap; }
+#retours li, #erreurs li { border-top: 1.5px solid var(--trait); padding: 16px 0; } #retours, #erreurs { margin-top: 14px; } #retours p { margin: 4px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; } #erreurs li { padding: 10px 0; overflow-wrap: anywhere; }
+.fait { opacity: .6; }
+.dehors > :not(#connexion, #msg), body:not(.dehors) > #connexion { display: none !important; }
+#connexion { min-height: 100dvh; background: var(--bleu); color: #fff; padding: 18vh max(16px, (100% - 26rem) / 2) 32px; } #connexion form { display: grid; gap: 12px; } #connexion input { background: #fff; color: #11132b; border: 0; } #connexion .plein { background: #11132b; }
+#msg { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 32rem; margin: 0 auto; z-index: 3; background: #11132b; color: #fff; border: 1.5px solid #ffffff40; border-radius: 12px; padding: 13px 16px; font-weight: 600; } #msg:empty { display: none; }
+</style>
+</head>
+<body>
+<main id="connexion"><form id="connexion-form">
+  <h1>EasyList admin</h1>
+  <input id="identifiant" placeholder="Identifiant" aria-label="Identifiant" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+  <input id="mdp" type="password" placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="current-password" required>
+  <button class="plein" id="connecter">Se connecter</button>
+</form></main>
+
+<header class="champ">
+  <div class="haut"><h1>Bêta&#8209;testeurs</h1><button class="leger" id="actualiser">Actualiser</button></div>
+  <dl id="chiffres"></dl>
+</header>
+<section><h2>Inviter</h2>
+  <form id="creer"><input id="nouveau" placeholder="Identifiant, comme jean" aria-label="Identifiant du testeur" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" required pattern="[A-Za-z0-9_\-]{2,30}" title="2 à 30 lettres sans accent, chiffres, - ou _">
+    <input id="livraison" placeholder="Profil de livraison (facultatif)" aria-label="Profil de livraison Whatnot, facultatif" autocomplete="off"><button class="plein">Créer l’accès</button></form>
+  <div id="acces" role="status" hidden><b id="acces-titre"></b> <span class="petit doux">Le mot de passe ne sera plus affiché ensuite.</span><pre id="message"></pre><button class="plein" id="copier">Copier le message</button></div>
+</section>
+<section><h2>Testeurs</h2><ul id="testeurs"></ul></section>
+<section><h2 id="titre-retours">Retours</h2><ul id="retours"></ul></section>
+<section style="padding-bottom:48px"><h2>Erreurs, 14 derniers jours</h2><ul id="erreurs"></ul></section>
+<div id="bulle" hidden></div>
+<p id="msg" role="alert" style="margin-block:0"></p>
+
+<script src="session.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
+function dire(texte, ms = 5000) { $('msg').textContent = texte; setTimeout(() => $('msg').textContent === texte && ($('msg').textContent = ''), ms); }
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`, somme = t => t.reduce((a, b) => a + b, 0);
+const quand = d => new Date(d).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function depuis(d) {
+  if (!d) return 'Jamais venu';
+  const h = (Date.now() - new Date(d)) / 3600000;
+  return 'Vu ' + (h < 1 ? 'il y a moins d’1 h' : h < 24 ? `il y a ${Math.floor(h)} h` : h < 48 ? 'il y a 1 jour' : `il y a ${Math.floor(h / 24)} jours`);
+}
+// Lance une action, montre l'erreur s'il y en a une, puis relit tout
+const agir = async (bouton, f) => { bouton.disabled = true; try { await f(); await charger(); } catch (e) { dire(e.message); } bouton.disabled = false; };
+
+function inviter(nom, mdp) {
+  $('acces-titre').textContent = `Accès de ${nom} prêt.`;
+  $('message').textContent = `Salut ! Voici ton accès à la bêta d’EasyList, pour lister tes cartes Pokémon sur Whatnot depuis ton téléphone :\n\n${new URL('.', location.href)}\nIdentifiant : ${nom}\nMot de passe : ${mdp}\n\nOuvre le lien dans Safari ou Chrome, puis ajoute-le à ton écran d’accueil. Un souci ou une idée ? Écris-moi dans l’onglet Retours de l’app.`;
+  $('acces').hidden = false; $('acces').scrollIntoView({ block: 'center' });
+}
+$('copier').onclick = () => navigator.clipboard.writeText($('message').textContent).then(() => dire('Message copié', 2500), () => dire('Copie refusée : sélectionne le texte à la main'));
+
+const chiffre = (nom, valeur, unite = '') => el('div', {}, el('dt', { textContent: nom }), el('dd', {}, String(valeur), el('small', { textContent: unite })));
+
+async function charger() {
+  if (!session) return;
+  const [t, retours] = await Promise.all([base('POST', 'rpc/admin_tableau', {}), base('GET', 'retours?order=traite,quand.desc')]);
+  const noms = Object.fromEntries(t.testeurs.map(x => [x.id, x.nom])), invites = t.testeurs.filter(x => !x.admin), aTraiter = retours.filter(x => !x.traite).length;
+  // Les chiffres du haut ne comptent que les testeurs, pas l'administrateur
+  $('chiffres').replaceChildren(
+    chiffre('actifs sur 7 jours', invites.filter(x => x.vu && Date.now() - new Date(x.vu) < 604800000).length, ` sur ${invites.length}`),
+    chiffre('cartes sur 7 jours', somme(invites.flatMap(x => x.jours.slice(-7)))),
+    chiffre('exports sur 7 jours', somme(invites.map(x => x.exports7))),
+    chiffre('retours à traiter', aTraiter),
+    chiffre('des photos gratuites (1 Go)', Math.ceil(t.octets / 1e9 * 100), ' %'));
+
+  const max = Math.max(1, ...t.testeurs.flatMap(x => x.jours)); // même échelle pour tous
+  $('testeurs').replaceChildren(...t.testeurs.map(x => {
+    const jours = el('div', { className: 'jours', role: 'img', ariaLabel: `Cartes ajoutées par jour sur 14 jours : ${x.jours.join(', ')}` }, ...x.jours.map((n, i) => {
+      const b = el('i'), d = new Date(Date.now() - (13 - i) * 86400000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' });
+      b.style.setProperty('--h', n ? Math.max(6, n / max * 100) + '%' : '0');
+      b.onpointerenter = () => { const r = b.getBoundingClientRect(); $('bulle').textContent = `${d} : ${pluriel(n, 'carte')}`; $('bulle').style.left = Math.min(innerWidth - 75, Math.max(75, r.x + r.width / 2)) + 'px'; $('bulle').style.top = r.y + 'px'; $('bulle').hidden = false; };
+      b.onpointerleave = () => { $('bulle').hidden = true; };
+      return b;
+    }));
+    const mdp = el('button', { className: 'leger', textContent: 'Nouveau mot de passe', onclick: () => confirm(`Nouveau mot de passe pour ${x.nom} ? L’ancien ne marchera plus et ses téléphones seront déconnectés.`) && agir(mdp, async () => inviter(x.nom, await base('POST', 'rpc/admin_mdp', { testeur: x.id }))) });
+    const acces = el('button', { className: 'leger' + (x.coupe ? '' : ' danger'), textContent: x.coupe ? 'Rendre l’accès' : 'Couper l’accès', onclick: () => (x.coupe || confirm(`Couper l’accès de ${x.nom} ? Ses données sont gardées et tu pourras le rendre.`)) && agir(acces, () => base('POST', 'rpc/admin_acces', { testeur: x.id, ouvert: x.coupe })) });
+    return el('li', { className: x.coupe ? 'coupe' : '' },
+      el('div', {}, el('b', { textContent: x.nom }), el('span', { className: 'petit doux', textContent: [x.admin && 'Administrateur', x.coupe && 'Accès coupé', depuis(x.vu)].filter(Boolean).join(' · ') }), el('br'),
+        el('span', { className: 'petit', textContent: `${pluriel(x.cartes, 'carte')}, ${pluriel(x.exports, 'export')}` }), x.livraison ? el('span', { className: 'petit doux', textContent: ` · ${x.livraison}` }) : ''),
+      el('div', {}, jours, el('span', { className: 'petit doux', textContent: 'Cartes par jour, 14 jours' })),
+      x.admin ? '' : el('div', { className: 'actions' }, mdp, acces));
+  }));
+
+  $('titre-retours').textContent = aTraiter ? `Retours, ${aTraiter} à traiter` : 'Retours';
+  $('retours').replaceChildren(...retours.length ? retours.map(x => {
+    const b = el('button', { className: 'leger', textContent: x.traite ? 'Remettre à traiter' : 'Marquer traité', onclick: () => agir(b, () => base('PATCH', `retours?id=eq.${x.id}`, { traite: !x.traite })) });
+    return el('li', { className: x.traite ? 'fait' : '' }, el('b', { textContent: { probleme: 'Problème', idee: 'Idée' }[x.genre] }), el('span', { className: 'petit doux', textContent: ` · ${noms[x.qui] || 'ancien testeur'} · ${quand(x.quand)}` }),
+      el('p', { textContent: x.texte }), el('details', { className: 'petit doux', style: 'margin-bottom:10px' }, el('summary', { textContent: 'Téléphone utilisé' }), x.contexte || 'inconnu'), b);
+  }) : [el('li', { className: 'doux', textContent: 'Aucun retour pour l’instant.' })]);
+  $('erreurs').replaceChildren(...t.erreurs.length ? t.erreurs.map(x => el('li', { className: 'petit' }, el('b', { textContent: x.qui }), ` · ${quand(x.quand)} · ${x.detail}`)) : [el('li', { className: 'doux', textContent: 'Aucune erreur.' })]);
+}
+
+$('creer').onsubmit = e => { e.preventDefault(); agir(e.submitter, async () => { const nom = $('nouveau').value.trim().toLowerCase(); inviter(nom, await base('POST', 'rpc/admin_creer', { identifiant: nom, livraison: $('livraison').value })); $('nouveau').value = $('livraison').value = ''; }); };
+$('actualiser').onclick = () => agir($('actualiser'), () => {});
+$('connexion-form').onsubmit = async e => {
+  e.preventDefault(); $('connecter').disabled = true;
+  try { await connecter($('identifiant').value, $('mdp').value); $('mdp').value = ''; await charger(); } catch (err) { dire(err.message); }
+  $('connecter').disabled = false;
+};
+charger().catch(e => dire(e.message));
+</script>
+</body>
+</html>

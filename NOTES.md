@@ -1,25 +1,28 @@
 # EasyList : mémo
 
 Mini app web pour lister des cartes Pokémon FR et japonaises (toutes extensions) sur Whatnot depuis un iPhone.
-En ligne : https://easylist.pokegrapplercorp.workers.dev (Cloudflare Workers, se met à jour à chaque envoi sur `main` ; `wrangler.jsonc`, et `.assetsignore` qui ne laisse passer que les 3 fichiers de l’app). Ancienne adresse, à couper : https://clemtoon.github.io/listing-cartes/ (GitHub Pages).
+En ligne : https://easylist.pokegrapplercorp.workers.dev (Cloudflare Workers, se met à jour à chaque envoi sur `main` ; `wrangler.jsonc`, et `.assetsignore` qui ne laisse passer que les fichiers listés : y ajouter tout nouveau fichier du site). Ancienne adresse, à couper : https://clemtoon.github.io/listing-cartes/ (GitHub Pages).
 Copie de `whtanot_uploader` (app Wizard FR d’origine, toujours en ligne). Même adresse github.io, donc même mémoire dans Safari : la liste est à part (clé `cartes`).
-Bêta fermée : identifiant et mot de passe donnés par Clément, demandés une fois par téléphone. Ensuite le vendeur ne règle rien : il saisit seulement son adresse mail au moment d’exporter.
+Espace admin : même adresse + `/admin`, avec le compte administrateur `clement`.
+Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de passe donnés par Clément, demandés une fois par téléphone. Ensuite le vendeur ne règle rien : il saisit seulement son adresse mail au moment d’exporter.
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
 | `core.js` | Format d'une ligne CSV Whatnot, numéro, SKU, prix auto, recherche. Partagé app + build. |
-| `template.html` | L'app (UI, caméra, envoi photos, export). `/*CORE*/` est remplacé au build. |
+| `template.html` | L'app (UI, caméra, envoi photos, export). `/*CORE*/` et `/*SESSION*/` sont remplacés au build. |
+| `session.js` | Connexion et accès à la base. Inliné dans l'app, chargé tel quel par `admin.html`. |
+| `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |
 | `catalogue.js` | `node catalogue.js` (1 min) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. À relancer à chaque nouvelle extension. |
 | `cartes.js` | Généré : les 33 585 cartes, une extension par ligne (1,5 Mo, 325 Ko compressé). Chargé par l'app. |
 | `build.js` | `node build.js` : lance les vérifications sur tout le catalogue, écrit `index.html`. |
 | `index.html` | Généré, c'est la page publiée. Ne pas modifier à la main. |
-| `comptes.sql` | Comptes des testeurs et stockage des photos (Supabase, projet `whatstock`). En tête : comment créer, couper ou rendre un accès. |
+| `comptes.sql` | Comptes, photos, suivi d’utilisation, retours et fonctions de l’admin (Supabase, projet `whatstock`). Déjà appliqué : sert de référence. |
 | `serveur.gs` | Script Google Apps Script du compte pokegrapplercorp@gmail.com : envoie le CSV par mail. Son URL va dans `SERVEUR` (`template.html`). |
 | `icone.svg` | Source de `apple-touch-icon.png` (180 px) et des icônes de `mobile/`. |
 | `mobile/` | Apps Android et iPhone (Capacitor, Node 24) : embarquent `index.html` et `cartes.js`. `npm ci && npm run sync` recopie l’app. |
-| `.github/workflows/mobile.yml` | À chaque envoi : compile les deux apps et les ouvre dans un émulateur. |
+| `.github/workflows/mobile.yml` | Lancé à la main : compile les deux apps et les ouvre dans un émulateur. |
 
 Mise à jour : modifier `core.js` / `template.html`, `node build.js`, puis committer `index.html` (et `cartes.js` s'il a changé) et pousser.
 
@@ -52,6 +55,8 @@ Pour mettre à jour sans changer l'URL : Déployer, Gérer les déploiements, Mo
 **Comptes et photos (Supabase, projet `whatstock`)** : l’identifiant devient `<identifiant>@testeur.invalid`, aucun mail ne part. Les droits (`testeur`, `livraison`) sont dans `raw_app_meta_data`, que le vendeur ne peut pas changer ; `livraison` remplace le profil de livraison du CSV. L’inscription libre reste ouverte dans Supabase mais ne donne aucun droit. Un accès coupé l’est vraiment au bout d’1 h (durée du jeton).
 Photos dans l’espace public `photos` (1 Go gratuit partagé avec whatstock, environ 3 000 photos). ImgBB abandonné : il refusait au hasard des photos envoyées depuis Google.
 
+**Suivi et retours** : l’app note ouverture, carte ajoutée, export et erreur (`noter`), le vendeur en est prévenu sur l’écran de connexion. Il n’a pas le droit de relire ce suivi. Les fonctions `admin_*` relisent le droit `admin` dans la base à chaque appel. Un nouveau mot de passe ou un accès coupé déconnecte ses téléphones.
+
 **Cotes** : `pricing.cardmarket` de la fiche TCGdex, lue à l’ouverture de la carte. Médiane de trend / avg7 / avg30 ; champs `-holo` = reverse. Toutes langues, états et éditions confondus. 87 % des cartes FR et 79 % des japonaises (échantillon de décembre 2026).
 
 **Apps mobiles** (l’app s’appelait Whatupload ; la clé de signature en garde le nom) : identifiant `app.easylist.mobile`, à ne plus changer. L’app est embarquée : une modification n’arrive chez les testeurs qu’avec une nouvelle version (augmenter `versionCode` dans `mobile/android/app/build.gradle`).
@@ -69,7 +74,7 @@ Photos dans l’espace public `photos` (1 Go gratuit partagé avec whatstock, en
 ## Préférences de l'utilisateur
 
 - Échanges en français. Usage 100 % mobile (iPhone), le plus fluide possible, rien à saisir.
-- Style moderne et neutre, clair ou sombre selon le téléphone, police du système. Reflet « holo » réservé aux cartes holo et au déclencheur. L’ancien style Game Boy est abandonné (ne plaît pas à tout le monde).
+- Style : grands champs bleu cobalt, cartes en vedette, police Archivo large, clair ou sombre selon le téléphone. Le jaune est réservé aux prix (étiquette) et au contour de sélection, le reflet « holo » aux cartes holo et au déclencheur. Pas d’allure générique ; l’ancien style Game Boy est abandonné (ne plaît pas à tout le monde).
 - Veut des choses simples et gratuites ; préfère que Claude fasse les étapes lui-même.
 
 ## Backlog = Issues GitHub

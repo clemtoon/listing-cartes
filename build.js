@@ -65,7 +65,7 @@ for (let k = 0; k < 4; k++) poster(envoi);
 assert(/trop d’envois/.test(poster(envoi).erreur));
 
 // Session : un seul renouvellement pour deux photos simultanées ; un refus déconnecte, une panne non
-const bloc = fs.readFileSync('template.html', 'utf8').match(/const SUPABASE = [^]*?(?=\n\$\('connexion-form'\))/)[0];
+const bloc = fs.readFileSync('session.js', 'utf8');
 (async () => {
   let appels = 0, statut = 200;
   const memoire = { session: JSON.stringify({ id: 'u', jeton: 'vieux', relance: 'r', fin: 0 }) };
@@ -83,6 +83,7 @@ if (process.argv[2]) fs.writeFileSync(process.argv[2], mails[0].htmlBody); // no
 const empreinte = require('crypto').createHash('sha256').update(catalogue).digest('hex').slice(0, 8);
 fs.writeFileSync('index.html', fs.readFileSync('template.html', 'utf8')
   .replace('/*CORE*/', () => core)
+  .replace('/*SESSION*/', () => bloc)
   .replace('src="cartes.js"', `src="cartes.js?v=${empreinte}"`)
   .replace("/*VERSION*/'dev'", () => JSON.stringify(new Date().toISOString())));
 console.log('OK', fr.length, 'cartes FR,', ja.length, 'cartes JAP');

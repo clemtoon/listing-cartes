@@ -1,8 +1,11 @@
 -- Comptes des bêta-testeurs et photos, dans le projet Supabase « whatstock » (déjà appliqué, ne sert qu'à recréer ailleurs).
--- Créer un compte :   select private.creer_testeur('jean');  -- renvoie le mot de passe, affiché une seule fois
---   avec un profil de livraison à lui : select private.creer_testeur('jean', 'Mon profil Whatnot');
--- Couper un accès :   update auth.users set banned_until = '2100-01-01' where email = 'jean@testeur.invalid';  -- effet en 1 h maximum ; pas 'infinity', qui fait planter Supabase
--- Le rendre :         update auth.users set banned_until = null where email = 'jean@testeur.invalid';
+-- Les comptes se gèrent dans admin.html. Rendre un compte administrateur se fait seulement ici :
+--   update auth.users set raw_app_meta_data = raw_app_meta_data || '{"admin": true}' where email = 'jean@testeur.invalid';
+-- Un accès coupé l'est vraiment au bout d'1 h (durée du jeton). Pas de banned_until = 'infinity' : il fait planter Supabase.
+
+create function private.mot_de_passe() returns text language sql set search_path = '' as
+  $$ select regexp_replace(encode(extensions.gen_random_bytes(6), 'hex'), '(.{4})(.{4})(.{4})', '\1-\2-\3') $$;
+revoke all on function private.mot_de_passe from public;
 
 -- Seul un compte marqué « testeur » ici peut envoyer des photos : s'inscrire soi-même ne donne aucun droit.
 create function private.creer_testeur(identifiant text, livraison text default null) returns text
@@ -10,7 +13,7 @@ language plpgsql set search_path = '' as $$
 declare
   _id uuid := gen_random_uuid();
   _mail text := lower(identifiant) || '@testeur.invalid';
-  _mdp text := regexp_replace(encode(extensions.gen_random_bytes(6), 'hex'), '(.{4})(.{4})(.{4})', '\1-\2-\3');
+  _mdp text := private.mot_de_passe();
 begin
   if lower(identifiant) !~ '^[a-z0-9_-]{2,30}$' then raise exception 'identifiant : 2 à 30 lettres sans accent, chiffres, - ou _'; end if;
   if exists (select from auth.users where email = _mail) then raise exception 'identifiant déjà pris'; end if;
@@ -30,3 +33,95 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 create policy "testeurs : envoi dans leur dossier" on storage.objects for insert to authenticated
   with check (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text
     and (select auth.jwt()) -> 'app_metadata' -> 'testeur' = 'true'::jsonb);
+
+-- Utilisation de l'app : écrite par les testeurs, lue seulement par admin_tableau
+create table public.evenements (
+  id bigint generated always as identity primary key,
+  qui uuid not null default auth.uid() references auth.users on delete cascade,
+  quand timestamptz not null default now(),
+  quoi text not null check (quoi in ('ouverture', 'carte', 'export', 'erreur')),
+  detail text check (char_length(detail) <= 300)
+);
+create index on public.evenements (qui, quand);
+alter table public.evenements enable row level security;
+revoke all on public.evenements from anon, authenticated;
+grant insert (quoi, detail) on public.evenements to authenticated;
+create policy "testeurs : leurs évènements" on public.evenements for insert to authenticated
+  with check (qui = (select auth.uid()) and (select auth.jwt()) -> 'app_metadata' -> 'testeur' = 'true'::jsonb);
+
+-- Retours : chacun voit les siens, l'administrateur les voit tous et les marque traités
+create table public.retours (
+  id bigint generated always as identity primary key,
+  qui uuid not null default auth.uid() references auth.users on delete cascade,
+  quand timestamptz not null default now(),
+  genre text not null check (genre in ('probleme', 'idee')),
+  texte text not null check (char_length(btrim(texte)) between 1 and 2000),
+  contexte text check (char_length(contexte) <= 300),
+  traite boolean not null default false
+);
+create index on public.retours (qui);
+alter table public.retours enable row level security;
+revoke all on public.retours from anon, authenticated;
+grant select, insert (genre, texte, contexte), update (traite) on public.retours to authenticated;
+create policy "testeurs : écrire un retour" on public.retours for insert to authenticated
+  with check (qui = (select auth.uid()) and (select auth.jwt()) -> 'app_metadata' -> 'testeur' = 'true'::jsonb);
+create policy "lire ses retours, ou tous pour l'administrateur" on public.retours for select to authenticated
+  using (qui = (select auth.uid()) or (select auth.jwt()) -> 'app_metadata' -> 'admin' = 'true'::jsonb);
+create policy "administrateur : marquer traité" on public.retours for update to authenticated
+  using ((select auth.jwt()) -> 'app_metadata' -> 'admin' = 'true'::jsonb);
+
+-- Fonctions de admin.html. Le droit est relu dans la base à chaque appel, pas dans le jeton
+create function private.exiger_admin() returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select from auth.users where id = auth.uid() and raw_app_meta_data -> 'admin' = 'true'::jsonb and coalesce(banned_until, now()) <= now()) then
+    raise exception 'réservé à l’administrateur' using errcode = '42501';
+  end if;
+end $$;
+revoke all on function private.exiger_admin from public;
+
+create function public.admin_tableau() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare _jour date := (now() at time zone 'Europe/Paris')::date;
+begin
+  perform private.exiger_admin();
+  return jsonb_build_object(
+    'octets', (select coalesce(sum((metadata ->> 'size')::bigint), 0) from storage.objects where bucket_id = 'photos'),
+    'erreurs', (select coalesce(jsonb_agg(e), '[]') from (select split_part(u.email, '@', 1) qui, v.quand, v.detail from public.evenements v join auth.users u on u.id = v.qui
+      where v.quoi = 'erreur' and v.quand > now() - interval '14 days' order by v.quand desc limit 20) e),
+    'testeurs', (select coalesce(jsonb_agg(t order by t.vu desc nulls last, t.nom), '[]') from (
+      select u.id, split_part(u.email, '@', 1) nom, u.raw_app_meta_data ->> 'livraison' livraison, u.raw_app_meta_data -> 'admin' = 'true'::jsonb admin,
+        coalesce(u.banned_until, now()) > now() coupe, max(v.quand) vu,
+        count(*) filter (where v.quoi = 'carte') cartes, count(*) filter (where v.quoi = 'export') exports,
+        count(*) filter (where v.quoi = 'export' and v.quand > now() - interval '7 days') exports7,
+        (select jsonb_agg((select count(*) from public.evenements c where c.qui = u.id and c.quoi = 'carte' and (c.quand at time zone 'Europe/Paris')::date = _jour - d) order by d desc)
+          from generate_series(0, 13) d) jours
+      from auth.users u left join public.evenements v on v.qui = u.id
+      where u.raw_app_meta_data -> 'testeur' = 'true'::jsonb group by u.id) t));
+end $$;
+
+create function public.admin_creer(identifiant text, livraison text default null) returns text language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.exiger_admin();
+  return private.creer_testeur(identifiant, nullif(btrim(livraison), ''));
+end $$;
+
+create function public.admin_acces(testeur uuid, ouvert boolean) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.exiger_admin();
+  update auth.users set banned_until = case when ouvert then null else '2100-01-01'::timestamptz end
+    where id = testeur and raw_app_meta_data -> 'testeur' = 'true'::jsonb and raw_app_meta_data -> 'admin' is null;
+  if not found then raise exception 'testeur introuvable'; end if;
+  if not ouvert then delete from auth.sessions where user_id = testeur; end if;
+end $$;
+
+create function public.admin_mdp(testeur uuid) returns text language plpgsql security definer set search_path = '' as $$
+declare _mdp text := private.mot_de_passe();
+begin
+  perform private.exiger_admin();
+  update auth.users set encrypted_password = extensions.crypt(_mdp, extensions.gen_salt('bf', 10)) where id = testeur and raw_app_meta_data -> 'testeur' = 'true'::jsonb;
+  if not found then raise exception 'testeur introuvable'; end if;
+  delete from auth.sessions where user_id = testeur;
+  return _mdp;
+end $$;
+
+revoke all on function public.admin_tableau, public.admin_creer, public.admin_acces, public.admin_mdp from public, anon;
+grant execute on function public.admin_tableau, public.admin_creer, public.admin_acces, public.admin_mdp to authenticated;

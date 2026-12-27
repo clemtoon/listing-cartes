@@ -1,6 +1,6 @@
 # Vérifie que les apps Android et iPhone se compilent et s'ouvrent sur l'écran de connexion (rien n'est distribué)
 name: Apps mobiles
-on: { push: { paths: ['mobile/**', 'index.html', '.github/workflows/mobile.yml'] } }
+on: workflow_dispatch # apps en pause pendant la bêta web : à lancer à la main
 permissions: { contents: read }
 defaults: { run: { working-directory: mobile } }
 jobs:

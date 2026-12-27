@@ -94,6 +94,9 @@ begin
     'octets', (select coalesce(sum((metadata ->> 'size')::bigint), 0) from storage.objects where bucket_id = 'photos'),
     'erreurs', (select coalesce(jsonb_agg(e), '[]') from (select split_part(u.email, '@', 1) qui, v.quand, v.detail from public.evenements v join auth.users u on u.id = v.qui
       where v.quoi = 'erreur' and v.quand > now() - interval '14 days' order by v.quand desc limit 20) e),
+    -- Cartes absentes du catalogue, saisies à la main (« [main] », voir template.html)
+    'manquantes', (select coalesce(jsonb_agg(m), '[]') from (select regexp_replace(v.detail, ' \[main\].*$', '') titre, count(*) fois from public.evenements v
+      where v.quoi = 'carte' and v.detail ~ ' \[main\]' and v.quand > now() - interval '90 days' group by 1 order by 2 desc, max(v.quand) desc limit 30) m),
     'testeurs', (select coalesce(jsonb_agg(t order by t.vu desc nulls last, t.nom), '[]') from (
       select u.id, split_part(u.email, '@', 1) nom, u.raw_app_meta_data ->> 'livraison' livraison, u.raw_app_meta_data -> 'admin' = 'true'::jsonb admin, u.raw_app_meta_data -> 'premium' = 'true'::jsonb premium,
         count(*) filter (where v.quoi = 'carte' and v.detail ~ '\[[0-3]\]$') photos, count(*) filter (where v.quoi = 'carte' and v.detail ~ '\[[1-3]\]$') reconnues,

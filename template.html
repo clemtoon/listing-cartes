@@ -846,7 +846,7 @@ $('ajouter').onclick = async () => {
   if (i < 0) liste.push(nouvelle); else liste[i] = nouvelle;
   sauver();
   if (scan) rang = propositions.indexOf(c) + 1;
-  if (!x) { noter('carte', l[2].slice(0, 290) + (rang === undefined ? '' : ` [${rang}]`)); // [1] : reconnue en 1er, [0] : cherchée à la main. Compté dans l'admin
+  if (!x) { noter('carte', l[2].slice(0, 280) + (carte.m ? ' [main]' : '') + (rang === undefined ? '' : ` [${rang}]`)); // [1] : reconnue en 1er, [0] : cherchée à la main. Compté dans l'admin
     hauteurs.liste = 0; $('q').value = ''; afficher(); }
   const annoncer = action => { dire(x ? `${c.n} est à jour` : `${c.n} est dans ta liste à ${euros(prix)}`, 3000, { signe: 'ok', action }); vibrer([10, 50, 15]); };
   if (PREMIUM && !x) { scanner(); annoncer(['Annuler', () => { liste = liste.filter(y => y.id !== nouvelle.id); sauver(); }]); return; } // carte suivante tout de suite

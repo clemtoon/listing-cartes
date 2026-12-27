@@ -366,7 +366,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes.js?v=377d1049"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-27T22:37:37.497Z";
+const VERSION = "2026-12-27T22:57:13.034Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours
@@ -1165,7 +1165,7 @@ $('ajouter').onclick = async () => {
   if (i < 0) liste.push(nouvelle); else liste[i] = nouvelle;
   sauver();
   if (scan) rang = propositions.indexOf(c) + 1;
-  if (!x) { noter('carte', l[2].slice(0, 290) + (rang === undefined ? '' : ` [${rang}]`)); // [1] : reconnue en 1er, [0] : cherchée à la main. Compté dans l'admin
+  if (!x) { noter('carte', l[2].slice(0, 280) + (carte.m ? ' [main]' : '') + (rang === undefined ? '' : ` [${rang}]`)); // [1] : reconnue en 1er, [0] : cherchée à la main. Compté dans l'admin
     hauteurs.liste = 0; $('q').value = ''; afficher(); }
   const annoncer = action => { dire(x ? `${c.n} est à jour` : `${c.n} est dans ta liste à ${euros(prix)}`, 3000, { signe: 'ok', action }); vibrer([10, 50, 15]); };
   if (PREMIUM && !x) { scanner(); annoncer(['Annuler', () => { liste = liste.filter(y => y.id !== nouvelle.id); sauver(); }]); return; } // carte suivante tout de suite

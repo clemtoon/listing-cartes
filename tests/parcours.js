@@ -62,5 +62,9 @@ lancer(async () => {
   for (let k = 0; k < 20 && !lots.some(l => l.exporte); k++) await p.waitForTimeout(250); // le lot part en ligne juste après
   dit('export', mails === 1 && lots.some(l => l.exporte && l.cartes.length === 3));
   await p.click('#mes-lots button >> nth=1'); await p.waitForFunction(() => liste.length === 3); await p.click('#vider'); await p.click('#accord-oui'); await p.waitForFunction(() => !liste.length && !$('accord').open); dit('vider la liste', true);
+  await p.click('#onglet-ajout'); await p.fill('#q', 'carte introuvable'); await p.click('#absente'); await p.fill('#s-nom', 'Mew'); await p.fill('#s-set', 'Rare'); await p.fill('#s-num', '8');
+  const note = p.waitForRequest(r => r.url().includes('/evenements') && r.postData()?.includes('[main]'), { timeout: 15000 });
+  await p.click('#saisie button'); await camera(); await p.click('#declic'); await p.waitForTimeout(600); await p.click('#declic'); await note; dit('carte saisie à la main signalée', true);
+  await p.waitForFunction(() => $('fiche').hidden);
   await p.click('#onglet-retours'); await p.fill('#texte', 'super'); await p.click('#envoyer-retour'); await p.waitForFunction(() => $('msg').textContent.includes('noté')); dit('retour envoyé', true);
 });

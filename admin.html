@@ -44,7 +44,7 @@ input { background: var(--fond); border: 1.5px solid var(--trait); border-radius
 .mdp { grid-column: 1 / -1; margin: 0; } code { font: 700 17px ui-monospace, Menlo, monospace; user-select: all; }
 .actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; } .actions .leger { padding: 0 12px; font-size: 15px; }
 #bulle { position: fixed; z-index: 2; background: #25222f; color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 14px; pointer-events: none; transform: translate(-50%, -120%); white-space: nowrap; }
-#retours li, #erreurs li { border-top: 1.5px solid var(--trait); padding: 16px 0; } #retours, #erreurs { margin-top: 14px; } #retours p { margin: 4px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; } #erreurs li { padding: 10px 0; overflow-wrap: anywhere; }
+#retours li, #erreurs li, #manquantes li { border-top: 1.5px solid var(--trait); padding: 16px 0; } #retours, #erreurs, #manquantes { margin-top: 14px; } #retours p { margin: 4px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; } #erreurs li, #manquantes li { padding: 10px 0; overflow-wrap: anywhere; }
 .fait { opacity: .6; }
 #test-reco .plein { margin: 14px 8px 0 0; } #score { margin: 12px 0 0; font-size: 17px; }
 #reco { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); background: #0b0c14; color: #fff; } #reco[open] { display: flex; flex-direction: column; gap: 12px; }
@@ -84,6 +84,7 @@ input { background: var(--fond); border: 1.5px solid var(--trait); border-radius
   <button class="plein" id="essayer">Essayer</button><button class="leger" id="effacer-score">Remettre le score à zéro</button>
 </section>
 <section><h2 id="titre-retours">Retours</h2><ul id="retours"></ul></section>
+<section><h2>Absentes du catalogue</h2><p class="doux petit" style="margin:4px 0 0">Saisies à la main ces 90 derniers jours : ce qui manque vraiment aux vendeurs.</p><ul id="manquantes"></ul></section>
 <section style="padding-bottom:48px"><h2>Erreurs, 14 derniers jours</h2><ul id="erreurs"></ul></section>
 <dialog id="reco" aria-label="Essai de reconnaissance">
   <div class="haut"><div id="langues" role="group" aria-label="Langue de la carte"><button class="leger" data-l="fr">Français</button><button class="leger" data-l="ja">Japonais</button></div><button class="leger" id="quitter">Fermer</button></div>
@@ -164,6 +165,7 @@ async function charger() {
     return el('li', { className: x.traite ? 'fait' : '' }, el('b', { textContent: { probleme: 'Problème', idee: 'Idée' }[x.genre] }), el('span', { className: 'petit doux', textContent: ` · ${noms[x.qui] || 'ancien testeur'} · ${quand(x.quand)}` }),
       el('p', { textContent: x.texte }), el('details', { className: 'petit doux', style: 'margin-bottom:10px' }, el('summary', { textContent: 'Téléphone utilisé' }), x.contexte || 'inconnu'), b);
   }) : [el('li', { className: 'doux', textContent: 'Aucun retour pour l’instant.' })]);
+  $('manquantes').replaceChildren(...t.manquantes?.length ? t.manquantes.map(x => el('li', { className: 'petit' }, el('b', { textContent: x.titre }), x.fois > 1 ? `, ${x.fois} fois` : '')) : [el('li', { className: 'doux', textContent: 'Aucune.' })]);
   $('erreurs').replaceChildren(...t.erreurs.length ? t.erreurs.map(x => el('li', { className: 'petit' }, el('b', { textContent: x.qui }), ` · ${quand(x.quand)} · ${x.detail}`)) : [el('li', { className: 'doux', textContent: 'Aucune erreur.' })]);
 }
 

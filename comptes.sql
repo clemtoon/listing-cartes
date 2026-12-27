@@ -131,7 +131,7 @@ begin
   return _mdp;
 end $$;
 
--- Efface le compte, son suivi et ses retours. Ses photos restent : ses annonces Whatnot peuvent encore s'en servir
+-- Efface le compte, ses listes, son suivi et ses retours. Ses photos restent : ses annonces Whatnot peuvent encore s'en servir
 create function public.admin_supprimer(testeur uuid) returns void language plpgsql security definer set search_path = '' as $$
 begin
   perform private.exiger_admin();
@@ -141,3 +141,24 @@ end $$;
 
 revoke all on function public.admin_tableau, public.admin_creer, public.admin_acces, public.admin_mdp, public.admin_supprimer from public, anon;
 grant execute on function public.admin_tableau, public.admin_creer, public.admin_acces, public.admin_mdp, public.admin_supprimer to authenticated;
+
+-- Listes de cartes : un seul lot en cours par compte (exporte vide), puis les lots exportés. « version » évite que deux téléphones s'écrasent (lots.js)
+create table public.lots (
+  id uuid primary key,
+  qui uuid not null default auth.uid() references auth.users on delete cascade,
+  nom text not null default '' check (char_length(nom) <= 80),
+  cartes jsonb not null check (jsonb_typeof(cartes) = 'array' and octet_length(cartes::text) < 5000000),
+  nb int generated always as (jsonb_array_length(cartes)) stored,
+  exporte timestamptz,
+  version int not null
+);
+create unique index lots_un_seul_en_cours on public.lots (qui) where exporte is null;
+create index lots_exportes on public.lots (qui, exporte desc);
+alter table public.lots enable row level security;
+revoke all on public.lots from anon, authenticated;
+grant select, insert (id, nom, cartes, exporte, version), update (nom, cartes, exporte, version) on public.lots to authenticated;
+create policy "testeurs : lire ses lots" on public.lots for select to authenticated using (qui = (select auth.uid()));
+create policy "testeurs : créer ses lots" on public.lots for insert to authenticated
+  with check (qui = (select auth.uid()) and (select auth.jwt()) -> 'app_metadata' -> 'testeur' = 'true'::jsonb);
+create policy "testeurs : modifier ses lots" on public.lots for update to authenticated
+  using (qui = (select auth.uid()) and (select auth.jwt()) -> 'app_metadata' -> 'testeur' = 'true'::jsonb) with check (qui = (select auth.uid()));

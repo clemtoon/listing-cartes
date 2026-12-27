@@ -2,7 +2,7 @@
 
 Mini app web pour lister des cartes Pokémon FR et japonaises (toutes extensions) sur Whatnot depuis un iPhone.
 En ligne : https://easylist.pokegrapplercorp.workers.dev (Cloudflare Workers, se met à jour à chaque envoi sur `main` ; `wrangler.jsonc`, et `.assetsignore` qui ne laisse passer que les fichiers listés : y ajouter tout nouveau fichier du site). Ancienne adresse, à couper : https://clemtoon.github.io/listing-cartes/ (GitHub Pages).
-Copie de `whtanot_uploader` (app Wizard FR d’origine, toujours en ligne). Même adresse github.io, donc même mémoire dans Safari : la liste est à part (clé `cartes`).
+Copie de `whtanot_uploader` (app Wizard FR d’origine, toujours en ligne). Sur l’ancienne adresse github.io, les deux apps partagent la mémoire de Safari : la clé `liste` appartient à l’ancienne, ne pas y écrire.
 Espace admin : même adresse + `/admin`, avec le compte administrateur `clement`.
 Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de passe donnés par Clément, demandés une fois par téléphone. Ensuite le vendeur ne règle rien : il saisit seulement son adresse mail au moment d’exporter.
 
@@ -11,8 +11,9 @@ Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de pas
 | Fichier | Rôle |
 |---|---|
 | `core.js` | Format d'une ligne CSV Whatnot, numéro, SKU, prix auto, recherche. Partagé app + build. |
-| `template.html` | L'app (UI, caméra, envoi photos, export). `/*CORE*/` et `/*SESSION*/` sont remplacés au build. |
+| `template.html` | L'app (UI, caméra, envoi photos, export). `/*CORE*/`, `/*SESSION*/` et `/*LOTS*/` sont remplacés au build. |
 | `session.js` | Connexion et accès à la base. Inliné dans l'app, chargé tel quel par `admin.html`. |
+| `lots.js` | Liste en cours, sauvegarde en ligne et lots exportés. Inliné dans l'app, testé dans `build.js` avec deux téléphones simulés. |
 | `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |
 | `catalogue.js` | `node catalogue.js` (quelques minutes) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. À relancer à chaque nouvelle extension. |
 | `cartes.js` | Généré : les 33 585 cartes, une extension par ligne (1,5 Mo, 325 Ko compressé). Chargé par l'app. |
@@ -57,7 +58,9 @@ Pour mettre à jour sans changer l'URL : Déployer, Gérer les déploiements, Mo
 **Comptes et photos (Supabase, projet `whatstock`)** : l’identifiant devient `<identifiant>@testeur.invalid`, aucun mail ne part. Les droits (`testeur`, `livraison`) sont dans `raw_app_meta_data`, que le vendeur ne peut pas changer ; `livraison` remplace le profil de livraison du CSV. L’inscription libre reste ouverte dans Supabase mais ne donne aucun droit. Un accès coupé l’est vraiment au bout d’1 h (durée du jeton).
 Photos dans l’espace public `photos` (1 Go gratuit partagé avec whatstock, environ 3 000 photos). ImgBB abandonné : il refusait au hasard des photos envoyées depuis Google.
 
-**Suivi et retours** : l’app note ouverture, carte ajoutée, export et erreur (`noter`), le vendeur en est prévenu sur l’écran de connexion. Il n’a pas le droit de relire ce suivi. Les fonctions `admin_*` relisent le droit `admin` dans la base à chaque appel. Un nouveau mot de passe ou un accès suspendu déconnecte ses téléphones. Les mots de passe générés sont relisibles dans l’admin (choix de Clément), rangés dans `private.mots_de_passe`. Supprimer un testeur efface son suivi et ses retours, pas ses photos.
+**Suivi et retours** : l’app note ouverture, carte ajoutée, export et erreur (`noter`), le vendeur en est prévenu sur l’écran de connexion. Il n’a pas le droit de relire ce suivi. Les fonctions `admin_*` relisent le droit `admin` dans la base à chaque appel. Un nouveau mot de passe ou un accès suspendu déconnecte ses téléphones. Les mots de passe générés sont relisibles dans l’admin (choix de Clément), rangés dans `private.mots_de_passe`. Supprimer un testeur efface ses listes, son suivi et ses retours, pas ses photos.
+
+**Listes et lots** : la liste vit sur le téléphone (mémoire `lots:<compte>`), puis part en ligne 1,5 s après chaque changement ; hors ligne, elle attend. Un seul lot en cours par compte ; exporter le range dans « Lots exportés » et vide la liste. Chaque écriture précise la version connue : si un autre téléphone a écrit entre-temps, on réunit les cartes des deux au lieu d’en écraser. Un vendeur ne voit que ses lots, l’admin ne les voit pas.
 
 **Cotes** : `pricing.cardmarket` de la fiche TCGdex, lue à l’ouverture de la carte. Médiane de trend / avg7 / avg30 ; champs `-holo` = reverse. Toutes langues, états et éditions confondus. 87 % des cartes FR et 79 % des japonaises (échantillon de décembre 2026).
 

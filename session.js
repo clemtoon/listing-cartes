@@ -29,10 +29,10 @@ async function jeton() {
   return session.jeton;
 }
 
-// Tables et fonctions de la base : base('GET', 'retours?select=*')
+// Tables et fonctions de la base : base('GET', 'retours?select=*'). Une modification rend les lignes touchées
 async function base(methode, chemin, corps) {
-  const r = await fetch(`${SUPABASE}/rest/v1/${chemin}`, { method: methode, headers: { apikey: CLE_PUBLIQUE, authorization: 'Bearer ' + await jeton(), 'content-type': 'application/json' }, body: corps && JSON.stringify(corps) });
+  const r = await fetch(`${SUPABASE}/rest/v1/${chemin}`, { method: methode, headers: { apikey: CLE_PUBLIQUE, authorization: 'Bearer ' + await jeton(), 'content-type': 'application/json', ...(methode === 'PATCH' && { prefer: 'return=representation' }) }, body: corps && JSON.stringify(corps), signal: AbortSignal.timeout(30000) });
   const t = await r.text(), j = t ? JSON.parse(t) : null;
-  if (!r.ok) throw new Error(j?.message || 'serveur indisponible (' + r.status + ')');
+  if (!r.ok) throw Object.assign(new Error(j?.message || 'serveur indisponible (' + r.status + ')'), { code: j?.code });
   return j;
 }

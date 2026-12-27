@@ -97,6 +97,7 @@ input[type=number] { -moz-appearance: textfield; } input::-webkit-inner-spin-but
 .ligne .mini { width: 78px; height: 109px; grid-row: span 2; border-radius: 6px; object-fit: cover; background: var(--creux); display: block; }
 .ligne b { display: block; font-weight: 750; font-size: 18px; line-height: 1.2; }
 .ligne .suppr { width: 44px; height: 44px; margin: -10px -10px 0 0; color: var(--doux); display: grid; place-items: center; } .ligne .suppr svg { width: 20px; }
+.ligne .mini { padding: 0; } .ligne .mini img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; } .nom { text-align: left; align-self: start; } .nom u { white-space: nowrap; text-underline-offset: 3px; }
 .bas-ligne { grid-column: 2 / 4; display: flex; align-items: center; justify-content: space-between; gap: 8px; align-self: end; }
 .cote { text-align: left; font-size: 14px; color: var(--doux); padding: 12px 0; font-variant-numeric: tabular-nums; }
 button.cote { text-decoration: underline; text-underline-offset: 3px; }
@@ -104,6 +105,7 @@ button.cote { text-decoration: underline; text-underline-offset: 3px; }
 .barre { position: fixed; left: 0; right: 0; bottom: var(--nav); padding: 14px var(--bord) 12px; background: linear-gradient(transparent, var(--fond) 30%); }
 .barre button { width: 100%; font-size: 18px; padding: 17px; }
 .vide { padding: 40px var(--bord); text-align: center; } .vide h2 { margin: 24px 0 6px; } .vide .plein { margin-top: 18px; }
+#lots { padding: 32px var(--bord) 0; } #mes-lots { margin-top: 12px; } #mes-lots li { padding: 14px 0; border-top: 1.5px solid var(--trait); } #mes-lots b { display: block; font-size: 17px; overflow-wrap: anywhere; } #mes-lots div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #mes-lots .leger { padding: 11px 14px; font-size: 15px; }
 .pochettes { display: flex; justify-content: center; gap: 12px; } .pochettes i { width: 84px; aspect-ratio: 63/88; border-radius: 9px; border: 2px dashed var(--trait); }
 
 /* Retours */
@@ -201,7 +203,7 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
 
 <main id="vue-liste" hidden>
   <header class="champ"><div class="haut"><h1>Ma liste</h1><button id="vider" class="lien">Tout supprimer</button></div>
-    <div id="somme"><div class="geant" id="total"></div><span class="doux" id="compte"></span></div></header>
+    <div id="somme"><div class="geant" id="total"></div><span class="doux" id="compte"></span><br><span class="doux petit" id="sauvegarde" role="status"></span></div></header>
   <div class="corps" id="remplie">
     <div class="taux"><p class="doux petit" id="aide-taux">Prix de départ par rapport à la cote. Les prix que tu as changés à la main ne bougent pas.</p>
       <div class="segments" id="taux" role="group" aria-labelledby="aide-taux"><button data-t="100">100 %</button><button data-t="90">90 %</button><button data-t="80">80 %</button><button data-t="50">50 %</button><button data-t="0">1 €</button></div></div>
@@ -210,6 +212,7 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
     <div class="barre"><button class="plein" id="export">Exporter le CSV</button></div>
   </div>
   <div class="vide" id="vide"><div class="pochettes" aria-hidden="true"><i></i><i></i><i></i></div><h2>Tes pochettes sont vides</h2><span class="doux">Chaque carte photographiée arrive ici.</span><br><button class="plein" id="commencer">Ajouter une carte</button></div>
+  <section id="lots" hidden><h2>Lots exportés</h2><ul id="mes-lots"></ul></section>
 </main>
 
 <main id="vue-retours" hidden>
@@ -249,7 +252,8 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
 </div></section>
 <dialog id="envoi" aria-labelledby="envoi-titre"><form id="envoi-form">
   <h2 id="envoi-titre">Recevoir le CSV</h2>
-  <p class="doux">On t’envoie le fichier à importer dans Whatnot.</p>
+  <p class="doux" id="envoi-aide"></p>
+  <input id="nom-lot" placeholder="Nom du lot" aria-label="Nom du lot" autocomplete="off" maxlength="80">
   <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="ton@email.fr" aria-label="Ton adresse mail" required maxlength="254">
   <button class="plein" id="envoyer">Envoyer</button>
   <details><summary>Que faire du fichier CSV ?</summary><ol>
@@ -265,7 +269,7 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
 <script src="cartes.js?v=377d1049"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T20:22:04.338Z";
+const VERSION = "2026-12-27T20:33:11.324Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
@@ -317,6 +321,14 @@ const tarif = (c, v) => c.h ? 15 : v === 'ed1' ? 5 : 3;
 const infos = c => ['Langue : ' + LANGUES[c.l], c.r && 'Rareté : ' + (c.h && c.r === 'Rare' ? 'Rare Holo' : c.r), 'Ensemble : ' + c.s].filter(Boolean).join(' · ');
 
 const sku = (c, v) => `PKM-${c.l}-${c.c}-${{ ed1: 'ED1-', rev: 'REV-' }[v] || ''}${c.i}`.toUpperCase();
+
+// Même carte deux fois dans la liste : SKU suivi de -2, -3…
+function skuLibre(c, v, cartes) {
+  const base = sku(c, v), pris = new Set(cartes.map(x => x.l[12]));
+  let s = base;
+  for (let n = 2; pris.has(s); n++) s = base + '-' + n;
+  return s;
+}
 
 function ligne(c, v, prix = tarif(c, v), photos = []) {
   return ['Trading Card Games', 'Cartes Pokémon',
@@ -370,11 +382,10 @@ const CARTES = deplier(CATALOGUE);
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
 let carte = null, photos = [], flux = null, variante = '', occupe = false;
+let modifiee = null, place = null; // carte de la liste en cours de correction ; emplacement de la photo retirée, à refaire
 let fiche = null, attente = null, manuel = false; // fiche TCGdex de la carte ouverte, sa promesse, prix changé à la main
 let taux = +(localStorage.getItem('taux') ?? 100); // prix de départ en % de la cote
 let langue = localStorage.getItem('langue') || 'fr';
-// « liste » appartient à l’ancienne app (même adresse github.io, donc même mémoire) : on la lit au premier lancement, on n’y écrit jamais
-let liste = JSON.parse(localStorage.getItem('cartes') || localStorage.getItem('liste') || '[]').map(reprendre); // { l: ligne CSV, c: carte, v: variante, cote: € | null (aucune) | absente (pas lue), main: prix changé à la main }
 
 // Comptes, partagés par l'app (inliné dans index.html) et admin.html. Clé publique par nature : les droits sont contrôlés par la base (comptes.sql)
 const SUPABASE = 'https://kgxxqzmpqseaukqybikt.supabase.co', CLE_PUBLIQUE = 'sb_publishable_MCrPiyRtaoLVGOaCpLfQWQ_2EeBnpuU';
@@ -407,12 +418,101 @@ async function jeton() {
   return session.jeton;
 }
 
-// Tables et fonctions de la base : base('GET', 'retours?select=*')
+// Tables et fonctions de la base : base('GET', 'retours?select=*'). Une modification rend les lignes touchées
 async function base(methode, chemin, corps) {
-  const r = await fetch(`${SUPABASE}/rest/v1/${chemin}`, { method: methode, headers: { apikey: CLE_PUBLIQUE, authorization: 'Bearer ' + await jeton(), 'content-type': 'application/json' }, body: corps && JSON.stringify(corps) });
+  const r = await fetch(`${SUPABASE}/rest/v1/${chemin}`, { method: methode, headers: { apikey: CLE_PUBLIQUE, authorization: 'Bearer ' + await jeton(), 'content-type': 'application/json', ...(methode === 'PATCH' && { prefer: 'return=representation' }) }, body: corps && JSON.stringify(corps), signal: AbortSignal.timeout(30000) });
   const t = await r.text(), j = t ? JSON.parse(t) : null;
-  if (!r.ok) throw new Error(j?.message || 'serveur indisponible (' + r.status + ')');
+  if (!r.ok) throw Object.assign(new Error(j?.message || 'serveur indisponible (' + r.status + ')'), { code: j?.code });
   return j;
+}
+
+// La liste de cartes, gardée sur le téléphone puis sauvegardée en ligne (table lots de comptes.sql). Inliné dans index.html, testé par build.js.
+// Règle : en cas de doute entre deux téléphones, on garde les cartes des deux. shortcut: une carte supprimée sur l'un peut donc revenir par l'autre
+const neuf = () => ({ id: crypto.randomUUID(), version: 0, modifs: 0 }); // version connue en ligne (0 : jamais envoyé), changements pas encore envoyés
+let liste = [], lot = neuf(), archives = []; // carte de la liste : { id, l: ligne CSV, c: carte, v: variante, cote: € | null (aucune) | absente (pas lue), main: prix changé à la main }
+let quandListeChange = () => {}, quandSauvegarde = () => {}; // branchés par l'interface
+
+const ids = cartes => new Set(cartes.map(x => x.id));
+const absentes = (cartes, de) => { const connues = ids(de); return cartes.filter(x => !connues.has(x.id)); };
+
+// Une mémoire par compte : deux vendeurs peuvent partager un téléphone
+const stocker = () => localStorage.setItem('lots:' + session.id, JSON.stringify({ liste, lot, archives }));
+function charger() {
+  if (!session) return;
+  const memoire = JSON.parse(localStorage.getItem('lots:' + session.id));
+  if (memoire) ({ liste, lot, archives } = memoire);
+  else { // liste d'avant la sauvegarde en ligne ; « liste » appartient à l'ancienne app (même adresse github.io), on n'y écrit jamais
+    liste = JSON.parse(localStorage.getItem('cartes') || localStorage.getItem('liste') || '[]').map(x => ({ id: crypto.randomUUID(), ...reprendre(x) }));
+    lot = neuf(); archives = [];
+    if (liste.length) lot.modifs = 1;
+    stocker(); localStorage.setItem('cartes', '[]');
+  }
+  quandListeChange();
+}
+
+let minuteur;
+function enregistrer() {
+  lot.modifs++; stocker(); quandSauvegarde();
+  clearTimeout(minuteur); minuteur = setTimeout(synchroniser, 1500);
+}
+
+// Range les cartes exportées dans un lot à part ; celles ajoutées entre-temps restent dans la liste
+function archiver(cartes, nom) {
+  archives.push({ id: lot.id, version: lot.version, nom, cartes, exporte: new Date().toISOString() });
+  liste = absentes(liste, cartes); lot = neuf();
+  enregistrer(); quandListeChange();
+}
+
+// Faux si un autre téléphone a écrit entre-temps
+async function ecrire(l, cartes, nom = '', exporte = null) {
+  const corps = { nom, cartes, exporte, version: l.version + 1 };
+  if (l.version) return (await base('PATCH', `lots?id=eq.${l.id}&version=eq.${l.version}&select=id`, corps)).length > 0;
+  try { await base('POST', 'lots', { id: l.id, ...corps }); return true; } catch (e) { if (e.code === '23505') return false; throw e; }
+}
+
+// Reprend la liste en ligne, en gardant ce que ce téléphone n'a pas encore envoyé
+async function tirer() {
+  const [enLigne] = await base('GET', 'lots?exporte=is.null');
+  if (enLigne ? enLigne.id === lot.id && enLigne.version === lot.version : !lot.version) return;
+  const [ancien] = lot.version && enLigne?.id !== lot.id ? await base('GET', `lots?id=eq.${lot.id}`) : [];
+  if (archives.length) return; // exporté ici pendant la lecture : la réponse est périmée
+  const miennes = absentes(liste, ancien?.exporte ? ancien.cartes : []); // sans celles exportées depuis un autre téléphone
+  liste = !enLigne ? miennes : lot.modifs ? [...absentes(enLigne.cartes, miennes), ...miennes] : enLigne.cartes;
+  lot = enLigne ? { id: enLigne.id, version: enLigne.version, modifs: lot.modifs } : { ...neuf(), modifs: miennes.length };
+  stocker(); quandListeChange();
+}
+
+async function envoyerArchive(a) {
+  if (await ecrire(a, a.cartes, a.nom, a.exporte)) return;
+  const [enLigne] = await base('GET', `lots?id=eq.${a.id}`);
+  if (enLigne?.exporte && !absentes(a.cartes, enLigne.cartes).length) return; // déjà rangé : réponse perdue, ou même export depuis un autre téléphone
+  if (enLigne && !enLigne.exporte) { // des cartes ajoutées sur un autre téléphone : elles restent dans la liste
+    const plus = absentes(absentes(enLigne.cartes, a.cartes), liste);
+    if (plus.length) { liste = [...plus, ...liste]; lot.modifs++; quandListeChange(); }
+    a.version = enLigne.version;
+  } else { a.id = crypto.randomUUID(); a.version = 0; }
+  stocker();
+  if (!await ecrire(a, a.cartes, a.nom, a.exporte)) throw new Error('liste modifiée en même temps sur un autre téléphone');
+}
+
+let enCours = false;
+async function synchroniser() {
+  if (!session || enCours) return;
+  enCours = true; clearTimeout(minuteur);
+  let echec = null;
+  try {
+    while (archives.length) { await envoyerArchive(archives[0]); archives.shift(); stocker(); }
+    if (!lot.modifs) await tirer();
+    for (let n = 0; lot.modifs && n < 3; n++) {
+      const l = lot, envoyees = l.modifs;
+      if (!await ecrire(l, liste)) await tirer();
+      else if (l === lot) { l.version++; l.modifs -= envoyees; stocker(); }
+      else archives.filter(a => a.id === l.id).forEach(a => { a.version = l.version + 1; }); // exporté pendant l'envoi
+    }
+  } catch (e) { echec = e; }
+  enCours = false;
+  if (session && (lot.modifs || archives.length)) minuteur = setTimeout(synchroniser, echec ? 30000 : 1500);
+  quandSauvegarde(echec);
 }
 
 $('connexion-form').onsubmit = async e => {
@@ -421,7 +521,7 @@ $('connexion-form').onsubmit = async e => {
   b.disabled = true; b.textContent = 'Connexion…';
   try {
     await connecter($('identifiant').value, $('mdp').value);
-    $('mdp').value = ''; $('msg').textContent = ''; ouverture();
+    $('mdp').value = ''; $('msg').textContent = ''; ouverture(); charger(); synchroniser();
   } catch (err) { dire('Connexion impossible : ' + err.message + '.', 5000); }
   b.disabled = false; b.textContent = 'Se connecter';
 };
@@ -467,7 +567,7 @@ const lireFiche = c => c.m ? Promise.resolve({}) : fetch(urlFiche(c), { signal: 
 function onglet(nom) {
   for (const v of ['ajout', 'liste', 'retours']) { $('vue-' + v).hidden = v !== nom; $('onglet-' + v).ariaCurrent = v === nom ? 'page' : null; }
   scrollTo(0, 0);
-  if (nom === 'liste') completerCotes();
+  if (nom === 'liste') { completerCotes(); mesLots(); }
   if (nom === 'retours') mesRetours();
 }
 for (const v of ['ajout', 'liste', 'retours']) $('onglet-' + v).onclick = () => onglet(v);
@@ -547,16 +647,19 @@ function titrer() {
     b.setAttribute('aria-pressed', variante === b.dataset.v);
   }
   // fiche : null = en cours de lecture, 'erreur' = pas de réseau
-  const cote = fiche && fiche !== 'erreur' ? lireCote(fiche, variante) : null;
+  const cote = fiche && fiche !== 'erreur' ? lireCote(fiche, variante) : modifiee?.v === variante ? modifiee.cote ?? null : null;
   $('cote').replaceChildren(...!fiche ? ['Lecture de la cote…'] : fiche === 'erreur' ? ['Cote indisponible.', el('br'), 'Elle sera relue dans Ma liste.']
     : cote === null ? ['Pas de cote.', el('br'), 'Fixe ton prix de départ.'] : ['Cote ', el('b', { textContent: euros(cote) }), el('br'), variante === 'ed1' ? 'toutes éditions confondues' : taux ? `départ à ${taux} % de la cote` : 'départ à 1 €']);
   if (!manuel) poserPrix(cote === null ? tarif(carte, variante) : suggerer(cote, taux));
 }
 const poserPrix = p => $('prix-fiche').replaceChildren(...champPrix(p, () => { manuel = true; }));
 
-function ouvrir(c) {
-  carte = c; photos = []; fiche = null; manuel = false;
-  if (variante === 'rev' || !c.e) variante = ''; // Édition 1 reste cochée d’une carte à l’autre
+function ouvrir(c, x = null) { // x : carte de la liste à corriger
+  carte = c; modifiee = x; place = null; fiche = null; manuel = !!x?.main;
+  photos = (x?.l.slice(13).filter(Boolean) || []).map(url => ({ url, apercu: url, envoi: Promise.resolve() }));
+  $('ajouter').textContent = x ? 'Enregistrer' : 'Ajouter';
+  if (x) { variante = x.v; poserPrix(x.l[6]); }
+  else if (variante === 'rev' || !c.e) variante = ''; // Édition 1 reste cochée d’une carte à l’autre
   titrer(); vignettes();
   attente = lireFiche(c).catch(() => 'erreur').then(f => { if (carte === c) { fiche = f; titrer(); } });
   $('msg').textContent = ''; $('q').blur(); $('fiche').hidden = false;
@@ -565,7 +668,7 @@ function ouvrir(c) {
 }
 
 function fermer() {
-  $('fiche').hidden = true; carte = null; photos = [];
+  $('fiche').hidden = true; carte = modifiee = null; photos = [];
   couper();
   $('msg').textContent = ''; $('q').value = ''; afficher();
 }
@@ -615,18 +718,23 @@ function nouvellePhoto(blob) {
   if (photos.length >= 8) { $('msg').textContent = '8 photos maximum.'; return; }
   const p = { blob };
   blob.then(b => { p.apercu = URL.createObjectURL(b); vignettes(); });
-  photos.push(p);
+  photos.splice(place ?? photos.length, 0, p); place = null;
   lancer(p);
-  if (photos.length === 2) $('ajouter').click(); // face puis dos : la carte part dans la liste
+  if (photos.length === 2 && !modifiee) $('ajouter').click(); // face puis dos : la carte part dans la liste
 }
 
 function vignettes() {
-  $('vignettes').replaceChildren(...photos.map((p, i) => {
-    const b = el('button', { className: p.echec ? 'echec' : '', ariaLabel: `Retirer la photo ${i + 1}`, onclick: () => { if (!occupe) { photos.splice(i, 1); vignettes(); } } });
+  const cases = photos.map((p, i) => {
+    const b = el('button', { className: p.echec ? 'echec' : '', ariaLabel: `Retirer la photo ${i + 1}`, onclick: () => { if (!occupe) { photos.splice(i, 1); place = i; vignettes(); } } });
     if (p.apercu) b.append(el('img', { src: p.apercu, alt: '' }));
     b.append(el('b', {}, p.url ? '✓ ✕' : p.echec ? '⚠ ✕' : '… ✕'));
     return b;
-  }), ...['Face', 'Dos'].slice(photos.length).map((t, i) => el('span', { className: i ? '' : 'suivante', textContent: t })));
+  });
+  const vide = i => el('span', { textContent: ['Face', 'Dos'][i] || 'Photo ' + (i + 1) });
+  if (place !== null) cases.splice(place, 0, vide(place));
+  while (cases.length < 2) cases.push(vide(cases.length));
+  cases.find(x => x.tagName === 'SPAN')?.classList.add('suivante');
+  $('vignettes').replaceChildren(...cases);
 }
 
 $('declic').onclick = () => {
@@ -644,37 +752,41 @@ $('fichiers').onchange = $('natif').onchange = e => {
 /* --- Liste et export --- */
 $('ajouter').onclick = async () => {
   if (occupe) return;
-  const c = carte, lot = photos;
+  const c = carte, x = modifiee, lotPhotos = photos;
   occupe = true; $('ajouter').disabled = true; $('ajouter').textContent = 'Envoi…'; $('msg').textContent = '';
-  lot.filter(p => p.echec).forEach(lancer);
-  await Promise.all([attente, ...lot.map(p => p.envoi)]); // la cote aussi : le prix conseillé doit être posé
-  occupe = false; $('ajouter').disabled = false; $('ajouter').textContent = 'Ajouter';
-  if (carte !== c || photos !== lot || lot.some(p => !p.url)) return; // annulé ou en échec
+  lotPhotos.filter(p => p.echec).forEach(lancer);
+  await Promise.all([attente, ...lotPhotos.map(p => p.envoi)]); // la cote aussi : le prix conseillé doit être posé
+  occupe = false; $('ajouter').disabled = false; $('ajouter').textContent = modifiee ? 'Enregistrer' : 'Ajouter';
+  if (carte !== c || photos !== lotPhotos || lotPhotos.some(p => !p.url)) return; // annulé ou en échec
 
   const prix = +$('prix-fiche').querySelector('input').value;
   if (!(prix >= 1)) { $('msg').textContent = 'Indique un prix.'; return; }
 
   // Ordre de prise de vue : la face (1re photo) va dans Image URL 1
-  const v = variante, l = ligne(c, v, prix, lot.map(p => p.url));
-  const base = l[12];
-  for (let n = 2; liste.some(x => x.l[12] === l[12]); n++) l[12] = base + '-' + n;
-  liste.push({ l, c, v, main: manuel, ...(fiche !== 'erreur' && { cote: lireCote(fiche, v) }) });
-  sauver(); noter('carte', l[2]);
-  addEventListener('popstate', () => dire(`${c.n} est dans ta liste à ${euros(prix)}`), { once: true }); // après fermer(), qui vide les messages
+  const v = variante, l = ligne(c, v, prix, lotPhotos.map(p => p.url));
+  l[12] = skuLibre(c, v, liste.filter(y => y.id !== x?.id));
+  const nouvelle = { id: x?.id || crypto.randomUUID(), l, c, v, main: manuel, ...(fiche !== 'erreur' ? { cote: lireCote(fiche, v) } : x?.v === v && { cote: x.cote }) };
+  const i = liste.findIndex(y => y.id === nouvelle.id); // cherchée par id : la liste a pu être relue en ligne
+  if (i < 0) liste.push(nouvelle); else liste[i] = nouvelle;
+  sauver(); if (!x) noter('carte', l[2]);
+  addEventListener('popstate', () => dire(x ? `${c.n} est à jour` : `${c.n} est dans ta liste à ${euros(prix)}`), { once: true }); // après fermer(), qui vide les messages
   history.back();
 };
 
-// Enregistre et met à jour les totaux, sans redessiner les lignes (on peut être en train de taper un prix)
-function enregistrer() {
-  localStorage.setItem('cartes', JSON.stringify(liste));
+// Totaux et état de la sauvegarde, sans redessiner les lignes (on peut être en train de taper un prix)
+let lotsEnAttente = 0;
+quandSauvegarde = echec => {
   $('nb').textContent = liste.length; $('nb').hidden = !liste.length;
   $('total').textContent = euros(liste.reduce((s, x) => s + +x.l[6], 0));
   $('compte').textContent = `de prix de départ, ${liste.length} carte${liste.length > 1 ? 's' : ''}`;
   $('vide').hidden = !!liste.length; $('remplie').hidden = $('somme').hidden = $('vider').hidden = !liste.length;
-}
+  $('sauvegarde').textContent = !lot.modifs && !archives.length && !echec ? '✓ Sauvegardée en ligne' : echec ? 'Gardée sur ce téléphone. Sauvegarde en ligne dès que possible.' : 'Sauvegarde…';
+  if (lotsEnAttente !== archives.length) { lotsEnAttente = archives.length; if (!$('vue-liste').hidden) mesLots(); }
+};
 
-function sauver() {
-  enregistrer();
+function sauver() { enregistrer(); quandListeChange(); }
+quandListeChange = () => {
+  quandSauvegarde();
   for (const b of $('taux').children) b.setAttribute('aria-pressed', +b.dataset.t === taux);
   $('liste').replaceChildren(...liste.map(x => {
     const { l, c, v, cote } = x;
@@ -684,11 +796,30 @@ function sauver() {
     const ref = cote > 0 ? el('button', { className: 'cote', textContent: 'Cote ' + euros(cote), ariaLabel: `Cote ${euros(cote)}, remettre le prix conseillé`, onclick: () => { x.main = false; l[6] = suggerer(cote, taux); sauver(); } })
       : el('span', { className: 'cote sans', textContent: cote === null || c.m ? 'Pas de cote' : 'Cote non lue' });
     return el('li', { className: 'ligne' },
-      l[13] ? el('img', { className: 'mini', src: l[13], alt: '' }) : el('span', { className: 'mini' }),
-      el('div', {}, el('b', {}, c.n), el('span', { className: 'doux petit', textContent: [c.s, numero(c), { ed1: 'Édition 1', rev: 'Reverse' }[v], c.l === 'ja' && 'Japonais', !l[13] && 'sans photo'].filter(Boolean).join(' · ') })),
+      el('button', { className: 'mini', tabIndex: -1, ariaHidden: 'true', onclick: () => ouvrir(c, x) }, ...(l[13] ? [el('img', { src: l[13], alt: '' })] : [])),
+      el('button', { className: 'nom', ariaLabel: 'Modifier ' + l[2], onclick: () => ouvrir(c, x) }, el('b', {}, c.n), el('span', { className: 'doux petit', textContent: [c.s, numero(c), { ed1: 'Édition 1', rev: 'Reverse' }[v], c.l === 'ja' && 'Japonais', !l[13] && 'sans photo'].filter(Boolean).join(' · ') + ' · ' }), el('u', { className: 'petit', textContent: 'Modifier' })),
       suppr,
       el('div', { className: 'bas-ligne' }, ref, el('div', { className: 'prix' }, ...champPrix(l[6], p => { l[6] = p; x.main = true; enregistrer(); }))));
   }).reverse());
+};
+
+/* --- Lots exportés --- */
+async function mesLots() {
+  let enLigne = [];
+  try { enLigne = await base('GET', 'lots?exporte=not.is.null&order=exporte.desc&limit=50&select=id,nom,nb,exporte'); } catch (e) { dire('Lots exportés non chargés : ' + e.message); }
+  const recus = ids(enLigne), lots = [...archives.filter(a => !recus.has(a.id)).map(a => ({ ...a, nb: a.cartes.length })).reverse(), ...enLigne];
+  $('lots').hidden = !lots.length;
+  $('mes-lots').replaceChildren(...lots.map(x => {
+    const cartes = async () => x.cartes || (await base('GET', `lots?id=eq.${x.id}&select=cartes`))[0].cartes;
+    const bouton = (textContent, f) => { const b = el('button', { className: 'leger', textContent, onclick: async () => { b.disabled = true; try { f(await cartes()); } catch (e) { dire('Lot non chargé : ' + e.message); } b.disabled = false; } }); return b; };
+    return el('li', {}, el('b', { textContent: x.nom }),
+      el('span', { className: 'doux petit', textContent: `${x.nb} carte${x.nb > 1 ? 's' : ''} · exporté le ${new Date(x.exporte).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` }),
+      el('div', {}, bouton('Renvoyer le CSV', c => preparerExport(c, true)), bouton('Copier dans ma liste', c => {
+        if (!confirm(`Copier ${c.length} carte${c.length > 1 ? 's' : ''} dans ta liste ?`)) return;
+        for (const y of c) liste.push({ ...y, id: crypto.randomUUID(), l: y.l.with(12, skuLibre(y.c, y.v, liste)) });
+        sauver(); scrollTo(0, 0); dire('Cartes copiées dans ta liste');
+      })));
+  }));
 }
 
 for (const b of $('taux').children) b.onclick = () => {
@@ -707,13 +838,23 @@ async function completerCotes() {
 }
 
 // N° d'export du jour : whatnot_2026-12-10_1.csv, _2… ; compté seulement si l'export aboutit
+let aExporter = [], renvoi = false; // renvoi : lot déjà exporté
+function preparerExport(cartes, dejaExporte) {
+  aExporter = [...cartes]; renvoi = dejaExporte;
+  $('nom-lot').hidden = renvoi; $('nom-lot').value = 'Lot du ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  $('envoi-aide').textContent = 'On t’envoie le fichier à importer dans Whatnot.' + (renvoi ? '' : ' Ces cartes passent ensuite dans tes lots exportés.');
+  $('email').value = localStorage.getItem('email') || ''; $('envoi').showModal();
+}
 function prochainExport() {
   const jour = new Date().toLocaleDateString('sv'), [dernier, n] = (localStorage.getItem('exports') || '').split(' ');
   const idx = (dernier === jour ? +n : 0) + 1;
-  return { nom: `whatnot_${jour}_${idx}.csv`, contenu: csv(liste.map(x => x.l.with(7, session.livraison || x.l[7]))), fait: () => { localStorage.setItem('exports', jour + ' ' + idx); noter('export', liste.length + ' carte(s)'); } };
+  return { nom: `whatnot_${jour}_${idx}.csv`, contenu: csv(aExporter.map(x => x.l.with(7, session.livraison || x.l[7]))), fait: () => {
+    localStorage.setItem('exports', jour + ' ' + idx); noter('export', aExporter.length + ' carte(s)' + (renvoi ? ', renvoi' : ''));
+    if (!renvoi) archiver(aExporter, $('nom-lot').value.trim() || 'Lot du ' + jour);
+  } };
 }
 
-$('export').onclick = () => { $('email').value = localStorage.getItem('email') || ''; $('envoi').showModal(); };
+$('export').onclick = () => preparerExport(liste, false);
 $('envoi').onclick = e => { if (e.target === $('envoi')) $('envoi').close(); }; // toucher à côté ferme
 
 $('envoi-form').onsubmit = async e => {
@@ -750,10 +891,12 @@ $('telecharger').onclick = async () => {
   fait();
 };
 
-$('vider').onclick = () => { if (liste.length && confirm(`Supprimer les ${liste.length} carte(s) de la liste ? Exporte le CSV avant.`)) { liste = []; sauver(); } };
+$('vider').onclick = () => { if (liste.length && confirm(`Supprimer les ${liste.length} carte(s) de la liste, sans les exporter ?`)) { liste = []; sauver(); } };
 onglet('ajout');
 choisirLangue(langue);
-sauver();
+charger(); synchroniser();
+document.addEventListener('visibilitychange', () => document.hidden || synchroniser()); // reprend ce qui a changé sur un autre téléphone
+addEventListener('online', synchroniser);
 </script>
 </body>
 </html>

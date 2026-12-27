@@ -115,7 +115,7 @@ async function charger() {
     }));
     const mdp = el('button', { className: 'leger', textContent: 'Nouveau mot de passe', onclick: () => confirm(`Nouveau mot de passe pour ${x.nom} ? L’ancien ne marchera plus et ses téléphones seront déconnectés.`) && agir(mdp, async () => inviter(x.nom, await base('POST', 'rpc/admin_mdp', { testeur: x.id }))) });
     const acces = el('button', { className: 'leger' + (x.coupe ? '' : ' danger'), textContent: x.coupe ? 'Rendre l’accès' : 'Suspendre', onclick: () => (x.coupe || confirm(`Suspendre l’accès de ${x.nom} ? Ses données sont gardées et tu pourras le rendre.`)) && agir(acces, () => base('POST', 'rpc/admin_acces', { testeur: x.id, ouvert: x.coupe })) });
-    const supprimer = el('button', { className: 'leger danger', textContent: 'Supprimer', onclick: () => confirm(`Supprimer ${x.nom} définitivement ? Son compte, son suivi et ses retours seront effacés.`) && agir(supprimer, () => base('POST', 'rpc/admin_supprimer', { testeur: x.id })) });
+    const supprimer = el('button', { className: 'leger danger', textContent: 'Supprimer', onclick: () => confirm(`Supprimer ${x.nom} définitivement ? Son compte, ses listes, son suivi et ses retours seront effacés.`) && agir(supprimer, () => base('POST', 'rpc/admin_supprimer', { testeur: x.id })) });
     const renvoyer = el('button', { className: 'leger', textContent: 'Copier l’invitation', hidden: !x.mdp, onclick: () => copier(invitation(x.nom, x.mdp)) });
     return el('li', { className: x.coupe ? 'coupe' : '' },
       el('div', {}, el('b', { textContent: x.nom }), el('span', { className: 'petit doux', textContent: [x.admin && 'Administrateur', x.coupe && 'Accès suspendu', depuis(x.vu)].filter(Boolean).join(' · ') }), el('br'),

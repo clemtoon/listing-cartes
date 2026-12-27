@@ -1,8 +1,8 @@
 // node build.js : vérifie core.js sur tout le catalogue (cartes.js), puis écrit index.html
 const fs = require('fs'), assert = require('assert');
 const core = fs.readFileSync('core.js', 'utf8'), catalogue = fs.readFileSync('cartes.js', 'utf8');
-const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image } =
-  new Function(catalogue + core + 'return { CARTES: deplier(CATALOGUE), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image };')();
+const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuLibre } =
+  new Function(catalogue + core + 'return { CARTES: deplier(CATALOGUE), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuLibre };')();
 const fr = CARTES.filter(c => c.l === 'fr'), ja = CARTES.filter(c => c.l === 'ja');
 const trouve = (cartes, q) => chercher(cartes, q).map(c => c.c + ' ' + c.i);
 
@@ -35,6 +35,7 @@ const l = ligne(ecto[0], 'ed1');
 assert.strictEqual(l[2], 'Ectoplasma 05/62 - Fossile - EDITION 1');
 assert.strictEqual(l[12], 'PKM-FR-BASE3-ED1-5');
 assert(l[3].includes('\nLangue : Français · Rareté : Rare Holo · Ensemble : Fossile\n'));
+assert.deepStrictEqual([[], ['PKM-FR-BASE3-ED1-5'], ['PKM-FR-BASE3-ED1-5', 'PKM-FR-BASE3-ED1-5-2']].map(pris => skuLibre(ecto[0], 'ed1', pris.map(s => ({ l: Array(13).fill(s) })))), ['PKM-FR-BASE3-ED1-5', 'PKM-FR-BASE3-ED1-5-2', 'PKM-FR-BASE3-ED1-5-3']);
 assert(!ligne({ ...ecto[1], r: '' }, '')[3].includes('Rareté'));
 const j = ligne(carte('SV2a', '006'), '');
 assert.strictEqual(j[2], 'Dracaufeu ex 006/165 - SV2a Pokémon Card 151 - JAP');
@@ -82,6 +83,49 @@ const bloc = fs.readFileSync('session.js', 'utf8');
   statut = 400; await assert.rejects(jeton(), /reconnecte-toi/); assert(!connecte() && !memoire.session);
 })().catch(e => { console.error(e); process.exit(1); });
 
+// Listes : deux téléphones d'un même compte, face à une fausse base qui applique les règles de comptes.sql
+const telephones = fs.readFileSync('lots.js', 'utf8');
+(async () => {
+  const lignes = [], copie = x => JSON.parse(JSON.stringify(x));
+  const telephone = (memoire = {}) => {
+    const reseau = { coupe: false, reponsePerdue: false };
+    const base = async (methode, chemin, corps) => {
+      if (reseau.coupe) throw new Error('hors ligne');
+      corps = corps && copie(corps); await null;
+      const id = chemin.match(/id=eq\.([^&]+)/)?.[1], version = +chemin.match(/version=eq\.(\d+)/)?.[1];
+      let rep = null;
+      if (methode === 'GET') rep = lignes.filter(l => id ? l.id === id : !l.exporte);
+      else if (methode === 'PATCH') { rep = lignes.filter(l => l.id === id && l.version === version); rep.forEach(l => Object.assign(l, corps)); }
+      else if (lignes.some(l => l.id === corps.id || !l.exporte && !corps.exporte)) throw Object.assign(new Error('doublon'), { code: '23505' });
+      else lignes.push(corps);
+      if (reseau.reponsePerdue) { reseau.reponsePerdue = false; throw new Error('réponse perdue'); }
+      return copie(rep);
+    };
+    const t = new Function('localStorage', 'session', 'base', 'reprendre', 'setTimeout', 'clearTimeout', telephones + `; charger(); return { reseau: null, synchroniser, archiver, liste: () => liste, attente: () => lot.modifs + archives.length,
+      ajouter: id => { liste.push({ id }); enregistrer(); }, retirer: id => { liste = liste.filter(x => x.id !== id); enregistrer(); }, noms: () => liste.map(x => x.id).sort().join('') };`)(
+      { getItem: k => memoire[k] ?? null, setItem: (k, v) => { memoire[k] = v; } }, { id: 'u' }, base, x => x, () => 0, () => {});
+    return Object.assign(t, { reseau, memoire });
+  };
+  const exportes = () => lignes.filter(l => l.exporte).map(l => l.cartes.map(x => x.id).sort().join('')).sort();
+  const a = telephone({ cartes: '[{"id":"a"}]' }), b = telephone();
+  await a.synchroniser(); await b.synchroniser();
+  assert.deepStrictEqual([b.noms(), a.memoire.cartes, a.attente()], ['a', '[]', 0], 'ancienne liste reprise et envoyée');
+  a.ajouter('b'); b.ajouter('c'); await a.synchroniser(); await b.synchroniser(); await a.synchroniser();
+  assert.deepStrictEqual([a.noms(), b.noms()], ['abc', 'abc'], 'ajouts des deux côtés');
+  a.retirer('a'); await a.synchroniser(); await b.synchroniser(); assert.strictEqual(b.noms(), 'bc', 'suppression transmise');
+  a.reseau.coupe = true; a.ajouter('d'); await a.synchroniser(); assert.strictEqual(a.attente(), 1);
+  const a2 = telephone(a.memoire); await a2.synchroniser(); assert.deepStrictEqual([a2.noms(), a2.attente()], ['bcd', 0], 'ajout hors ligne envoyé après réouverture');
+  a2.reseau.reponsePerdue = true; a2.ajouter('e'); await a2.synchroniser(); await a2.synchroniser(); assert.deepStrictEqual([a2.noms(), a2.attente()], ['bcde', 0], 'réponse perdue : pas de doublon');
+  b.ajouter('f'); await b.synchroniser(); // f n'est pas connue de a2 au moment de l'export
+  a2.archiver(a2.liste(), 'Lot 1'); a2.reseau.reponsePerdue = true; await a2.synchroniser(); await a2.synchroniser(); await a2.synchroniser(); await b.synchroniser();
+  assert.deepStrictEqual([exportes(), a2.noms(), b.noms(), a2.attente()], [['bcde'], 'f', 'f', 0], 'export : la carte de l’autre téléphone reste dans la liste');
+  a2.archiver(a2.liste(), 'Lot 2'); await a2.synchroniser(); b.ajouter('g'); await b.synchroniser(); await a2.synchroniser();
+  assert.deepStrictEqual([exportes(), a2.noms(), b.noms()], [['bcde', 'f'], 'g', 'g'], 'exporté ailleurs : ne revient pas dans la liste');
+  a2.ajouter('h'); const envoi = a2.synchroniser(); a2.archiver(a2.liste(), 'Lot 3'); await envoi; await a2.synchroniser(); await a2.synchroniser();
+  assert.deepStrictEqual([exportes(), a2.noms(), a2.attente()], [['bcde', 'f', 'gh'], '', 0], 'export pendant une sauvegarde');
+  const lecture = a2.synchroniser(); a2.ajouter('i'); await lecture; await a2.synchroniser(); assert.deepStrictEqual([a2.noms(), lignes.filter(l => !l.exporte).length], ['i', 1], 'ajout pendant une lecture');
+})().catch(e => { console.error(e); process.exit(1); });
+
 if (process.argv[2]) fs.writeFileSync(process.argv[2], mails[0].htmlBody); // node build.js mail.html : aperçu du mail
 
 // ?v= : l'iPhone recharge cartes.js quand il change
@@ -89,6 +133,7 @@ const empreinte = require('crypto').createHash('sha256').update(catalogue).diges
 fs.writeFileSync('index.html', fs.readFileSync('template.html', 'utf8')
   .replace('/*CORE*/', () => core)
   .replace('/*SESSION*/', () => bloc)
+  .replace('/*LOTS*/', () => fs.readFileSync('lots.js', 'utf8'))
   .replace('src="cartes.js"', `src="cartes.js?v=${empreinte}"`)
   .replace("/*VERSION*/'dev'", () => JSON.stringify(new Date().toISOString())));
 console.log('OK', fr.length, 'cartes FR,', ja.length, 'cartes JAP');

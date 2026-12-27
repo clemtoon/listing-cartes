@@ -175,7 +175,7 @@ html:has(dialog[open], #fiche:not([hidden])) { overflow: hidden; }
 dialog form { display: grid; gap: 12px; } dialog h2 { font-size: 26px; padding-right: 48px; } dialog form p { margin: -4px 0 4px; } .croix { position: absolute; right: 12px; top: 12px; }
 summary { font-weight: 700; padding: 10px 0; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; } summary::-webkit-details-marker { display: none; }
 summary::after { content: ""; width: 9px; height: 9px; margin: -4px 6px 0; border: solid var(--doux); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); transition: transform .3s var(--glisse); } [open] > summary::after { transform: translateY(4px) rotate(225deg); } details[open] ol { animation: entrer .3s var(--glisse); }
-dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { margin: 6px 0; padding-left: 4px; }
+dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { margin: 6px 0; padding-left: 4px; } dialog a { color: var(--lien); } dialog li img { display: block; width: 100%; height: auto; border-radius: 12px; margin: 10px 0 14px; }
 
 /* Sans compte connecté, seul l'écran de connexion est affiché */
 .dehors > :not(#connexion, #msg), body:not(.dehors) > #connexion { display: none !important; }
@@ -302,13 +302,13 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <label id="champ-lot">Nom du lot<input id="nom-lot" autocomplete="off" maxlength="80"></label>
   <label>Ton adresse mail<input id="email" type="email" autocomplete="email" inputmode="email" placeholder="ton@email.fr" required maxlength="254"></label>
   <button class="plein" id="envoyer">Envoyer</button>
-  <details><summary>Que faire du fichier CSV ?</summary><ol>
-    <li>Sur un ordinateur, connecte-toi à whatnot.com (l’import n’existe pas dans l’app Whatnot).</li>
-    <li>Dans le Seller Hub, ouvre l’inventaire et choisis l’import depuis un CSV.</li>
-    <li>Sélectionne le fichier reçu par mail et valide.</li>
-    <li>Tes cartes arrivent en brouillons : vérifie-les, puis publie-les.</li>
-  </ol></details>
   <button type="button" class="lien" id="telecharger">Récupérer le fichier sans mail</button>
+  <details><summary>Que faire du fichier CSV ?</summary><ol>
+    <li>Sur un ordinateur, ouvre l’<a href="https://www.whatnot.com/dashboard/inventory" target="_blank" rel="noopener">inventaire de ton portail vendeur Whatnot</a>. L’import n’existe pas dans l’app.</li>
+    <li>Clique sur « Importer au format CSV ».<img src="aide-1.png" alt="" loading="lazy" width="520" height="230"></li>
+    <li>Choisis le fichier reçu par mail, puis clique sur « Importer ».<img src="aide-2.png" alt="" loading="lazy" width="520" height="230"></li>
+    <li>Tes cartes arrivent en brouillons : vérifie-les, puis publie-les.<img src="aide-3.png" alt="" loading="lazy" width="520" height="230"></li>
+  </ol></details>
 </form></dialog>
 <dialog id="accord" aria-labelledby="accord-titre"><h2 id="accord-titre" tabindex="-1" autofocus></h2><p class="doux" id="accord-texte"></p><div><button class="plein danger" id="accord-oui"></button><button class="leger" id="accord-non">Annuler</button></div></dialog>
 <div id="msg" role="alert"></div>
@@ -316,7 +316,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes.js?v=377d1049"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T21:17:13.820Z";
+const VERSION = "2026-12-27T21:29:09.206Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
@@ -434,7 +434,8 @@ let langue = localStorage.getItem('langue') || 'fr';
 
 // Comptes, partagés par l'app (inliné dans index.html) et admin.html. Clé publique par nature : les droits sont contrôlés par la base (comptes.sql)
 const SUPABASE = 'https://kgxxqzmpqseaukqybikt.supabase.co', CLE_PUBLIQUE = 'sb_publishable_MCrPiyRtaoLVGOaCpLfQWQ_2EeBnpuU';
-let session = JSON.parse(localStorage.getItem('session')); // { id, jeton, relance, fin, livraison }
+let session = JSON.parse(localStorage.getItem('session')); // { id, nom, jeton, relance, fin, livraison }
+if (session && !session.nom) session.fin = 0; // connexion d'avant l'ajout du nom : le renouvellement le rapporte
 function garder(s) {
   session = s;
   if (s) localStorage.setItem('session', JSON.stringify(s)); else localStorage.removeItem('session');
@@ -451,7 +452,7 @@ async function ouvrirSession(type, corps) {
     garder(null);
     throw new Error(j.error_code === 'user_banned' ? 'cet accès a été coupé' : type === 'password' ? 'identifiant ou mot de passe incorrect' : 'reconnecte-toi');
   }
-  garder({ id: j.user.id, jeton: j.access_token, relance: j.refresh_token, fin: Date.now() + j.expires_in * 1000, livraison: j.user.app_metadata.livraison });
+  garder({ id: j.user.id, nom: j.user.email.split('@')[0], jeton: j.access_token, relance: j.refresh_token, fin: Date.now() + j.expires_in * 1000, livraison: j.user.app_metadata.livraison });
 }
 const connecter = (identifiant, mdp) => ouvrirSession('password', { email: identifiant.trim().toLowerCase() + '@testeur.invalid', password: mdp.trim() });
 
@@ -998,7 +999,7 @@ async function completerCotes() {
   }
 }
 
-// N° d'export du jour : whatnot_2026-12-10_1.csv, _2… ; compté seulement si l'export aboutit
+// N° d'export du jour : jean_export_1012_1.csv, _2… ; compté seulement si l'export aboutit
 let aExporter = [], renvoi = false; // renvoi : lot déjà exporté
 function preparerExport(cartes, dejaExporte) {
   aExporter = [...cartes]; renvoi = dejaExporte;
@@ -1010,7 +1011,7 @@ function preparerExport(cartes, dejaExporte) {
 function prochainExport() {
   const jour = new Date().toLocaleDateString('sv'), [dernier, n] = (localStorage.getItem('exports') || '').split(' ');
   const idx = (dernier === jour ? +n : 0) + 1;
-  return { nom: `whatnot_${jour}_${idx}.csv`, contenu: csv(aExporter.map(x => x.l.with(7, session.livraison || x.l[7]))), fait: () => {
+  return { nom: `${session.nom || 'easylist'}_export_${jour.slice(8)}${jour.slice(5, 7)}_${idx}.csv`, contenu: csv(aExporter.map(x => x.l.with(7, session.livraison || x.l[7]))), fait: () => {
     localStorage.setItem('exports', jour + ' ' + idx); noter('export', aExporter.length + ' carte(s)' + (renvoi ? ', renvoi' : ''));
     if (!renvoi) archiver(aExporter, $('nom-lot').value.trim() || 'Lot du ' + jour);
   } };

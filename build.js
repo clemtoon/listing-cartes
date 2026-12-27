@@ -62,12 +62,15 @@ const { doPost } = new Function('MailApp', 'CacheService', 'ContentService', 'Ut
   { MimeType: {}, createTextOutput: t => ({ setMimeType: () => JSON.parse(t) }) },
   { newBlob: (contenu, type, nom) => ({ contenu, nom }), parseCsv: t => [...t.matchAll(/((?:"(?:[^"]|"")*"|[^,\n]*)(?:,(?:"(?:[^"]|"")*"|[^,\n]*))*)\n/g)].map(x => [...(',' + x[1]).matchAll(/,("(?:[^"]|"")*"|[^,]*)/g)].map(y => y[1].replace(/^"|"$/g, ''))) });
 const poster = d => doPost({ postData: { contents: JSON.stringify(d) } });
-const envoi = { email: 'Vendeur@exemple.fr ', nom: 'whatnot_2026-12-27_1.csv', csv: csv([ligne(ecto[0], 'ed1', 15, ['https://kgxxqzmpqseaukqybikt.supabase.co/storage/v1/object/public/photos/a/b.jpg'])]) };
+const envoi = { email: 'Vendeur@exemple.fr ', nom: 'jean_export_2712_1.csv', csv: csv([ligne(ecto[0], 'ed1', 15, ['https://kgxxqzmpqseaukqybikt.supabase.co/storage/v1/object/public/photos/a/b.jpg'])]) };
 assert.deepStrictEqual(poster(envoi), { ok: true });
-assert(mails[0].to === 'vendeur@exemple.fr' && mails[0].body.includes('4. Tes cartes') && mails[0].htmlBody.includes('Sur un ordinateur') && mails[0].attachments[0].contenu === envoi.csv && mails[0].htmlBody.includes('Ectoplasma 05/62') && mails[0].htmlBody.includes('/public/photos/a/b.jpg'));
+assert(mails[0].to === 'vendeur@exemple.fr' && mails[0].subject === 'Ta carte est prête pour Whatnot' && mails[0].attachments[0].nom === envoi.nom && mails[0].body.includes('4. Tes cartes') && mails[0].htmlBody.includes('Sur un ordinateur') && mails[0].attachments[0].contenu === envoi.csv && mails[0].htmlBody.includes('Ectoplasma 05/62') && mails[0].htmlBody.includes('/public/photos/a/b.jpg'));
 for (const x of [{ email: 'a@b.fr,c@d.fr' }, { email: '' }, { csv: 'bonjour' }, { nom: 'virus.exe' }, { csv: csv([]) }]) assert(poster({ ...envoi, ...x }).erreur, JSON.stringify(x));
 poster({ ...envoi, email: 'x@y.fr', csv: csv([ligne({ ...ecto[0], n: 'Gagne http://arnaque.com <i>' }, '', 1, ['https://arnaque.com/x.jpg'])]) });
 assert(!/arnaque|<i>/.test(mails[1].htmlBody), 'texte étranger dans le mail');
+assert(poster({ ...envoi, email: 'z@y.fr', nom: 'whatnot_2026-12-27_1.csv' }).ok, 'app pas encore à jour');
+poster({ ...envoi, email: 'w@y.fr', csv: csv(Array(300).fill(ligne(ecto[0], '', 15))) });
+assert(mails[3].htmlBody.includes('Et 288 autres cartes') && mails[3].htmlBody.length < 90000, 'Gmail coupe les mails de plus de 102 Ko');
 for (let k = 0; k < 4; k++) poster(envoi);
 assert(/trop d’envois/.test(poster(envoi).erreur));
 
@@ -78,7 +81,7 @@ const bloc = fs.readFileSync('session.js', 'utf8');
   const memoire = { session: JSON.stringify({ id: 'u', jeton: 'vieux', relance: 'r', fin: 0 }) };
   const { jeton, connecte } = new Function('localStorage', 'document', 'fetch', bloc + '; return { jeton, connecte: () => !!session };')(
     { getItem: k => memoire[k] ?? null, setItem: (k, v) => { memoire[k] = v; }, removeItem: k => { delete memoire[k]; } }, { body: { classList: { toggle() {} } } },
-    async () => { appels++; return { ok: statut < 400, status: statut, json: async () => ({ access_token: 'neuf', refresh_token: 'r2', expires_in: 0, user: { id: 'u', app_metadata: {} } }) }; });
+    async () => { appels++; return { ok: statut < 400, status: statut, json: async () => ({ access_token: 'neuf', refresh_token: 'r2', expires_in: 0, user: { id: 'u', email: 'jean@testeur.invalid', app_metadata: {} } }) }; });
   assert.deepStrictEqual([await Promise.all([jeton(), jeton()]), appels], [['neuf', 'neuf'], 1]);
   statut = 503; await assert.rejects(jeton(), /indisponible/); assert(connecte() && memoire.session);
   statut = 400; await assert.rejects(jeton(), /reconnecte-toi/); assert(!connecte() && !memoire.session);

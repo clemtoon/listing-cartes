@@ -15,6 +15,7 @@ Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de pas
 | `session.js` | Connexion et accès à la base. Inliné dans l'app, chargé tel quel par `admin.html`. |
 | `lots.js` | Liste en cours, sauvegarde en ligne et lots exportés. Inliné dans l'app, testé dans `build.js` avec deux téléphones simulés. |
 | `reconnaissance.js` | Reconnaît une carte à ses contours, dans le téléphone. Utilisé pour l'instant par l'essai de `admin.html` seulement. |
+| `aide-1.png` à `aide-3.png` | Étapes de l'import Whatnot, montrées dans l'app et dans le mail. Schémas en attendant de vraies captures : garder les mêmes noms, rien d'autre à changer. |
 | `empreintes.py` | Écrit `empreintes.bin` (4,7 Mo, 128 octets par carte). À relancer après `catalogue.js`, sinon `build.js` refuse. |
 | `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |
 | `catalogue.js` | `node catalogue.js` (quelques minutes) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. À relancer à chaque nouvelle extension. |
@@ -80,8 +81,8 @@ Photos dans l’espace public `photos` (1 Go gratuit partagé avec whatstock, en
 - Prix : taux choisi dans « Ma liste » (100 % par défaut) × cote, en euros entiers, 1 € minimum. Sans cote : holo 15 €, sinon Édition 1 5 €, sinon 3 €. Un prix changé à la main n’est plus touché par le taux.
 - Titre : `Nom 05/62 - Extension[ - EDITION 1| - REVERSE][ - JAP]`. SKU : `PKM-<FR|JA>-<SET>-[ED1-|REV-]<N°>-<10 caractères de l’identifiant de la carte>`, posé à l’export. Un renvoi garde les mêmes, une copie en reçoit de nouveaux.
 - État : facultatif, les 7 de Cardmarket (MT, NM, EX, GD, LP, PL, PO), écrit dans la description seulement. La colonne « État » du CSV reste vide : on ne connaît pas les valeurs que Whatnot y accepte.
-- Fichier exporté : `whatnot_<AAAA-MM-JJ>_<n>.csv`, où n est le numéro d'export du jour.
-- Objet du mail : « Ton listing Whatnot est prêt ».
+- Fichier exporté : `<testeur>_export_<JJMM>_<n>.csv`, où n est le numéro d'export du jour. `serveur.gs` refuse tout autre nom (l'ancien `whatnot_…` reste accepté) : le redéployer avant l'app si le format change.
+- Mail : objet « Tes 12 cartes sont prêtes pour Whatnot », 12 cartes affichées au plus car Gmail coupe au-delà de 102 Ko.
 
 ## Préférences de l'utilisateur
 

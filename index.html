@@ -220,7 +220,7 @@ ol { margin: 0; padding-left: 22px; color: var(--doux); } ol li { margin: 6px 0;
 <script src="cartes.js?v=4b3dc82b"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T18:18:39.970Z";
+const VERSION = "2026-12-27T18:19:52.673Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
@@ -325,7 +325,7 @@ let liste = JSON.parse(localStorage.getItem('cartes') || localStorage.getItem('l
 
 // Comptes et photos : Supabase (comptes.sql). Clé publique par nature : les droits sont contrôlés par la base
 const SUPABASE = 'https://kgxxqzmpqseaukqybikt.supabase.co', CLE_PUBLIQUE = 'sb_publishable_MCrPiyRtaoLVGOaCpLfQWQ_2EeBnpuU';
-let session = JSON.parse(localStorage.getItem('session')); // { id, jeton, relance, fin, logo, livraison }
+let session = JSON.parse(localStorage.getItem('session')); // { id, jeton, relance, fin, livraison }
 function garder(s) {
   session = s;
   if (s) localStorage.setItem('session', JSON.stringify(s)); else localStorage.removeItem('session');
@@ -342,8 +342,7 @@ async function ouvrirSession(type, corps) {
     garder(null);
     throw new Error(j.error_code === 'user_banned' ? 'cet accès a été coupé' : type === 'password' ? 'identifiant ou mot de passe incorrect' : 'reconnecte-toi');
   }
-  const { logo, livraison } = j.user.app_metadata;
-  garder({ id: j.user.id, jeton: j.access_token, relance: j.refresh_token, fin: Date.now() + j.expires_in * 1000, logo, livraison });
+  garder({ id: j.user.id, jeton: j.access_token, relance: j.refresh_token, fin: Date.now() + j.expires_in * 1000, livraison: j.user.app_metadata.livraison });
 }
 
 // Le jeton dure 1 h. Un seul renouvellement à la fois : face et dos partent ensemble
@@ -491,17 +490,10 @@ function couper() { flux?.getTracks().forEach(t => t.stop()); flux = null; $('vi
 document.addEventListener('visibilitychange', () => { if (document.hidden) couper(); else if (carte) camera(); });
 
 // 1600 px max, pour la vitesse d'envoi
-const filigrane = el('img', { src: 'filigrane.png' });
 function reduire(source, l, h) {
   const k = Math.min(1, 1600 / Math.max(l, h));
   const toile = el('canvas', { width: l * k, height: h * k });
-  const g = toile.getContext('2d');
-  g.drawImage(source, 0, 0, toile.width, toile.height);
-  // Logo PKG, seulement pour les comptes qui l'ont : en bas à droite, 18 % du petit côté, marge 3 %
-  if (session?.logo && filigrane.naturalWidth) {
-    const t = Math.min(toile.width, toile.height), d = t * 0.18, m = t * 0.03;
-    g.drawImage(filigrane, toile.width - d - m, toile.height - d - m, d, d);
-  }
+  toile.getContext('2d').drawImage(source, 0, 0, toile.width, toile.height);
   return new Promise(ok => toile.toBlob(ok, 'image/jpeg', 0.85));
 }
 

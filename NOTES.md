@@ -17,7 +17,6 @@ Bêta fermée : identifiant et mot de passe donnés par Clément, demandés une 
 | `index.html` | Généré, c'est la page publiée. Ne pas modifier à la main. |
 | `comptes.sql` | Comptes des testeurs et stockage des photos (Supabase, projet `whatstock`). En tête : comment créer, couper ou rendre un accès. |
 | `serveur.gs` | Script Google Apps Script du compte pokegrapplercorp@gmail.com : envoie le CSV par mail. Son URL va dans `SERVEUR` (`template.html`). |
-| `filigrane.png` | Logo PKG rond, ajouté en bas à droite des photos, seulement pour les comptes avec `logo`. `filigrane.ps1` le régénère. |
 | `icone.svg` | Source de `apple-touch-icon.png` (180 px). |
 
 Mise à jour : modifier `core.js` / `template.html`, `node build.js`, puis committer `index.html` (et `cartes.js` s'il a changé) et pousser.
@@ -48,7 +47,7 @@ Mise à jour : modifier `core.js` / `template.html`, `node build.js`, puis commi
 **Serveur (`serveur.gs`)** : Web App (« Exécuter en tant que : Moi », « Accès : Tout le monde »). L’URL est publique, donc le script rédige lui-même le mail, vérifie le CSV et l’adresse, et limite à 5 mails par adresse par tranche de 6 h. Gmail gratuit : 100 mails par jour au total. Le mail ne demande pas de compte.
 Pour mettre à jour sans changer l'URL : Déployer, Gérer les déploiements, Modifier, Nouvelle version.
 
-**Comptes et photos (Supabase, projet `whatstock`)** : l’identifiant devient `<identifiant>@testeur.invalid`, aucun mail ne part. Les droits (`testeur`, `logo`, `livraison`) sont dans `raw_app_meta_data`, que le vendeur ne peut pas changer ; `livraison` remplace le profil de livraison du CSV. L’inscription libre reste ouverte dans Supabase mais ne donne aucun droit. Un accès coupé l’est vraiment au bout d’1 h (durée du jeton).
+**Comptes et photos (Supabase, projet `whatstock`)** : l’identifiant devient `<identifiant>@testeur.invalid`, aucun mail ne part. Les droits (`testeur`, `livraison`) sont dans `raw_app_meta_data`, que le vendeur ne peut pas changer ; `livraison` remplace le profil de livraison du CSV. L’inscription libre reste ouverte dans Supabase mais ne donne aucun droit. Un accès coupé l’est vraiment au bout d’1 h (durée du jeton).
 Photos dans l’espace public `photos` (1 Go gratuit partagé avec whatstock, environ 3 000 photos). ImgBB abandonné : il refusait au hasard des photos envoyées depuis Google.
 
 **Cotes** : `pricing.cardmarket` de la fiche TCGdex, lue à l’ouverture de la carte. Médiane de trend / avg7 / avg30 ; champs `-holo` = reverse. Toutes langues, états et éditions confondus. 87 % des cartes FR et 79 % des japonaises (échantillon de décembre 2026).

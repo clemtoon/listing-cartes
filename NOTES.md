@@ -15,7 +15,7 @@ Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de pas
 | `session.js` | Connexion et accès à la base. Inliné dans l'app, chargé tel quel par `admin.html`. |
 | `lots.js` | Liste en cours, sauvegarde en ligne et lots exportés. Inliné dans l'app, testé dans `build.js` avec deux téléphones simulés. |
 | `reconnaissance.js` | Reconnaît une carte à ses contours, dans le téléphone. Utilisé pour l'instant par l'essai de `admin.html` seulement. |
-| `aide-1.png` à `aide-3.png` | Étapes de l'import Whatnot, montrées dans l'app et dans le mail. Schémas en attendant de vraies captures : garder les mêmes noms, rien d'autre à changer. |
+| `aide-import.png` | Capture de l'inventaire Whatnot, nuage d'import entouré, montrée dans l'app et dans le mail. |
 | `empreintes.py` | Écrit `empreintes.bin` (4,7 Mo, 128 octets par carte). À relancer après `catalogue.js`, sinon `build.js` refuse. |
 | `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |
 | `catalogue.js` | `node catalogue.js` (quelques minutes) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. À relancer à chaque nouvelle extension. |
@@ -82,12 +82,13 @@ Photos dans l’espace public `photos` (1 Go gratuit partagé avec whatstock, en
 - Titre : `Nom 05/62 - Extension[ - EDITION 1| - REVERSE][ - JAP]`. SKU : `PKM-<FR|JA>-<SET>-[ED1-|REV-]<N°>-<10 caractères de l’identifiant de la carte>`, posé à l’export. Un renvoi garde les mêmes, une copie en reçoit de nouveaux.
 - État : facultatif, les 7 de Cardmarket (MT, NM, EX, GD, LP, PL, PO), écrit dans la description seulement. La colonne « État » du CSV reste vide : on ne connaît pas les valeurs que Whatnot y accepte.
 - Fichier exporté : `<testeur>_export_<JJMM>_<n>.csv`, où n est le numéro d'export du jour. `serveur.gs` refuse tout autre nom (l'ancien `whatnot_…` reste accepté) : le redéployer avant l'app si le format change.
-- Mail : objet « Tes 12 cartes sont prêtes pour Whatnot », 12 cartes affichées au plus car Gmail coupe au-delà de 102 Ko.
+- Mail : il tient sur un écran, sans liste de cartes. La pièce jointe s'affiche tout en bas dans Gmail et sur iPhone, et le but est de faire gagner du temps au vendeur : ne rien ajouter au-dessus.
 
 ## Préférences de l'utilisateur
 
 - Échanges en français. Usage 100 % mobile (iPhone), le plus fluide possible, rien à saisir.
 - Style : grands champs bleu cobalt, cartes en vedette, police Archivo large, clair ou sombre selon le téléphone. Le jaune est réservé aux prix (étiquette) et au contour de sélection, le reflet « holo » aux cartes holo et au déclencheur. Pas d’allure générique ; l’ancien style Game Boy est abandonné (ne plaît pas à tout le monde).
+- L'app existe pour faire gagner du temps au vendeur : pas de défilement ni d'étape inutile, jamais.
 - Veut des choses simples et gratuites ; préfère que Claude fasse les étapes lui-même.
 
 ## Backlog = Issues GitHub

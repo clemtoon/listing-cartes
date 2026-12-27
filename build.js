@@ -64,13 +64,13 @@ const { doPost } = new Function('MailApp', 'CacheService', 'ContentService', 'Ut
 const poster = d => doPost({ postData: { contents: JSON.stringify(d) } });
 const envoi = { email: 'Vendeur@exemple.fr ', nom: 'jean_export_2712_1.csv', csv: csv([ligne(ecto[0], 'ed1', 15, ['https://kgxxqzmpqseaukqybikt.supabase.co/storage/v1/object/public/photos/a/b.jpg'])]) };
 assert.deepStrictEqual(poster(envoi), { ok: true });
-assert(mails[0].to === 'vendeur@exemple.fr' && mails[0].subject === 'Ta carte est prête pour Whatnot' && mails[0].attachments[0].nom === envoi.nom && mails[0].body.includes('4. Tes cartes') && mails[0].htmlBody.includes('Sur un ordinateur') && mails[0].attachments[0].contenu === envoi.csv && mails[0].htmlBody.includes('Ectoplasma 05/62') && mails[0].htmlBody.includes('/public/photos/a/b.jpg'));
+assert(mails[0].to === 'vendeur@exemple.fr' && mails[0].subject === 'Ta carte est prête pour Whatnot' && mails[0].attachments[0].nom === envoi.nom && mails[0].attachments[0].contenu === envoi.csv && mails[0].body.includes('3. Vérifie') && mails[0].htmlBody.includes('15 €') && mails[0].htmlBody.includes('/public/photos/a/b.jpg'));
 for (const x of [{ email: 'a@b.fr,c@d.fr' }, { email: '' }, { csv: 'bonjour' }, { nom: 'virus.exe' }, { csv: csv([]) }]) assert(poster({ ...envoi, ...x }).erreur, JSON.stringify(x));
 poster({ ...envoi, email: 'x@y.fr', csv: csv([ligne({ ...ecto[0], n: 'Gagne http://arnaque.com <i>' }, '', 1, ['https://arnaque.com/x.jpg'])]) });
 assert(!/arnaque|<i>/.test(mails[1].htmlBody), 'texte étranger dans le mail');
 assert(poster({ ...envoi, email: 'z@y.fr', nom: 'whatnot_2026-12-27_1.csv' }).ok, 'app pas encore à jour');
 poster({ ...envoi, email: 'w@y.fr', csv: csv(Array(300).fill(ligne(ecto[0], '', 15))) });
-assert(mails[3].htmlBody.includes('Et 288 autres cartes') && mails[3].htmlBody.length < 90000, 'Gmail coupe les mails de plus de 102 Ko');
+assert(mails[3].subject.startsWith('300 cartes prêtes') && mails[3].htmlBody.length < 5000, 'le mail reste court quel que soit le nombre de cartes');
 for (let k = 0; k < 4; k++) poster(envoi);
 assert(/trop d’envois/.test(poster(envoi).erreur));
 

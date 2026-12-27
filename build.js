@@ -84,6 +84,21 @@ const bloc = fs.readFileSync('session.js', 'utf8');
   statut = 400; await assert.rejects(jeton(), /reconnecte-toi/); assert(!connecte() && !memoire.session);
 })().catch(e => { console.error(e); process.exit(1); });
 
+// Reconnaissance : empreintes accordées au catalogue, et carte décalée retrouvée parmi deux dessins inventés
+{
+  const { lireEmpreintes, controler, contours, reconnaitre } = new Function(fs.readFileSync('reconnaissance.js', 'utf8') + 'return { lireEmpreintes, controler, contours, reconnaitre };')();
+  const b = fs.readFileSync('empreintes.bin'), E = lireEmpreintes(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+  assert(E.n === CARTES.length && E.controle === controler(CARTES), 'catalogue changé : relancer python3 empreintes.py <dossier de cache>');
+  const dessins = [(x, y) => Math.hypot(x - 30, y - 30) < 18 ? 220 : 60, (x, y) => (x + y) % 40 < 20 ? 220 : 60], d = 704;
+  const codes = new Int8Array(2 * d), axes = Float32Array.from({ length: d * d }, (_, i) => +(i % (d + 1) === 0));
+  dessins.forEach((f, i) => contours(Float32Array.from({ length: 64 * 88 }, (_, o) => f(o % 64, o / 64 | 0))).forEach((v, j) => { codes[i * d + j] = Math.round(v * 127); }));
+  const essai = { n: 2, k: d, moyenne: new Float32Array(d), axes, echelles: new Float32Array(d).fill(1), codes, normes: [1, 1] };
+  dessins.forEach((f, i) => { // photo 4 fois plus grande, marge comprise, carte décalée de 10 points
+    const px = new Uint8Array(320 * 440 * 4).map((_, o) => { const p = o >> 2; return f(((p % 320) - 42) / 4, ((p / 320 | 0) - 54) / 4); });
+    assert.deepStrictEqual([reconnaitre(essai, px, 320, 440, () => true)[0], reconnaitre(essai, px, 320, 440, j => j !== i)], [i, [1 - i]]);
+  });
+}
+
 // Listes : deux téléphones d'un même compte, face à une fausse base qui applique les règles de comptes.sql
 const telephones = fs.readFileSync('lots.js', 'utf8');
 (async () => {

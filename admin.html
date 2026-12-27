@@ -38,6 +38,15 @@ input { background: var(--fond); border: 1.5px solid var(--trait); border-radius
 #bulle { position: fixed; z-index: 2; background: #11132b; color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 14px; pointer-events: none; transform: translate(-50%, -120%); white-space: nowrap; }
 #retours li, #erreurs li { border-top: 1.5px solid var(--trait); padding: 16px 0; } #retours, #erreurs { margin-top: 14px; } #retours p { margin: 4px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; } #erreurs li { padding: 10px 0; overflow-wrap: anywhere; }
 .fait { opacity: .6; }
+#test-reco .plein { margin: 14px 8px 0 0; } #score { margin: 12px 0 0; font-size: 17px; }
+#reco { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); background: #0b0c14; color: #fff; } #reco[open] { display: flex; flex-direction: column; gap: 12px; }
+#reco .leger { background: #232533; color: #fff; } #reco [aria-pressed="true"] { background: #fff; color: #11132b; }
+#langues { display: flex; gap: 6px; }
+#viseur { position: relative; flex: 1; min-height: 0; border-radius: 16px; overflow: hidden; background: #000; } #reco video { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+#cadre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: min(80%, (100vw - 32px) * .8 * 88 / 63); aspect-ratio: 63 / 88; border: 3px solid #fff; border-radius: 12px; box-shadow: 0 0 0 999px #0008; }
+#declic { width: 72px; height: 72px; border-radius: 50%; background: #fff; border: 5px solid #0b0c14; box-shadow: 0 0 0 4px #fff; align-self: center; margin: 6px; flex: none; }
+#propositions { overflow: auto; display: grid; gap: 14px; align-content: start; } #propositions h2 { font-size: 22px; }
+#choix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } #choix button { padding: 0; text-align: left; font-size: 14px; display: block; align-self: start; } #choix img, #prise { width: 100%; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 8px; background: #232533; display: block; margin-bottom: 6px; } #choix span { color: #a4a8c3; } #prise { width: 30%; }
 .dehors > :not(#connexion, #msg), body:not(.dehors) > #connexion { display: none !important; }
 #connexion { min-height: 100dvh; background: var(--bleu); color: #fff; padding: 18vh max(16px, (100% - 26rem) / 2) 32px; } #connexion form { display: grid; gap: 12px; } #connexion input { background: #fff; color: #11132b; border: 0; } #connexion .plein { background: #11132b; }
 #msg { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 32rem; margin: 0 auto; z-index: 3; background: #11132b; color: #fff; border: 1.5px solid #ffffff40; border-radius: 12px; padding: 13px 16px; font-weight: 600; } #msg:empty { display: none; }
@@ -61,12 +70,25 @@ input { background: var(--fond); border: 1.5px solid var(--trait); border-radius
   <div id="acces" role="status" hidden><b id="acces-titre"></b><pre id="message"></pre><button class="plein" id="copier">Copier le message</button></div>
 </section>
 <section><h2>Testeurs</h2><ul id="testeurs"></ul></section>
+<section id="test-reco"><h2>Reconnaissance, essai</h2>
+  <p class="doux" style="margin:8px 0 0">Pose une carte dans le cadre, l’app propose les 3 plus ressemblantes. Rien n’est envoyé, et les testeurs ne voient pas cet essai.</p>
+  <p id="score" role="status"></p>
+  <button class="plein" id="essayer">Essayer</button><button class="leger" id="effacer-score">Remettre le score à zéro</button>
+</section>
 <section><h2 id="titre-retours">Retours</h2><ul id="retours"></ul></section>
 <section style="padding-bottom:48px"><h2>Erreurs, 14 derniers jours</h2><ul id="erreurs"></ul></section>
+<dialog id="reco" aria-label="Essai de reconnaissance">
+  <div class="haut"><div id="langues" role="group" aria-label="Langue de la carte"><button class="leger" data-l="fr">Français</button><button class="leger" data-l="ja">Japonais</button></div><button class="leger" id="quitter">Fermer</button></div>
+  <div id="viseur"><video id="video" autoplay playsinline muted></video><div id="cadre"></div></div>
+  <button id="declic" aria-label="Reconnaître la carte"></button>
+  <div id="propositions" hidden><h2>Laquelle est la bonne ?</h2><div id="choix"></div><button class="leger" id="aucune">Aucune des trois</button><p class="petit" style="margin:0;color:#a4a8c3">Ce que l’app a vu, avec la marge autour du cadre :</p><canvas id="prise" width="320" height="440"></canvas></div>
+</dialog>
 <div id="bulle" hidden></div>
 <p id="msg" role="alert" style="margin-block:0"></p>
 
 <script src="session.js"></script>
+<script src="core.js"></script>
+<script src="reconnaissance.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
@@ -141,6 +163,56 @@ $('connexion-form').onsubmit = async e => {
   try { await connecter($('identifiant').value, $('mdp').value); $('mdp').value = ''; await charger(); } catch (err) { dire(err.message); }
   $('connecter').disabled = false;
 };
+
+/* --- Essai de reconnaissance --- */
+let reco = null, flux = null, langueReco = 'fr';
+const score = () => JSON.parse(localStorage.getItem('essais-reco') || '[]'); // place de la bonne carte à chaque essai : 1, 2, 3 ou 0 (absente)
+function afficherScore() {
+  const e = score(), n = f => e.filter(f).length;
+  $('score').textContent = e.length ? `${pluriel(e.length, 'essai')} : ${n(x => x === 1)} en premier, ${n(x => x > 1)} en 2e ou 3e, ${n(x => !x)} non trouvée${n(x => !x) > 1 ? 's' : ''}` : '';
+  $('effacer-score').hidden = !e.length;
+}
+function noterEssai(place) { localStorage.setItem('essais-reco', JSON.stringify([...score(), place])); afficherScore(); viser(); }
+function viser() { $('propositions').hidden = true; $('viseur').hidden = $('declic').hidden = false; for (const b of $('langues').children) b.setAttribute('aria-pressed', b.dataset.l === langueReco); }
+
+// Le catalogue et les empreintes ne sont chargés qu'au premier essai
+async function chargerReco() {
+  if (reco) return;
+  const [r] = await Promise.all([fetch('empreintes.bin'), typeof CATALOGUE === 'undefined' && new Promise((ok, ko) => document.head.append(el('script', { src: 'cartes.js', onload: ok, onerror: () => ko(new Error('Catalogue non chargé')) })))]);
+  if (!r.ok) throw new Error('Empreintes non chargées');
+  const E = lireEmpreintes(await r.arrayBuffer()), cartes = deplier(CATALOGUE);
+  if (E.n !== cartes.length || E.controle !== controler(cartes)) throw new Error('Empreintes à refaire : le catalogue a changé');
+  reco = { E, cartes };
+}
+async function ouvrirCamera() {
+  const f = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } } });
+  if (!$('reco').open || document.hidden || flux) return f.getTracks().forEach(t => t.stop());
+  $('video').srcObject = flux = f;
+}
+const couperCamera = () => { flux?.getTracks().forEach(t => t.stop()); flux = $('video').srcObject = null; };
+$('essayer').onclick = async () => {
+  const b = $('essayer'); b.disabled = true; b.textContent = 'Chargement…';
+  try { await chargerReco(); viser(); $('reco').showModal(); await ouvrirCamera(); } catch (e) { $('reco').close(); dire(e.name === 'NotAllowedError' ? 'Caméra refusée : autorise-la pour ce site dans les réglages de Safari' : e.message); }
+  b.disabled = false; b.textContent = 'Essayer';
+};
+$('quitter').onclick = () => $('reco').close(); $('reco').onclose = couperCamera;
+document.addEventListener('visibilitychange', () => { if (document.hidden) couperCamera(); else if ($('reco').open) ouvrirCamera().catch(e => dire(e.message)); });
+for (const b of $('langues').children) b.onclick = () => { langueReco = b.dataset.l; viser(); };
+$('aucune').onclick = () => noterEssai(0);
+$('effacer-score').onclick = () => { if (confirm('Remettre le score à zéro ?')) { localStorage.removeItem('essais-reco'); afficherScore(); } };
+$('declic').onclick = () => {
+  const v = $('video'), V = v.getBoundingClientRect(), c = $('cadre').getBoundingClientRect();
+  if (!v.videoWidth) return;
+  // La vidéo est agrandie pour remplir le viseur : on retrouve le cadre, et sa marge, dans l'image d'origine
+  const k = Math.max(V.width / v.videoWidth, V.height / v.videoHeight), l = c.width * (1 + 2 * MARGE) / k, h = c.height * (1 + 2 * MARGE) / k;
+  const x = v.videoWidth / 2 + (c.x + c.width / 2 - V.x - V.width / 2) / k - l / 2, y = v.videoHeight / 2 + (c.y + c.height / 2 - V.y - V.height / 2) / k - h / 2;
+  const t = $('prise').getContext('2d', { willReadFrequently: true });
+  t.fillRect(0, 0, 320, 440); t.drawImage(v, x, y, l, h, 0, 0, 320, 440);
+  const trouvees = reconnaitre(reco.E, t.getImageData(0, 0, 320, 440).data, 320, 440, i => reco.cartes[i].l === langueReco).map(i => reco.cartes[i]);
+  $('choix').replaceChildren(...trouvees.map((c, i) => el('button', { onclick: () => noterEssai(i + 1) }, el('img', { src: c.img, alt: '' }), el('b', { textContent: c.n }), el('br'), el('span', { textContent: `${c.s} · ${numero(c)}` }))));
+  $('viseur').hidden = $('declic').hidden = true; $('propositions').hidden = false; $('propositions').scrollTop = 0;
+};
+afficherScore();
 charger().catch(e => dire(e.message));
 </script>
 </body>

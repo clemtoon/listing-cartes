@@ -14,6 +14,8 @@ Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de pas
 | `template.html` | L'app (UI, caméra, envoi photos, export). `/*CORE*/`, `/*SESSION*/` et `/*LOTS*/` sont remplacés au build. |
 | `session.js` | Connexion et accès à la base. Inliné dans l'app, chargé tel quel par `admin.html`. |
 | `lots.js` | Liste en cours, sauvegarde en ligne et lots exportés. Inliné dans l'app, testé dans `build.js` avec deux téléphones simulés. |
+| `reconnaissance.js` | Reconnaît une carte à ses contours, dans le téléphone. Utilisé pour l'instant par l'essai de `admin.html` seulement. |
+| `empreintes.py` | Écrit `empreintes.bin` (4,7 Mo, 128 octets par carte). À relancer après `catalogue.js`, sinon `build.js` refuse. |
 | `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |
 | `catalogue.js` | `node catalogue.js` (quelques minutes) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. À relancer à chaque nouvelle extension. |
 | `cartes.js` | Généré : les 33 585 cartes, une extension par ligne (1,5 Mo, 325 Ko compressé). Chargé par l'app. |
@@ -59,6 +61,8 @@ Pour mettre à jour sans changer l'URL : Déployer, Gérer les déploiements, Mo
 Photos dans l’espace public `photos` (1 Go gratuit partagé avec whatstock, environ 3 000 photos). ImgBB abandonné : il refusait au hasard des photos envoyées depuis Google.
 
 **Suivi et retours** : l’app note ouverture, carte ajoutée, export et erreur (`noter`), le vendeur en est prévenu sur l’écran de connexion. Il n’a pas le droit de relire ce suivi. Les fonctions `admin_*` relisent le droit `admin` dans la base à chaque appel. Un nouveau mot de passe ou un accès suspendu déconnecte ses téléphones. Les mots de passe générés sont relisibles dans l’admin (choix de Clément), rangés dans `private.mots_de_passe`. Supprimer un testeur efface ses listes, son suivi et ses retours, pas ses photos.
+
+**Reconnaissance (essai, admin seulement)** : la photo est réduite à 64 × 88, on mesure la force et la direction des contours dans 88 cases, puis on compare aux empreintes de la langue choisie en essayant 100 cadrages. Pas de modèle ni de serveur. Mesuré avec des photos simulées (carte de travers, reflets) : 94 % en premier et 98 % dans les 3 premières ; à partir de scans anglais, 93 % et 99 %. Pas encore mesuré sur de vraies photos. Limites : rééditions au même dessin, énergies de base, Édition 1 et reverse non distinguées. Comparer les couleurs marchait moins bien (74 %).
 
 **Listes et lots** : la liste vit sur le téléphone (mémoire `lots:<compte>`), puis part en ligne 1,5 s après chaque changement ; hors ligne, elle attend. Un seul lot en cours par compte ; exporter le range dans « Lots exportés » et vide la liste. Chaque écriture précise la version connue : si un autre téléphone a écrit entre-temps, on réunit les cartes des deux au lieu d’en écraser. Un vendeur ne voit que ses lots, l’admin ne les voit pas.
 

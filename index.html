@@ -185,6 +185,10 @@ dialog::backdrop { background: #0a0c2199; animation: apparaitre .25s; } dialog.s
 @media (prefers-color-scheme: dark) { dialog { --fond: #1e202c; --creux: #2d3040; --trait: #3a3d52; } }
 @media (min-width: 640px) { dialog { margin: auto; border-radius: 22px; max-width: 27rem; } }
 dialog label { display: grid; gap: 6px; font-size: 14px; font-weight: 650; } dialog h2:focus-visible { outline: 0; box-shadow: none; }
+/* Aide : boutons « ? » des trois onglets, et leur feuille */
+.haut > :first-child { margin-right: auto; } .aide { background: #ffffff24; color: inherit; font-size: 19px; font-weight: 800; }
+@media (max-width: 359px) { .haut { gap: 6px; } .haut .segments button { padding: 0 6px; font-size: 13px; } .marque { font-size: 15px; } }
+#aide h2 { margin-bottom: 10px; } #aide details { border-top: 1px solid var(--trait); } #aide summary { padding: 13px 0; } #aide details p { margin: 0 0 14px; color: var(--doux); line-height: 1.45; } #aide details[open] p { animation: entrer .3s var(--glisse); } #aide .leger { width: 100%; margin-top: 12px; }
 #accord div { display: grid; gap: 8px; margin-top: 18px; } #accord p { margin: 8px 0 0; } .danger { background: #c4283c; } .danger:active, .danger:hover { background: #a51f31 !important; }
 html:has(dialog[open], #fiche:not([hidden])) { overflow: hidden; }
 dialog form { display: grid; gap: 12px; } dialog h2 { font-size: 26px; padding-right: 48px; } dialog form p { margin: -4px 0 4px; } .croix { position: absolute; right: 12px; top: 12px; }
@@ -231,7 +235,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <main id="vue-ajout">
   <header class="champ">
     <div class="haut"><span class="marque">EasyList</span>
-      <div class="segments" id="langues" role="group" aria-label="Langue des cartes"><button data-l="fr">Français</button><button data-l="ja">Japonais</button></div></div>
+      <div class="segments" id="langues" role="group" aria-label="Langue des cartes"><button data-l="fr">Français</button><button data-l="ja">Japonais</button></div><button class="rond aide" aria-label="Aide">?</button></div>
     <h1 id="question">Quelle carte&nbsp;?</h1>
     <div class="recherche">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
@@ -264,7 +268,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 </main>
 
 <main id="vue-liste" hidden>
-  <header class="champ"><div class="haut"><h1>Ma liste</h1></div>
+  <header class="champ"><div class="haut"><h1>Ma liste</h1><button class="rond aide" aria-label="Aide">?</button></div>
     <div id="somme"><div class="geant" id="total"></div><span class="doux" id="compte"></span><br><span class="doux petit" id="sauvegarde" role="status"></span></div></header>
   <div class="corps" id="remplie">
     <div class="taux"><p class="doux petit" id="aide-taux">Prix de départ par rapport à la cote. Les prix que tu as changés à la main ne bougent pas.</p>
@@ -279,7 +283,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 </main>
 
 <main id="vue-retours" hidden>
-  <header class="champ"><div class="haut"><h1>Retours</h1></div><p class="doux" style="margin:10px 0 0">Un bug, une idée, un truc agaçant ? Dis-le ici, même en trois mots.</p></header>
+  <header class="champ"><div class="haut"><h1>Retours</h1><button class="rond aide" aria-label="Aide">?</button></div><p class="doux" style="margin:10px 0 0">Un bug, une idée, un truc agaçant ? Dis-le ici, même en trois mots.</p></header>
   <div class="corps">
     <form id="retour">
       <div class="segments" id="genre" role="group" aria-label="Type de retour"><button type="button" data-g="probleme" aria-pressed="true">Un problème</button><button type="button" data-g="idee" aria-pressed="false">Une idée</button></div>
@@ -330,13 +334,23 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
     <li>Vérifie tes brouillons, puis publie-les.</li>
   </ol></details>
 </form></dialog>
+<dialog id="aide" aria-labelledby="aide-titre"><button type="button" class="rond croix" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <h2 id="aide-titre" tabindex="-1" autofocus>Aide</h2>
+  <details name="aide"><summary>Pourquoi EasyList ?</summary><p>Pour ne plus remplir tes annonces Whatnot une par une. Tu photographies tes cartes, l’app écrit le titre, la description et le prix de départ, et Whatnot importe tout d’un coup.</p></details>
+  <details name="aide"><summary>Comment ça marche ?</summary><p id="aide-comment">Cherche ta carte, photographie la face puis le dos : elle part dans ta liste. À la fin, exporte le CSV et importe-le sur Whatnot depuis un ordinateur. Le mail te montre où cliquer.</p></details>
+  <details name="aide"><summary>D’où viennent les prix ?</summary><p>De Cardmarket, par la base publique TCGdex. La cote est la valeur du milieu entre la tendance, la moyenne sur 7 jours et celle sur 30 jours. Ton prix de départ est un pourcentage de cette cote, à régler dans Ma liste.</p></details>
+  <details name="aide"><summary>Pourquoi vérifier les prix ?</summary><p>On ne reçoit qu’un prix par carte, toutes langues, tous états et toutes éditions confondus. Une 1re&nbsp;Édition ou une carte abîmée peut valoir bien plus, ou bien moins. Sans cote, l’app met 3, 5 ou 15&nbsp;€ par défaut. Pour tes cartes chères, compare avec les annonces sur <a href="https://www.cardmarket.com/fr/Pokemon" target="_blank" rel="noopener">Cardmarket</a>.</p></details>
+  <details name="aide"><summary>Je n’ai pas reçu le mail</summary><p>Regarde dans tes spams. Sinon, va dans Ma liste, «&nbsp;Lots exportés&nbsp;», puis «&nbsp;Renvoyer le CSV&nbsp;». Tu peux aussi récupérer le fichier sans mail.</p></details>
+  <details name="aide"><summary>Ma liste est-elle sauvegardée ?</summary><p>Oui, en ligne. Connecte-toi avec le même identifiant sur un autre téléphone, tu la retrouves.</p></details>
+  <button class="leger" id="aide-retour">Poser une autre question</button>
+</dialog>
 <dialog id="accord" aria-labelledby="accord-titre"><h2 id="accord-titre" tabindex="-1" autofocus></h2><p class="doux" id="accord-texte"></p><div><button class="plein danger" id="accord-oui"></button><button class="leger" id="accord-non">Annuler</button></div></dialog>
 <div id="msg" role="alert"></div>
 
 <script src="cartes.js?v=377d1049"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T21:48:46.303Z";
+const VERSION = "2026-12-27T21:56:00.763Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
@@ -653,6 +667,9 @@ for (const d of document.querySelectorAll('dialog')) {
   d.oncancel = e => { e.preventDefault(); replier(d); };
   d.querySelector('.croix')?.addEventListener('click', () => replier(d));
 }
+for (const b of document.querySelectorAll('.aide')) b.onclick = () => $('aide').showModal();
+$('aide-retour').onclick = () => { replier($('aide')); if (ongletActif !== 'retours') onglet('retours'); };
+if (PREMIUM) $('aide-comment').textContent = 'Photographie la face puis le dos : l’app reconnaît la carte, tu confirmes. Si elle se trompe, touche «\u00a0Chercher\u00a0», tes photos sont gardées. À la fin, exporte le CSV et importe-le sur Whatnot depuis un ordinateur. Le mail te montre où cliquer.';
 function demander(titre, texte, oui) {
   $('accord-titre').textContent = titre; $('accord-texte').textContent = texte; $('accord-oui').textContent = oui; $('accord').showModal();
   return new Promise(ok => {

@@ -104,3 +104,7 @@ poser toutes les questions d'un coup, tout faire, une seule mise à jour publié
 - Le calcul tourne dans un worker (`reconnaissance.js`), sur le téléphone. Rien n'est envoyé pour reconnaître.
 - Le droit est `app_metadata.premium`, donné dans l'admin (`admin_premium`). Il ferme la page, pas les fichiers : le code et les empreintes sont publics.
 - Chaque ajout note le rang de la bonne carte à la fin de l'évènement (`[1]` à `[3]`, `[0]` : cherchée à la main). L'admin en tire « photo reconnue X fois sur Y ».
+
+## Aide
+
+Bouton « ? » des trois onglets, feuille `#aide` de `template.html`. À relire si le calcul de la cote (`core.js`), les prix par défaut ou le parcours changent : ses réponses les décrivent.

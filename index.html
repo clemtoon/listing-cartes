@@ -5,24 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#2233d6">
+<meta name="theme-color" content="#fdfcfd">
 <title>EasyList</title>
 <meta name="apple-mobile-web-app-title" content="EasyList">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400..900&family=Unbounded:wght@700&display=swap">
+<script>
+// Couleurs de nuit de 2 h à 8 h, à l'heure du téléphone. Ici pour que la page ne s'affiche jamais dans les mauvaises couleurs
+const habiller = () => { const h = new Date().getHours(); document.documentElement.classList.toggle('nuit', h >= 2 && h < 8); };
+habiller();
+</script>
 <style>
-/* Un grand champ bleu, les cartes en vedette, et le prix toujours sur une étiquette jaune, comme celles qu'on colle sur les pochettes.
-   Le jaune ne sert qu'aux prix ; le reflet « holo » (--holo) qu'aux cartes holo et au déclencheur. */
+/* Le reflet d'une carte holo derrière les cartes, tout le reste discret : boutons presque noirs, et le prix toujours sur une étiquette jaune, comme celles qu'on colle sur les pochettes.
+   La nuit (html.nuit), mêmes formes, tout sombre. Le jaune ne sert qu'aux prix ; le reflet vif (--holo) qu'aux cartes holo et au déclencheur. */
 :root {
-  color-scheme: light dark;
-  --bleu: #2233d6; --bleu-creux: #1a27ad; --lien: #2233d6; --fond: #fff; --encre: #11132b; --doux: #5b5f7d; --trait: #e3e5f0; --creux: #eff0f8; --etiquette: #ffe03a; --alerte: #a35200; --rouge: #c4283c; --vert: #13795b;
+  color-scheme: light;
+  --accent: #25222f; --accent-creux: #000; --sur: #fff; --lien: #6847b8; --fond: #fdfcfd; --encre: #25222f; --doux: #645f73; --trait: #ebe7ef; --creux: #f3f0f6; --etiquette: #ffe27a; --alerte: #8f4a00; --rouge: #c4283c; --vert: #13795b;
+  --doux-ciel: #575266; --voile: #ffffff99; --saisie: #fff; --ombre: #5b4a7a55; --barre-etat: #fdfcfd;
+  --ciel: linear-gradient(var(--fond), transparent 64px), linear-gradient(transparent 45%, var(--fond)), linear-gradient(115deg, #ffd3e4, #ffe7c8 28%, #d3f3df 52%, #cfe6fb 75%, #e3d7fc);
   --holo: linear-gradient(115deg, #ff9ec8, #ffd58a 28%, #a0efc2 52%, #8bcdff 75%, #c2a4ff);
   --glisse: cubic-bezier(.32, .72, 0, 1); --rebond: cubic-bezier(.34, 1.5, .64, 1);
   --nav: calc(64px + env(safe-area-inset-bottom)); --bord: max(16px, (100% - 34rem) / 2);
 }
-@media (prefers-color-scheme: dark) { :root { --lien: #a5afff; --fond: #14151d; --encre: #f3f4fb; --doux: #a4a8c3; --trait: #2b2d3d; --creux: #232533; --alerte: #ffb35c; --rouge: #ff7b8a; --vert: #6fd6b0; } }
+.nuit, #fiche { color-scheme: dark; --accent: #c9bcf5; --accent-creux: #b3a3ec; --sur: #1d1830; --lien: #c9bcf5; --etiquette: #f2d680; --alerte: #e9b27a; --rouge: #ff8a96; --vert: #7fd3b1; --encre: #eeedf3; --doux: #a5a4b4; --trait: #2f303b; --creux: #24252f; }
+.nuit { --fond: #17181f; --doux-ciel: #bdbccc; --voile: #ffffff1a; --saisie: #ffffff1c; --ombre: #000a; --barre-etat: #26394a; --ciel: linear-gradient(#26394a, #33304f 45%, #2a2638 70%, var(--fond)); }
 *, ::after { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.4 Onest, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -40,23 +48,23 @@ input:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--li
 svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
 main { padding-bottom: calc(var(--nav) + 24px); }
 #vue-liste { padding-bottom: calc(var(--nav) + 96px); }
-.champ { background: var(--bleu); color: #fff; padding: calc(16px + env(safe-area-inset-top)) var(--bord) 20px; }
+.champ { background: var(--ciel) var(--fond); background-repeat: no-repeat; background-size: 100% var(--ciel-h, 100%); padding: calc(16px + env(safe-area-inset-top)) var(--bord) 20px; }
 .corps { padding: 20px var(--bord) 0; }
 .haut { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .marque { font-size: 15px; }
-.doux { color: var(--doux); } .champ .doux, .scene .doux { color: #d5d9ff; }
+.doux { color: var(--doux); } .champ .doux, .scene .doux { color: var(--doux-ciel); }
 .petit { font-size: 14px; }
 input, textarea { background: var(--fond); border: 1.5px solid var(--trait); border-radius: 12px; padding: 13px 14px; width: 100%; font-size: 17px; transition: border-color .2s, box-shadow .2s; }
 textarea { min-height: 128px; resize: vertical; display: block; }
 input::placeholder, textarea::placeholder { color: var(--doux); opacity: 1; }
-.plein { background: var(--bleu); color: #fff; font-weight: 700; border-radius: 12px; padding: 15px 18px; }
-.plein:active { background: var(--bleu-creux); }
-@media (hover: hover) { .plein:hover { background: var(--bleu-creux); } .leger:hover, .suppr:hover { color: var(--lien); } }
-.leger { background: var(--creux); font-weight: 700; border-radius: 12px; padding: 14px 18px; }
-.lien { color: var(--lien); font-weight: 700; padding: 10px 0; } .champ .lien { color: #fff; }
+.plein { background: var(--accent); color: var(--sur); font-weight: 700; border-radius: 99px; padding: 15px 18px; }
+.plein:active { background: var(--accent-creux); }
+@media (hover: hover) { .plein:hover { background: var(--accent-creux); } .leger:hover, .suppr:hover { color: var(--lien); } }
+.leger { background: var(--creux); font-weight: 700; border-radius: 99px; padding: 14px 18px; }
+.lien { color: var(--lien); font-weight: 700; padding: 10px 0; }
 
 /* Étiquette de prix */
-.prix { display: inline-flex; align-items: center; background: var(--etiquette); color: #11132b; border-radius: 9px; transform: rotate(-1.5deg); box-shadow: 0 1px 0 #11132b26, 0 3px 8px #11132b1f; }
+.prix { display: inline-flex; align-items: center; background: var(--etiquette); color: #25222f; border-radius: 9px; transform: rotate(-1.5deg); box-shadow: 0 1px 0 #25222f26, 0 3px 8px #25222f1f; }
 .prix button { width: 44px; height: 46px; font-size: 24px; font-weight: 600; line-height: 1; }
 .prix input { flex: none; width: 3.2ch; box-sizing: content-box; padding: 0; border: 0; background: none; text-align: right; font-size: 19px; font-variant-numeric: tabular-nums; border-radius: 4px; }
 .prix span { font-size: 19px; padding-left: 3px; }
@@ -64,24 +72,26 @@ input[type=number] { -moz-appearance: textfield; } input::-webkit-inner-spin-but
 
 /* Choix : langue, taux, version, type de retour */
 /* La pastille glisse sous le choix actif : --x et --l sont posés par le script */
-.segments { position: relative; display: flex; background: var(--creux); border-radius: 12px; padding: 3px; }
-.segments::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 0; width: var(--l, 0); transform: translateX(var(--x, 0)); border-radius: 9px; background: var(--encre); transition: transform var(--d, 0s) var(--glisse), width var(--d, 0s) var(--glisse); }
-.segments button { position: relative; flex: 1; min-height: 40px; padding: 0 12px; border-radius: 9px; font-size: 15px; font-weight: 650; color: var(--doux); white-space: nowrap; }
+.segments { position: relative; display: flex; background: var(--creux); border-radius: 99px; padding: 3px; }
+.segments::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 0; width: var(--l, 0); transform: translateX(var(--x, 0)); border-radius: 99px; background: var(--encre); transition: transform var(--d, 0s) var(--glisse), width var(--d, 0s) var(--glisse); }
+.segments button { position: relative; flex: 1; min-height: 40px; padding: 0 12px; border-radius: 99px; font-size: 15px; font-weight: 650; color: var(--doux); white-space: nowrap; }
 .segments [aria-pressed="true"] { color: var(--fond); }
-.champ .segments { background: var(--bleu-creux); } .champ .segments button { color: #d5d9ff; min-height: 38px; } .champ .segments::before { background: #fff; } .champ .segments [aria-pressed="true"] { color: var(--bleu); }
+.champ .segments { background: var(--voile); } .champ .segments button { color: var(--doux-ciel); min-height: 38px; } .champ .segments::before { background: #fff; } .champ .segments [aria-pressed="true"] { color: #25222f; }
 
 /* Recherche */
 #vue-ajout .champ { position: sticky; top: 0; z-index: 1; }
 #vue-ajout h1 { margin: 20px 0 16px; }
 .recherche { position: relative; margin-top: 12px; }
-.recherche svg { position: absolute; left: 16px; top: 16px; color: var(--bleu); }
-#q { padding: 0 14px 0 50px; height: 56px; border: 0; font-size: 18px; font-weight: 550; -webkit-appearance: none; background: #fff; color: #11132b; } #q::placeholder { color: #5b5f7d; } #q::-webkit-search-cancel-button { display: none; } #q:not(:placeholder-shown) { padding-right: 52px; }
-#effacer { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; display: grid; place-items: center; color: #5b5f7d; } #effacer svg { position: static; color: inherit; width: 20px; } #q:placeholder-shown ~ #effacer { display: none; }
-.scene { background: var(--bleu); color: #fff; padding: 12px var(--bord) 30px; text-align: center; overflow: hidden; }
+.recherche svg { position: absolute; left: 18px; top: 16px; color: var(--lien); }
+#q { padding: 0 14px 0 50px; height: 56px; border: 0; font-size: 18px; font-weight: 550; -webkit-appearance: none; background: var(--saisie); border-radius: 99px; } #q::placeholder { color: var(--doux-ciel); } #q::-webkit-search-cancel-button { display: none; } #q:not(:placeholder-shown) { padding-right: 52px; }
+#effacer { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--doux-ciel); } #effacer svg { position: static; color: inherit; width: 20px; } #q:placeholder-shown ~ #effacer { display: none; }
+/* La suite du même reflet : --haut est la hauteur du bandeau, posée par le script */
+#vue-ajout:not(:has(#accueil[hidden])) { --ciel-h: calc(var(--haut, 330px) + 326px); }
+.scene { background: var(--ciel); background-repeat: no-repeat; background-size: 100% var(--ciel-h); background-position: 0 calc(var(--haut, 330px) * -1); padding: 12px var(--bord) 30px; text-align: center; overflow: hidden; }
 .eventail { isolation: isolate; display: flex; justify-content: center; height: 264px; padding-top: 14px; }
-.eventail button { width: 150px; flex: none; margin: 0 -23px; transform-origin: 50% 120%; filter: drop-shadow(0 10px 14px #0b1266a6); }
+.eventail button { width: 150px; flex: none; margin: 0 -23px; transform-origin: 50% 120%; filter: drop-shadow(0 8px 12px var(--ombre)); }
 .eventail button { animation: distribuer .6s var(--glisse) backwards; } .eventail button:nth-child(1) { transform: rotate(-10deg); } .eventail button:nth-child(2) { z-index: 1; animation-delay: .05s; } .eventail button:nth-child(3) { transform: rotate(10deg); animation-delay: .1s; }
-.eventail img { width: 100%; aspect-ratio: 63/88; border-radius: 8px; display: block; background: var(--bleu-creux); object-fit: cover; }
+.eventail img { width: 100%; aspect-ratio: 63/88; border-radius: 8px; display: block; background: var(--creux); object-fit: cover; }
 .scene p { margin: 0; }
 .etapes { margin: 14px 0 0; padding: 0; list-style: none; } .etapes li { padding: 13px 0; border-top: 1.5px solid var(--trait); color: var(--doux); } .etapes b { display: block; color: var(--encre); font-size: 17px; }
 #res { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 12px; }
@@ -94,7 +104,7 @@ input[type=number] { -moz-appearance: textfield; } input::-webkit-inner-spin-but
 /* Les images arrivent en fondu, sur l'emplacement déjà réservé */
 .fondu { opacity: 0; transition: opacity .3s; } .fondu.la { opacity: 1; }
 .visuel.holo { padding: 3px; background: var(--holo); } .visuel.holo img { border-radius: 5px; }
-.visuel em { position: absolute; left: 6px; bottom: 6px; font-style: normal; font-size: 12px; font-weight: 800; color: #11132b; background: var(--holo); border-radius: 5px; padding: 1px 6px; }
+.visuel em { position: absolute; left: 6px; bottom: 6px; font-style: normal; font-size: 12px; font-weight: 800; color: #25222f; background: var(--holo); border-radius: 5px; padding: 1px 6px; }
 .visuel.sans { border: 2px dashed var(--trait); display: grid !important; place-items: center; padding: 8px; text-align: center; }
 #absente { width: 100%; margin-top: 20px; }
 #saisie { display: grid; gap: 10px; margin-top: 16px; }
@@ -108,13 +118,13 @@ input[type=number] { -moz-appearance: textfield; } input::-webkit-inner-spin-but
 .ligne .mini { width: 78px; height: 109px; grid-row: span 2; border-radius: 6px; object-fit: cover; background: var(--creux); display: block; }
 .ligne b { display: block; font-weight: 750; font-size: 18px; line-height: 1.2; }
 .ligne .suppr { width: 44px; height: 44px; margin: -10px -10px 0 0; color: var(--doux); display: grid; place-items: center; } .ligne .suppr svg { width: 20px; }
-.ligne .mini { padding: 0; } .ligne .mini img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; } .nom { text-align: left; align-self: start; } .nom u { white-space: nowrap; text-underline-offset: 3px; }
+.ligne .mini { padding: 0; } .ligne .mini img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; } .nom { text-align: left; align-self: start; } .nom .petit.doux { margin-right: .3em; } .nom u { white-space: nowrap; text-underline-offset: 3px; }
 .bas-ligne { grid-column: 2 / 4; display: flex; align-items: center; justify-content: space-between; gap: 8px; align-self: end; }
 .cote { text-align: left; font-size: 14px; color: var(--doux); padding: 12px 0; font-variant-numeric: tabular-nums; }
 button.cote { text-decoration: underline; text-underline-offset: 3px; }
 .cote.sans { color: var(--alerte); }
 .barre { position: fixed; left: 0; right: 0; bottom: var(--nav); padding: 14px var(--bord) 12px; background: linear-gradient(transparent, var(--fond) 30%); }
-.barre button { box-shadow: 0 6px 18px #2233d640; width: 100%; font-size: 18px; padding: 17px; }
+.barre button { width: 100%; font-size: 18px; padding: 17px; }
 .vide { padding: 40px var(--bord); text-align: center; } .vide h2 { margin: 24px 0 6px; } .vide .plein { margin-top: 18px; }
 #lots { padding: 32px var(--bord) 0; } #mes-lots { margin-top: 12px; } #mes-lots li { padding: 14px 0; border-top: 1.5px solid var(--trait); } #mes-lots b { display: block; font-size: 17px; overflow-wrap: anywhere; } #mes-lots div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #mes-lots .leger { padding: 11px 14px; font-size: 15px; }
 .pochettes { display: flex; justify-content: center; gap: 12px; } .pochettes i { width: 84px; aspect-ratio: 63/88; border-radius: 9px; border: 2px dashed var(--trait); }
@@ -127,20 +137,20 @@ button.cote { text-decoration: underline; text-underline-offset: 3px; }
 nav { position: fixed; left: 0; right: 0; bottom: 0; height: var(--nav); padding: 0 var(--bord) env(safe-area-inset-bottom); display: flex; background: var(--fond); border-top: 1.5px solid var(--trait); z-index: 1; }
 nav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; font-weight: 650; color: var(--doux); }
 nav [aria-current="page"] { color: var(--lien); font-weight: 750; }
-.icone { position: relative; padding: 2px 16px; border-radius: 99px; } nav [aria-current="page"] .icone { color: #fff; }
-.icone::before { content: ""; position: absolute; inset: 0; border-radius: 99px; background: var(--bleu); opacity: 0; transform: scaleX(.4); transition: transform .35s var(--glisse), opacity .15s; } .icone svg { position: relative; }
+.icone { position: relative; padding: 2px 16px; border-radius: 99px; } nav [aria-current="page"] .icone { color: var(--sur); }
+.icone::before { content: ""; position: absolute; inset: 0; border-radius: 99px; background: var(--accent); opacity: 0; transform: scaleX(.4); transition: transform .35s var(--glisse), opacity .15s; } .icone svg { position: relative; }
 nav [aria-current="page"] .icone::before { opacity: 1; transform: none; }
-#nb { position: absolute; top: -5px; left: 32px; min-width: 20px; background: var(--etiquette); color: #11132b; border-radius: 6px; padding: 0 5px; font-size: 12px; font-weight: 800; line-height: 19px; text-align: center; }
+#nb { position: absolute; top: -5px; left: 32px; min-width: 20px; background: var(--etiquette); color: #25222f; border-radius: 6px; padding: 0 5px; font-size: 12px; font-weight: 800; line-height: 19px; text-align: center; }
 
 /* Fiche : toujours sombre, comme un appareil photo */
-#fiche { color-scheme: dark; --fond: #0c0d14; --creux: #232533; --encre: #f3f4fb; --doux: #a4a8c3; --trait: #3a3d52; --alerte: #ffb35c; --rouge: #ff7b8a;
+#fiche { --fond: #0e0f14;
   position: fixed; inset: 0; z-index: 2; background: var(--fond); color: var(--encre); animation: monter .38s var(--glisse); }
 .dedans { height: 100%; max-width: 36rem; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)); }
 .entete { display: flex; gap: 12px; align-items: center; } .entete > div { flex: 1; }
 .entete b { display: block; font-size: 17px; line-height: 1.2; }
 /* Reconnaissance (beta.html). scan : prise de vue, avec le cadre ; pret : les deux photos sont là, on confirme la carte */
 #cadre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: min(80%, (min(100vw, 36rem) - 32px) * .8 * 88 / 63); aspect-ratio: 63 / 88; border: 3px solid #fff; border-radius: 12px; box-shadow: 0 0 0 999px #0008; pointer-events: none; }
-#consigne { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: calc(100% - 20px); margin: 0; padding: 6px 14px; border-radius: 99px; background: #11132bd9; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .scan video { object-fit: cover; }
+#consigne { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: calc(100% - 20px); margin: 0; padding: 6px 14px; border-radius: 99px; background: #25222fd9; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .scan video { object-fit: cover; }
 .scan .entete > div:not(.segments), .scan:not(.pret) :is(#versions, #etats, .montant, #ajouter), .pret :is(#cadre, #consigne, #declic, #importer), #fiche:not(.scan) :is(#cadre, #consigne, #scan-langues, #vers-liste), #fiche:not(.pret) :is(#propositions, #chercher) { display: none; }
 #vers-liste { padding: 12px 14px; font-size: 15px; } .entete .segments button { padding: 0 6px; }
 .scan .actions #vignettes { position: static; overflow: hidden; } .scan .actions #vignettes > * { width: 52px; height: 73px; } .pret .actions { grid-template-columns: 1fr 1.7fr; }
@@ -149,16 +159,16 @@ nav [aria-current="page"] .icone::before { opacity: 1; transform: none; }
 #propositions button i { flex: 0 1 auto; aspect-ratio: 63 / 88; min-height: 0; margin-bottom: 6px; border-radius: 9px; border: 3px solid transparent; transition: border-color .2s; } #propositions img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 6px; } #propositions .doute button, #propositions [aria-pressed="true"] { opacity: 1; } #propositions [aria-pressed="true"] i { border-color: var(--etiquette); }
 #propositions .lecture { width: 100%; height: 100%; }
 .pret .vue { background: none; border-radius: 0; } .pret video { visibility: hidden; }
-#scanner { width: 100%; margin-top: 12px; background: #11132b; padding: 17px; font-size: 18px; } #scanner:active { background: #000; }
+#scanner { width: 100%; margin-top: 12px; padding: 17px; font-size: 18px; }
 #gardees { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-weight: 650; } #gardees span { flex: 1; } #gardees img { width: 38px; height: 53px; object-fit: cover; border-radius: 5px; }
-#reserve { min-height: 100dvh; background: var(--bleu); color: #fff; padding: 24vh var(--bord) 32px; } #reserve a { display: block; margin-top: 20px; text-align: center; text-decoration: none; background: #11132b; }
+#reserve { min-height: 100dvh; background: var(--ciel) var(--fond); padding: 24vh var(--bord) 32px; } #reserve a { display: block; margin-top: 20px; text-align: center; text-decoration: none; }
 body.reserve > :not(#reserve), body:not(.reserve) > #reserve { display: none !important; }
 .rond { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--creux); display: grid; place-items: center; }
 .vue { position: relative; flex: 1; min-height: 0; background: #000; border-radius: 16px; overflow: hidden; }
 video { width: 100%; height: 100%; object-fit: contain; display: block; }
 #vignettes { position: absolute; left: 10px; bottom: 10px; right: 10px; display: flex; gap: 8px; overflow-x: auto; }
 #vignettes > * { position: relative; width: 58px; height: 81px; flex: none; border-radius: 7px; overflow: hidden; border: 2px solid #fff; background: #000a; font-size: 13px; font-weight: 700; color: #fff; display: grid; place-items: center; }
-#vignettes span { border-style: dashed; } #vignettes .suivante { background: var(--bleu); border-style: solid; }
+#vignettes span { border-style: dashed; } #vignettes .suivante { background: var(--accent); color: var(--sur); border-style: solid; }
 #vignettes img { width: 100%; height: 100%; object-fit: cover; display: block; position: absolute; inset: 0; }
 #vignettes b { position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #000b; display: grid; place-items: center; } #vignettes b svg { width: 13px; stroke-width: 3; }
 #vignettes .envoi img { opacity: .5; } #vignettes .tourne { position: relative; width: 24px; height: 24px; margin: 0; border: 3px solid #fff; border-right-color: transparent; border-radius: 50%; background: none; }
@@ -182,16 +192,16 @@ video { width: 100%; height: 100%; object-fit: contain; display: block; }
 /* Feuille qui monte du bas de l'écran, sous le pouce ; --clavier la garde au-dessus du clavier de l'iPhone */
 dialog { border: 0; margin: auto auto var(--clavier, 0); border-radius: 22px 22px 0 0; background: var(--fond); color: var(--encre); padding: 22px 20px calc(14px + env(safe-area-inset-bottom)); width: 100%; max-width: 34rem; max-height: calc(92dvh - var(--clavier, 0px)); overflow: auto; overscroll-behavior: contain; }
 dialog[open] { animation: monter .38s var(--glisse); }
-dialog::backdrop { background: #0a0c2199; animation: apparaitre .25s; } dialog.sort::backdrop { opacity: 0; transition: opacity .2s; }
-@media (prefers-color-scheme: dark) { dialog { --fond: #1e202c; --creux: #2d3040; --trait: #3a3d52; } }
+dialog::backdrop { background: #14121c99; animation: apparaitre .25s; } dialog.sort::backdrop { opacity: 0; transition: opacity .2s; }
+.nuit dialog { --fond: #20212a; --creux: #2e2f3a; --trait: #3b3c48; }
 @media (min-width: 640px) { dialog { margin: auto; border-radius: 22px; max-width: 27rem; } }
 dialog label { display: grid; gap: 6px; font-size: 14px; font-weight: 650; } dialog h2:focus-visible { outline: 0; box-shadow: none; }
 /* Aide : boutons « ? » des trois onglets, et leur feuille */
-.haut > :first-child { margin-right: auto; } .aide { background: #ffffff24; color: inherit; font-size: 19px; font-weight: 800; }
+.haut > :first-child { margin-right: auto; } .aide { background: var(--voile); color: inherit; font-size: 19px; font-weight: 800; }
 @media (max-width: 359px) { .haut { gap: 6px; } .haut .segments button { padding: 0 6px; font-size: 13px; } .marque { font-size: 13px; } h1 { font-size: 30px; } #q { font-size: 16px; } #scanner { font-size: 16px; } .prix input, .prix span { font-size: 15px; } .actions button { font-size: 14px; } .entete .segments button { padding: 0 3px; font-size: 13px; } }
 #aide h2 { margin-bottom: 10px; } #aide details { border-top: 1px solid var(--trait); } #aide summary { padding: 11px 0; } #aide details p { margin: 0 0 14px; color: var(--doux); line-height: 1.45; } #aide details[open] p { animation: entrer .3s var(--glisse); } #aide ul { margin: 0 0 14px; padding-left: 20px; list-style: disc; color: var(--doux); line-height: 1.4; } #aide li { margin: 4px 0; } #aide details[open] ul { animation: entrer .3s var(--glisse); }
 #aide .leger { width: 100%; margin-top: 12px; }
-#accord div { display: grid; gap: 8px; margin-top: 18px; } #accord p { margin: 8px 0 0; } .danger { background: #c4283c; } .danger:active, .danger:hover { background: #a51f31 !important; }
+#accord div { display: grid; gap: 8px; margin-top: 18px; } #accord p { margin: 8px 0 0; } .danger { background: #c4283c; color: #fff; } .danger:active, .danger:hover { background: #a51f31 !important; }
 html:has(dialog[open], #fiche:not([hidden])) { overflow: hidden; }
 dialog form { display: grid; gap: 12px; } dialog h2 { font-size: 22px; padding-right: 48px; } dialog form p { margin: -4px 0 4px; } .croix { position: absolute; right: 12px; top: 12px; }
 summary { font-weight: 700; padding: 10px 0; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; } summary::-webkit-details-marker { display: none; }
@@ -200,12 +210,12 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
 
 /* Sans compte connecté, seul l'écran de connexion est affiché */
 .dehors > :not(#connexion, #msg), body:not(.dehors) > #connexion { display: none !important; }
-#connexion { min-height: 100dvh; background: var(--bleu); color: #fff; padding: calc(24px + env(safe-area-inset-top)) var(--bord) 32px; }
-#connexion form { display: grid; gap: 12px; } #connexion h1 { font-size: 44px; margin-top: 28px; } #connexion p { margin: 0 0 8px; color: #d5d9ff; }
-#connexion input { background: #fff; color: #11132b; border: 0; padding: 16px 14px; } #connexion input::placeholder { color: #5b5f7d; } #connexion .plein { background: #11132b; padding: 17px; font-size: 18px; }
+#connexion { min-height: 100dvh; background: var(--ciel) var(--fond); padding: calc(24px + env(safe-area-inset-top)) var(--bord) 32px; }
+#connexion form { display: grid; gap: 12px; } #connexion h1 { font-size: 44px; margin-top: 28px; } #connexion p { margin: 0 0 8px; color: var(--doux-ciel); }
+#connexion input { padding: 16px 14px; } #connexion .plein { padding: 17px; font-size: 18px; }
 #connexion .eventail { height: 236px; } #connexion .eventail button { width: 134px; margin: 0 -21px; }
 
-#msg { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 32rem; min-height: 52px; margin: 0 auto; z-index: 3; display: flex; align-items: center; gap: 10px; background: #11132b; color: #fff; border: 1.5px solid #ffffff2e; border-radius: 14px; padding: 6px 6px 6px 14px; font-weight: 600; line-height: 1.3; box-shadow: 0 10px 30px #0a0c2166;
+#msg { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 32rem; min-height: 52px; margin: 0 auto; z-index: 3; display: flex; align-items: center; gap: 10px; background: #25222f; color: #fff; border: 1.5px solid #ffffff2e; border-radius: 14px; padding: 6px 6px 6px 14px; font-weight: 600; line-height: 1.3; box-shadow: 0 10px 30px #14121c66;
   visibility: hidden; opacity: 0; transform: translateY(-24px) scale(.97); transition: transform .35s var(--glisse), opacity .2s, visibility 0s .35s; }
 #msg.vu { visibility: visible; opacity: 1; transform: none; transition: transform .45s var(--rebond), opacity .15s; }
 #msg span { flex: 1; padding: 8px 8px 8px 0; } #msg svg { width: 20px; flex: none; color: #6fd6b0; } #msg .alerte { color: #ff9aa6; } #msg button { min-height: 40px; padding: 0 14px; border-radius: 10px; background: #ffffff24; font-weight: 700; }
@@ -344,9 +354,9 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <details name="aide"><summary>Pourquoi vérifier les prix ?</summary><p>On ne reçoit qu’un prix par carte, toutes langues, tous états et toutes éditions confondus. Une 1re&nbsp;Édition ou une carte abîmée peut valoir bien plus, ou bien moins. Sans cote, l’app met 3, 5 ou 15&nbsp;€ par défaut. Pour tes cartes chères, compare avec les annonces sur <a href="https://www.cardmarket.com/fr/Pokemon" target="_blank" rel="noopener">Cardmarket</a>.</p></details>
   <details name="aide"><summary>Je n’ai pas reçu le mail</summary><p>Regarde dans tes spams. Sinon, va dans Ma liste, «&nbsp;Lots exportés&nbsp;», puis «&nbsp;Renvoyer le CSV&nbsp;». Tu peux aussi récupérer le fichier sans mail.</p></details>
   <details name="aide"><summary>Ma liste est-elle sauvegardée ?</summary><p>Oui, en ligne. Connecte-toi avec le même identifiant sur un autre téléphone, tu la retrouves.</p></details>
-  <details name="aide" id="nouveautes"><summary>Version 1.2 : quoi de neuf ?</summary><ul>
-    <li>Nouvelle police, plus ronde.</li>
-    <li class="premium">Corrigé : le bouton «&nbsp;Ajouter&nbsp;» s’appelait parfois «&nbsp;Enregistrer&nbsp;».</li>
+  <details name="aide" id="nouveautes"><summary>Version 1.3 : quoi de neuf ?</summary><ul>
+    <li>Nouvelles couleurs, plus douces pour les yeux.</li>
+    <li>De 2&nbsp;h à 8&nbsp;h du matin, l’app passe toute seule en sombre.</li>
   </ul></details>
   <button class="leger" id="aide-retour">Poser une autre question</button>
 </dialog>
@@ -356,7 +366,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes.js?v=377d1049"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-27T22:23:49.351Z";
+const VERSION = "2026-12-27T22:37:37.497Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours
@@ -763,7 +773,7 @@ async function mesRetours() {
   $('titre-retours').hidden = !retours.length;
   $('mes-retours').replaceChildren(...retours.map(x => el('li', {}, el('p', { textContent: x.texte }),
     el('span', { className: 'petit etat' + (x.traite ? ' fait' : '') }, ...x.traite ? [icone('ok', 'ico'), 'Traité'] : ['Reçu']),
-    el('span', { className: 'petit doux', textContent: ' · ' + new Date(x.quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) }))));
+    el('span', { className: 'petit doux', textContent: ', ' + new Date(x.quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) }))));
 }
 $('retour').onsubmit = async e => {
   e.preventDefault();
@@ -799,7 +809,7 @@ function afficher() {
     const b = el('button', { className: 'choix', onclick: () => ouvrir(c) });
     const v = c.img ? el('span', { className: 'visuel' + (c.h ? ' holo' : '') }, Object.assign(enFondu(c.img), { loading: 'lazy' })) : el('span', { className: 'visuel sans', textContent: 'Pas d’image' });
     if (c.h) v.append(el('em', { textContent: 'Holo' }));
-    b.append(v, el('b', { textContent: c.n }), el('span', { className: 'num', textContent: numero(c) }), el('span', { textContent: c.s + (c.j ? ' · ' + c.j : '') }));
+    b.append(v, el('b', { textContent: c.n }), el('span', { className: 'num', textContent: numero(c) }), el('span', { textContent: c.s + (c.j ? ', ' + c.j : '') }));
     const li = el('li', {}, b); vignettesTrouvees.set(c, li);
     return li;
   }));
@@ -865,7 +875,7 @@ if (PREMIUM) ouvrier.onmessage = ({ data }) => {
 function proposer() {
   $('propositions').replaceChildren(el('h2', { textContent: !propositions ? 'Reconnaissance…' : !propositions.length ? 'Carte non reconnue' : propositions.sur ? 'C’est bien elle ?' : 'Laquelle est-ce ?' }),
     el('ul', { className: propositions?.sur ? '' : 'doute' }, ...(propositions || [0, 0, 0]).map(c => el('li', {}, !c ? el('span', { className: 'lecture' })
-      : el('button', { carte: c, onclick: () => choisir(c) }, el('i', {}, ...c.img ? [enFondu(c.img)] : []), el('b', { textContent: c.n }), el('span', { textContent: `${numero(c)} · ${c.s}` }))))));
+      : el('button', { carte: c, onclick: () => choisir(c) }, el('i', {}, ...c.img ? [enFondu(c.img)] : []), el('b', { textContent: c.n }), el('span', { textContent: `${numero(c)}, ${c.s}` }))))));
   titrer();
 }
 
@@ -891,7 +901,7 @@ function titrer() {
   if (!carte) { for (const x of ['versions', 'etats']) $(x).inert = true; $('cote').textContent = 'Touche la bonne carte.'; $('prix-fiche').hidden = true; return; }
   for (const x of ['versions', 'etats']) $(x).inert = false; $('prix-fiche').hidden = false;
   $('titre').textContent = carte.n;
-  $('sous-titre').textContent = `${carte.s} · ${numero(carte)}`;
+  $('sous-titre').textContent = `${carte.s}, ${numero(carte)}`;
   $('versions').hidden = !carte.e && !carte.v;
   for (const b of $('versions').children) {
     b.hidden = b.dataset.v === 'ed1' ? !carte.e : b.dataset.v === 'rev' && !carte.v;
@@ -917,9 +927,9 @@ function choisir(c) {
 function montrer() {
   taire(); $('q').blur();
   $('fiche').classList.toggle('scan', scan); if (!scan) { $('fiche').classList.remove('pret'); $('video').parentElement.append($('vignettes')); }
-  $('fiche').getAnimations().forEach(a => a.cancel()); $('fiche').inert = $('fiche').hidden = false; teinter('#0c0d14');
+  $('fiche').getAnimations().forEach(a => a.cancel()); $('fiche').inert = $('fiche').hidden = false;
   if (!ouverte) history.pushState({ fiche: true }, ''); // le bouton retour ferme la fiche
-  ouverte = true;
+  ouverte = true; teinter();
   camera();
 }
 
@@ -935,12 +945,15 @@ function ouvrir(c, x = null) { // x : carte de la liste à corriger
   if (x && photos.length) dire('Touche une photo pour la refaire', 5000);
 }
 
-const teinter = couleur => { document.querySelector('meta[name="theme-color"]').content = couleur; }; // barre d'état de l'iPhone
+const teinter = () => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle($(ouverte ? 'fiche' : 'connexion')).getPropertyValue(ouverte ? '--fond' : '--barre-etat'); }; // barre d'état de l'iPhone
+const rhabiller = () => { habiller(); teinter(); };
+setInterval(rhabiller, 60000); document.addEventListener('visibilitychange', rhabiller);
+new ResizeObserver(([e]) => $('vue-ajout').style.setProperty('--haut', e.target.offsetHeight + 'px')).observe(document.querySelector('#vue-ajout .champ'));
 // Fermer sans ajouter garde la recherche : on s'est peut-être trompé de carte
 async function fermer() {
   if (rang === 0 && !scan && !modifiee && photos.length) mettreDeCote(photos); // mauvaise carte dans la recherche : les photos restent
   ouverte = scan = false; carte = modifiee = null; photos = []; $('fiche').inert = true;
-  taire(); teinter('#2233d6');
+  taire(); teinter();
   await animer($('fiche'), [{}, { transform: 'translateY(100%)' }], 260, 'cubic-bezier(.4, 0, .8, .6)', 'forwards');
   if (!ouverte) { $('fiche').hidden = true; couper(); $('fiche').getAnimations().forEach(a => a.cancel()); }
 }
@@ -1113,7 +1126,7 @@ quandListeChange = () => {
       : el('span', { className: 'cote sans', textContent: cote === null || c.m ? 'Pas de cote' : 'Cote non lue' });
     const li = el('li', { className: 'ligne' },
       el('button', { className: 'mini', tabIndex: -1, ariaHidden: 'true', onclick: () => ouvrir(c, x) }, ...(l[13] ? [img?.src === l[13] ? img : enFondu(l[13])] : [])),
-      el('button', { className: 'nom', ariaLabel: 'Modifier ' + l[2], onclick: () => ouvrir(c, x) }, el('b', {}, c.n, ...(x.etat ? [' ', el('span', { className: 'etat-carte ' + x.etat, textContent: x.etat, title: ETATS[x.etat] })] : [])), el('span', { className: 'doux petit', textContent: [c.s, numero(c), { ed1: 'Édition 1', rev: 'Reverse' }[v], c.l === 'ja' && 'Japonais', !l[13] && 'sans photo'].filter(Boolean).join(' · ') + ' · ' }), el('u', { className: 'petit', textContent: 'Modifier' })),
+      el('button', { className: 'nom', ariaLabel: 'Modifier ' + l[2], onclick: () => ouvrir(c, x) }, el('b', {}, c.n, ...(x.etat ? [' ', el('span', { className: 'etat-carte ' + x.etat, textContent: x.etat, title: ETATS[x.etat] })] : [])), el('span', { className: 'doux petit', textContent: [c.s, numero(c), { ed1: 'Édition 1', rev: 'Reverse' }[v], c.l === 'ja' && 'Japonais', !l[13] && 'sans photo'].filter(Boolean).join(', ') + ' ' }), el('u', { className: 'petit', textContent: 'Modifier' })),
       suppr,
       el('div', { className: 'bas-ligne' }, ref, el('div', { className: 'prix' }, ...champPrix(l[6], p => { l[6] = p; x.main = true; enregistrer(); }))));
     li.dataset.id = x.id;
@@ -1138,7 +1151,7 @@ async function mesLots() {
     const cartes = async () => x.cartes || (await base('GET', `lots?id=eq.${x.id}&select=cartes`))[0].cartes;
     const bouton = (textContent, f) => { const b = el('button', { className: 'leger', textContent, onclick: async () => { b.disabled = true; b.ariaBusy = 'true'; try { f(await cartes()); } catch (e) { rater('Lot non chargé : ' + e.message); } b.disabled = false; b.ariaBusy = null; } }); return b; };
     return el('li', {}, el('b', { textContent: x.nom }),
-      el('span', { className: 'doux petit', textContent: `${x.nb} carte${x.nb > 1 ? 's' : ''} · exporté le ${new Date(x.exporte).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` }),
+      el('span', { className: 'doux petit', textContent: `${x.nb} carte${x.nb > 1 ? 's' : ''}, exporté le ${new Date(x.exporte).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` }),
       el('div', {}, bouton('Renvoyer le CSV', c => preparerExport(c, true)), bouton('Copier dans ma liste', c => {
         const copies = c.map(y => ({ ...y, id: crypto.randomUUID(), l: [...y.l] })); // nouvel identifiant, donc nouveau SKU à l'export
         liste.push(...copies); sauver(); scrollTo({ top: 0, behavior: 'smooth' });
@@ -1226,6 +1239,7 @@ choisirLangue(langue);
 charger(); synchroniser(); if (PREMIUM) demarrer();
 document.addEventListener('visibilitychange', () => document.hidden || synchroniser()); // reprend ce qui a changé sur un autre téléphone
 addEventListener('online', synchroniser);
+teinter();
 </script>
 </body>
 </html>

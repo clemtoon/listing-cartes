@@ -194,7 +194,7 @@ dialog input { background: var(--fond); }
 <script src="cartes.js?v=4b3dc82b"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T17:40:39.020Z";
+const VERSION = "2026-12-27T17:51:44.595Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
@@ -298,7 +298,7 @@ let langue = localStorage.getItem('langue') || 'fr';
 let liste = JSON.parse(localStorage.getItem('cartes') || localStorage.getItem('liste') || '[]').map(reprendre); // { l: ligne CSV, c: carte, v: variante, cote: € | null (aucune) | absente (pas lue), main: prix changé à la main }
 
 // Script Google (serveur.gs) qui héberge les photos et envoie le mail
-const SERVEUR = '';
+const SERVEUR = 'https://script.google.com/macros/s/AKfycbxwlJ3m4_Rc0c-g-QWAb27wB8ZVny4GL0JY4YbSEMmHilylt9YDV1rYKzQXe5Hh-AeW/exec';
 async function serveur(corps) {
   if (!SERVEUR) throw new Error('le serveur de l’app n’est pas encore branché');
   const r = await fetch(SERVEUR, { method: 'POST', body: JSON.stringify(corps) }); // texte simple : pas de requête préalable, que Google refuse

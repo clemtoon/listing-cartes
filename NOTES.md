@@ -114,7 +114,7 @@ poser toutes les questions d'un coup, tout faire, une seule mise à jour publié
 - **Tests** (`tests.yml`) à chaque envoi. Publier l'app : pousser la branche, attendre qu'il soit vert, demander l'accord de Clément, pousser sur `main`, puis `node tests/en-ligne.js`.
 - Cloudflare lance `node build.js verifier` avant chaque mise en ligne (`wrangler.jsonc`) : en cas d'échec, l'ancienne version reste. Les parcours du navigateur n'y tournent pas.
 - **Retour arrière** (`retour.yml`), à la main dans Actions : remet la version d'avant le dernier envoi, avec la date du jour pour que les téléphones l'acceptent, et met le robot du catalogue en pause.
-- **Sauvegarde** : chaque nuit dans la base (`private.sauvegardes`, 14 jours) : comptes, listes, retours. Pour rendre ses listes à un vendeur : `select private.restaurer('jean', '2026-12-28');`. Pas de copie hors de Supabase, et les photos ne sont pas sauvegardées.
+- **Sauvegarde** : chaque nuit dans la base (`private.sauvegardes`, 14 jours) : comptes, listes, retours. Pour rendre ses listes à un vendeur : `select private.restaurer('jean', '2026-12-28');`. Copiée ensuite dans le dépôt privé `easylist-sauvegardes` (son README dit comment s'en servir). Les photos ne sont pas sauvegardées.
 
 ## Aide
 

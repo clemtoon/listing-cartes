@@ -205,3 +205,15 @@ begin
   return _n;
 end $$;
 revoke all on function private.restaurer from public;
+
+-- La dernière sauvegarde, pour la copie de chaque nuit dans le dépôt privé easylist-sauvegardes. La clé (64 caractères au hasard) n'est que là-bas, dans le secret SAUVEGARDE_CLE.
+-- La changer : refaire la fonction avec l'empreinte sha256 de la nouvelle
+create function public.sauvegarde(cle text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if encode(sha256(convert_to(coalesce(cle, ''), 'utf8')), 'hex') <> '1d7c2b79b7ccc0170d3a10543f8d2225f752ad29b66388c863b65b57139e863e' then
+    raise exception 'clé refusée' using errcode = '42501';
+  end if;
+  return (select jsonb_build_object('quand', quand, 'donnees', donnees) from private.sauvegardes order by quand desc limit 1);
+end $$;
+revoke all on function public.sauvegarde from public, authenticated;
+grant execute on function public.sauvegarde to anon;

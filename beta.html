@@ -286,7 +286,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
     <div class="taux"><p class="doux petit" id="aide-taux">Prix de départ par rapport à la cote. Les prix que tu as changés à la main ne bougent pas.</p>
       <div class="segments" id="taux" role="group" aria-labelledby="aide-taux"><button data-t="100">100 %</button><button data-t="90">90 %</button><button data-t="80">80 %</button><button data-t="50">50 %</button><button data-t="0">1 €</button></div></div>
     <ul id="liste"></ul>
-    <p class="doux petit">Cote : tendance Cardmarket, toutes langues et tous états confondus. À ajuster selon l’état de ta carte.</p>
+    <p class="doux petit">Cote : tendance Cardmarket, toutes langues et tous états confondus. Prix US : marché américain, pour des cartes japonaises. À ajuster selon l’état de ta carte.</p>
     <button id="vider" class="lien" style="color:var(--rouge)">Tout supprimer</button>
     <div class="barre"><button class="plein" id="export">Exporter le CSV</button></div>
   </div>
@@ -350,23 +350,23 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <h2 id="aide-titre" tabindex="-1" autofocus>Aide</h2>
   <details name="aide"><summary>Pourquoi EasyList ?</summary><p>Pour ne plus remplir tes annonces Whatnot une par une. Tu photographies tes cartes, l’app écrit le titre, la description et le prix de départ, et Whatnot importe tout d’un coup.</p></details>
   <details name="aide"><summary>Comment ça marche ?</summary><p id="aide-comment">Cherche ta carte, photographie la face puis le dos : elle part dans ta liste. À la fin, exporte le CSV et importe-le sur Whatnot depuis un ordinateur. Le mail te montre où cliquer.</p></details>
-  <details name="aide"><summary>D’où viennent les prix ?</summary><p>De Cardmarket, par la base publique TCGdex. La cote est la valeur du milieu entre la tendance, la moyenne sur 7 jours et celle sur 30 jours. Ton prix de départ est un pourcentage de cette cote, à régler dans Ma liste.</p></details>
+  <details name="aide"><summary>D’où viennent les prix ?</summary><p>De Cardmarket, par la base publique TCGdex. La cote est la valeur du milieu entre la tendance, la moyenne sur 7 jours et celle sur 30 jours. Ton prix de départ est un pourcentage de cette cote, à régler dans Ma liste.</p><p>Pour certaines cartes japonaises, l’app affiche «&nbsp;Prix US&nbsp;» : c’est le prix du site américain TCGplayer, converti en euros et mis à jour chaque nuit.</p></details>
   <details name="aide"><summary>Pourquoi vérifier les prix ?</summary><p>On ne reçoit qu’un prix par carte, toutes langues, tous états et toutes éditions confondus. Une 1re&nbsp;Édition ou une carte abîmée peut valoir bien plus, ou bien moins. Sans cote, l’app met 3, 5 ou 15&nbsp;€ par défaut. Pour tes cartes chères, compare avec les annonces sur <a href="https://www.cardmarket.com/fr/Pokemon" target="_blank" rel="noopener">Cardmarket</a>.</p></details>
   <details name="aide"><summary>Je n’ai pas reçu le mail</summary><p>Regarde dans tes spams. Sinon, va dans Ma liste, «&nbsp;Lots exportés&nbsp;», puis «&nbsp;Renvoyer le CSV&nbsp;». Tu peux aussi récupérer le fichier sans mail.</p></details>
   <details name="aide"><summary>Ma liste est-elle sauvegardée ?</summary><p>Oui, en ligne. Connecte-toi avec le même identifiant sur un autre téléphone, tu la retrouves.</p></details>
-  <details name="aide" id="nouveautes"><summary>Version 1.3 : quoi de neuf ?</summary><ul>
-    <li>Nouvelles couleurs, plus douces pour les yeux.</li>
-    <li>De 2&nbsp;h à 8&nbsp;h du matin, l’app passe toute seule en sombre.</li>
+  <details name="aide" id="nouveautes"><summary>Version 1.4 : quoi de neuf ?</summary><ul>
+    <li>Plus de 6&nbsp;000 cartes japonaises en plus : Eevee Heroes, Shiny Star V, 25th Anniversary, les séries Noir &amp; Blanc et XY, et les promos.</li>
+    <li>Leur prix vient du marché américain, l’app l’indique : «&nbsp;Prix US&nbsp;».</li>
   </ul></details>
   <button class="leger" id="aide-retour">Poser une autre question</button>
 </dialog>
 <dialog id="accord" aria-labelledby="accord-titre"><h2 id="accord-titre" tabindex="-1" autofocus></h2><p class="doux" id="accord-texte"></p><div><button class="plein danger" id="accord-oui"></button><button class="leger" id="accord-non">Annuler</button></div></dialog>
 <div id="msg" role="alert"></div>
 
-<script src="cartes.js?v=1b95f593"></script>
+<script src="cartes.js?v=4d2e1914"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-27T23:19:08.715Z";
+const VERSION = "2026-12-27T23:50:50.021Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours
@@ -402,12 +402,12 @@ function image(o, i, img, x) {
 
 // Déplie cartes.js : une extension = { l, c, s, j, a, t, o, e, img (dossier TCGdex), x (code Scrydex), cartes: [[numéro, nom, options, rareté, nom japonais]] }
 const deplier = catalogue => catalogue.flatMap(({ cartes, img, x: scrydex, a, j: sj, ...x }) => cartes.map(([i, n, o, r, j]) =>
-  ({ ...x, i, n, r, j, a, sj, h: o.includes('h'), v: o.includes('r'), img: image(o, i, img, scrydex) })));
+  ({ ...x, i, n, r, j, a, sj, h: o.includes('h'), v: o.includes('r'), ...(o.includes('u') && { u: 1 }), img: image(o, i, img, scrydex) })));
 
 // 05/62, TG12/TG30 ; pas de total pour les promos ni pour les sous-séries (RC5, H12)
 const numero = c => {
   const i = /^\d$/.test(c.i) ? '0' + c.i : c.i, serie = i.match(/^\D*/)[0];
-  return c.t && String(c.t).startsWith(serie) ? i + '/' + c.t : i;
+  return c.t && String(c.t).startsWith(serie) ? i + '/' + (serie ? c.t : String(c.t).padStart(i.length, '0')) : i; // 001/048, comme imprimé
 };
 
 // Fiche TCGdex d'une carte, qui contient sa cote (le « ? » de Zarbi y est écrit %3F)
@@ -420,6 +420,9 @@ function lireCote(fiche, v) {
   const prix = ['trend', 'avg7', 'avg30'].map(k => p[k + s]).filter(x => x > 0).sort((a, b) => a - b);
   return prix.length ? prix[(prix.length - 1) >> 1] : null;
 }
+
+// Même forme que la fiche TCGdex, à partir de cotes.json (tcgplayer.js) : [prix en euros, prix de la version miroir]
+const ficheUS = (c, cotes) => { const [trend, miroir] = cotes[`${c.c}-${c.i}`] || []; return { pricing: { cardmarket: { trend, 'trend-holo': miroir } } }; };
 
 // Prix de départ conseillé : taux en % de la cote, en euros entiers, 1 € minimum
 const suggerer = (cote, taux) => Math.max(1, Math.round(cote * taux / 100));
@@ -829,11 +832,12 @@ function champPrix(valeur, change) {
 }
 
 // Fiche TCGdex (cote du jour) ; {} si la carte n'y est pas
-const lireFiche = c => c.m ? Promise.resolve({}) : fetch(urlFiche(c), { signal: AbortSignal.timeout(8000) }).then(r => {
+const lireFiche = c => c.m ? Promise.resolve({}) : fetch(c.u ? 'cotes.json' : urlFiche(c), { signal: AbortSignal.timeout(8000) }).then(r => {
   if (r.status === 404) return {};
   if (!r.ok) throw new Error(r.status);
   return r.json();
-});
+}).then(f => c.u ? ficheUS(c, f) : f);
+const nomCote = c => c.u ? 'Prix US' : 'Cote'; // TCGplayer, quand la carte n'est pas chez TCGdex
 
 /* --- Onglets --- */
 const hauteurs = {}; // chaque onglet retrouve l'endroit où on l'a laissé
@@ -922,7 +926,7 @@ $('q').onkeydown = e => { if (e.key === 'Enter') $('res').querySelector('.choix'
 
 /* --- Reconnaissance (beta.html) --- */
 const SUR = .06; // écart de ressemblance avec la 2e carte à partir duquel la 1re est presque toujours la bonne
-const ouvrier = PREMIUM ? new Worker('reconnaissance.js?v=e7a7d52c') : null, EMPREINTES = 'empreintes.bin?v=d849df3a', RANGS = {}; // ouvrier : reconnaissance.js, hors de l'écran
+const ouvrier = PREMIUM ? new Worker('reconnaissance.js?v=e7a7d52c') : null, EMPREINTES = 'empreintes.bin?v=989b5886', RANGS = {}; // ouvrier : reconnaissance.js, hors de l'écran
 let recto = null, tour = 0; // cadrages de la face, pour recommencer si on change de langue
 if (PREMIUM) for (const l of ['fr', 'ja']) RANGS[l] = [CARTES.findIndex(c => c.l === l), CARTES.findLastIndex(c => c.l === l) + 1];
 if (PREMIUM) ouvrier.postMessage({ empreintes: EMPREINTES }); // chargées dès l'ouverture : prêtes à la première photo
@@ -1000,8 +1004,9 @@ function titrer() {
   // fiche : null = en cours de lecture, 'erreur' = pas de réseau
   const cote = fiche && fiche !== 'erreur' ? lireCote(fiche, variante) : modifiee?.v === variante ? modifiee.cote ?? null : null;
   $('cote').replaceChildren(...!fiche ? [el('span', { className: 'lecture', textContent: 'Lecture de la cote…' })] : fiche === 'erreur' ? ['Cote indisponible.', el('br'), 'Elle sera relue dans Ma liste.']
-    : cote === null ? ['Pas de cote.', el('br'), 'Fixe ton prix de départ.'] : ['Cote ', el('b', { textContent: euros(cote) }), el('br'), variante === 'ed1' ? 'toutes éditions confondues' : taux ? `départ à ${taux} % de la cote` : 'départ à 1 €']);
-  if (!manuel) poserPrix(cote === null ? tarif(carte, variante) : suggerer(cote, taux));
+    : cote === null ? ['Pas de cote.', el('br'), 'Fixe ton prix de départ.'] : [nomCote(carte) + ' ', el('b', { textContent: euros(cote) }), el('br'), variante === 'ed1' ? carte.u ? 'hors Édition 1' : 'toutes éditions confondues' : taux ? `départ à ${taux} % ${carte.u ? 'de ce prix' : 'de la cote'}` : 'départ à 1 €']);
+  // Carte secrète sans prix : souvent très chère, le vendeur doit choisir
+  if (!manuel) poserPrix(cote !== null ? suggerer(cote, taux) : carte.u && +carte.i > +carte.t ? '' : tarif(carte, variante));
 }
 const poserPrix = p => $('prix-fiche').replaceChildren(...champPrix(p, () => { manuel = true; }));
 
@@ -1211,7 +1216,7 @@ quandListeChange = () => {
       dire(`${c.n} : carte supprimée`, 6000, { action: ['Annuler', () => { if (!liste.some(y => y.id === x.id)) { liste.splice(i, 0, x); sauver(); } }] });
     } }, icone('corbeille'));
     // Toucher la cote remet le prix conseillé
-    const ref = cote > 0 ? el('button', { className: 'cote', textContent: 'Cote ' + euros(cote), ariaLabel: `Cote ${euros(cote)}, remettre le prix conseillé`, onclick: () => { x.main = false; l[6] = suggerer(cote, taux); sauver(); } })
+    const ref = cote > 0 ? el('button', { className: 'cote', textContent: nomCote(c) + ' ' + euros(cote), ariaLabel: `${nomCote(c)} ${euros(cote)}, remettre le prix conseillé`, onclick: () => { x.main = false; l[6] = suggerer(cote, taux); sauver(); } })
       : el('span', { className: 'cote sans', textContent: cote === null || c.m ? 'Pas de cote' : 'Cote non lue' });
     const li = el('li', { className: 'ligne' },
       el('button', { className: 'mini', tabIndex: -1, ariaHidden: 'true', onclick: () => ouvrir(c, x) }, ...(l[13] ? [img?.src === l[13] ? img : enFondu(l[13])] : [])),

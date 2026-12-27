@@ -20,6 +20,7 @@ Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de pas
 | `empreintes.py` | Écrit `empreintes.bin` (4,7 Mo, 128 octets par carte). À relancer après `catalogue.js`, sinon `build.js` refuse. Avec l'ancien `cartes.js` en argument, ne calcule que les nouvelles cartes. |
 | `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |
 | `catalogue.js` | `node catalogue.js` (1 à 2 min) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. Lancé par le robot, voir « Robots ». |
+| `tcgplayer.js` | Cartes japonaises que TCGdex n'a pas (62 extensions, promos avant 2023) : TCGplayer, par tcgcsv.com. Lancé seul, écrit `cotes.json`, leur prix en euros. Ces cartes portent `u: 1` ; TCGdex reprend la main numéro par numéro dès qu'il les a. |
 | `controle.js` | Compare deux catalogues et refuse ce qui ressemble à une panne de TCGdex (cartes disparues, noms ou images perdus en masse). |
 | `tests/` | Parcours dans un vrai navigateur (`bash tests/tout.sh`, 30 s), attente de la mise en ligne, retour arrière. |
 | `cartes.js` | Généré : les 33 585 cartes, une extension par ligne (1,5 Mo, 325 Ko compressé). Chargé par l'app. |
@@ -113,6 +114,8 @@ poser toutes les questions d'un coup, tout faire, une seule mise à jour publié
 - Il écrit sur `main` : avant de travailler, `git fetch` puis fusionner `origin/main` dans sa branche. `index.html` et `beta.html` se contredisent à chaque fois : `node build.js` les refait.
 - **Tests** (`tests.yml`) à chaque envoi. Publier l'app : pousser la branche, attendre qu'il soit vert, demander l'accord de Clément, pousser sur `main`, puis `node tests/en-ligne.js`.
 - Cloudflare lance `node build.js verifier` avant chaque mise en ligne (`wrangler.jsonc`) : en cas d'échec, l'ancienne version reste. Les parcours du navigateur n'y tournent pas.
+- **Prix américains** : le même robot refait `cotes.json` chaque nuit (tcgcsv.com, BCE pour le dollar) et le publie. Prix du marché, sinon l'annonce la moins chère. Une carte secrète sans prix n'a pas de prix par défaut : le vendeur doit le donner.
+- Un ajout de plus de 3 000 cartes est refusé par `controle.js` : à faire à la main (`catalogue.js`, `empreintes.py`, `tcgplayer.js`, `build.js`).
 - **Alertes** (`alertes.yml`), toutes les 30 min environ : site, connexion et base, prix, envoi du CSV. Une issue par panne, refermée quand c'est réparé ; Clément reçoit un mail à chaque fois. Case « essai » pour simuler une panne.
 - **Retour arrière** (`retour.yml`), à la main dans Actions : remet la version d'avant le dernier envoi, avec la date du jour pour que les téléphones l'acceptent, et met le robot du catalogue en pause.
 - **Sauvegarde** : chaque nuit dans la base (`private.sauvegardes`, 14 jours) : comptes, listes, retours. Pour rendre ses listes à un vendeur : `select private.restaurer('jean', '2026-12-28');`. Copiée ensuite dans le dépôt privé `easylist-sauvegardes` (son README dit comment s'en servir). Les photos ne sont pas sauvegardées.

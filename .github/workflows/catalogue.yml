@@ -1,5 +1,6 @@
 # Chaque nuit : s'il y a de nouvelles cartes chez TCGdex, les ajoute, vérifie tout et publie sans attendre.
 # Le lundi, tout est relu, même sans nouvelle carte : images arrivées après coup, noms corrigés.
+# Puis les prix américains (cotes.json), pour les cartes japonaises que TCGdex n'a pas.
 # Prévient par une issue : refermée d'office si tout va bien, laissée ouverte si la mise à jour a été bloquée (le site garde alors l'ancien catalogue).
 name: Catalogue
 on:
@@ -46,7 +47,8 @@ jobs:
         run: |
           git config user.name 'Robot catalogue'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add cartes.js empreintes.bin index.html beta.html
+          node tcgplayer.js || true # les nouvelles cartes arrivent avec leur prix, ou le recevront la nuit prochaine
+          git add cartes.js cotes.json empreintes.bin index.html beta.html
           git commit -q -m "Catalogue : $(head -1 /tmp/resume.txt)" -m "$(tail -n +2 /tmp/resume.txt)"
           git push -q origin HEAD:main
           node tests/en-ligne.js
@@ -56,6 +58,18 @@ jobs:
           { echo "@${GITHUB_REPOSITORY_OWNER}, le catalogue est à jour et en ligne."; echo; tail -n +2 /tmp/resume.txt; echo; grep 'À TRADUIRE' /tmp/catalogue.txt || true; } > /tmp/message.md
           url=$(gh issue create --title "Catalogue : $(head -1 /tmp/resume.txt)" --body-file /tmp/message.md)
           grep -q 'À TRADUIRE' /tmp/catalogue.txt || gh issue close "$url"
+      - name: Prix américains
+        if: '!steps.cartes.outputs.change'
+        run: |
+          # tcgcsv.com est tenu par une seule personne : une nuit sans réponse n'est pas une panne, quatre jours si
+          node tcgplayer.js || { [ $(( $(date +%s) - $(gh api "repos/$GH_REPO/commits?path=cotes.json&per_page=1" --jq '.[0].commit.committer.date | fromdate') )) -lt 345600 ]; exit; }
+          git diff --quiet cotes.json && exit 0
+          node build.js verifier
+          git config user.name 'Robot catalogue'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m 'Prix américains du jour' cotes.json
+          git push -q origin HEAD:main
+          node tests/en-ligne.js
       - name: Refermer l'alerte d'un blocage passé
         run: |
           gh issue list --state open --search 'in:title "Catalogue : mise à jour bloquée"' --json number --jq '.[].number' | xargs -r -n1 gh issue close --comment 'Réglé au passage suivant.'

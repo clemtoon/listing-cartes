@@ -14,12 +14,12 @@ function image(o, i, img, x) {
 
 // Déplie cartes.js : une extension = { l, c, s, j, a, t, o, e, img (dossier TCGdex), x (code Scrydex), cartes: [[numéro, nom, options, rareté, nom japonais]] }
 const deplier = catalogue => catalogue.flatMap(({ cartes, img, x: scrydex, a, j: sj, ...x }) => cartes.map(([i, n, o, r, j]) =>
-  ({ ...x, i, n, r, j, a, sj, h: o.includes('h'), v: o.includes('r'), img: image(o, i, img, scrydex) })));
+  ({ ...x, i, n, r, j, a, sj, h: o.includes('h'), v: o.includes('r'), ...(o.includes('u') && { u: 1 }), img: image(o, i, img, scrydex) })));
 
 // 05/62, TG12/TG30 ; pas de total pour les promos ni pour les sous-séries (RC5, H12)
 const numero = c => {
   const i = /^\d$/.test(c.i) ? '0' + c.i : c.i, serie = i.match(/^\D*/)[0];
-  return c.t && String(c.t).startsWith(serie) ? i + '/' + c.t : i;
+  return c.t && String(c.t).startsWith(serie) ? i + '/' + (serie ? c.t : String(c.t).padStart(i.length, '0')) : i; // 001/048, comme imprimé
 };
 
 // Fiche TCGdex d'une carte, qui contient sa cote (le « ? » de Zarbi y est écrit %3F)
@@ -32,6 +32,9 @@ function lireCote(fiche, v) {
   const prix = ['trend', 'avg7', 'avg30'].map(k => p[k + s]).filter(x => x > 0).sort((a, b) => a - b);
   return prix.length ? prix[(prix.length - 1) >> 1] : null;
 }
+
+// Même forme que la fiche TCGdex, à partir de cotes.json (tcgplayer.js) : [prix en euros, prix de la version miroir]
+const ficheUS = (c, cotes) => { const [trend, miroir] = cotes[`${c.c}-${c.i}`] || []; return { pricing: { cardmarket: { trend, 'trend-holo': miroir } } }; };
 
 // Prix de départ conseillé : taux en % de la cote, en euros entiers, 1 € minimum
 const suggerer = (cote, taux) => Math.max(1, Math.round(cote * taux / 100));

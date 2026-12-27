@@ -1,8 +1,8 @@
 // node build.js : vérifie core.js sur tout le catalogue (cartes.js), puis écrit index.html
 const fs = require('fs'), assert = require('assert');
 const core = fs.readFileSync('core.js', 'utf8'), catalogue = fs.readFileSync('cartes.js', 'utf8');
-const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique } =
-  new Function(catalogue + core + 'return { CARTES: deplier(CATALOGUE), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique };')();
+const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique, ficheUS } =
+  new Function(catalogue + core + 'return { CARTES: deplier(CATALOGUE), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique, ficheUS };')();
 const fr = CARTES.filter(c => c.l === 'fr'), ja = CARTES.filter(c => c.l === 'ja');
 const trouve = (cartes, q) => chercher(cartes, q).map(c => c.c + ' ' + c.i);
 
@@ -113,6 +113,17 @@ const bloc = fs.readFileSync('session.js', 'utf8');
   const { comparer } = require('./controle.js'), refuse = l => comparer(CARTES, l).refus.length, nouvelle = { ...CARTES[0], c: 'neuve', s: 'Neuve' };
   assert.deepStrictEqual([refuse(CARTES), refuse([...CARTES, nouvelle]), comparer(CARTES, [...CARTES, nouvelle]).titre], [0, 0, '1 nouvelle carte']);
   for (const [cas, l] of [['carte disparue', CARTES.slice(1)], ['noms changés', CARTES.map(c => c.l === 'ja' ? { ...c, n: c.j || '?' } : c)], ['images perdues', CARTES.map(c => c.l === 'ja' ? { ...c, img: '' } : c)], ['trop de cartes', [...CARTES, ...Array.from({ length: 3001 }, (_, i) => ({ ...nouvelle, i: 'n' + i }))]]]) assert(refuse(l), cas);
+}
+
+// Cartes japonaises prises chez TCGplayer : une par numéro, version miroir à part, Édition 1 seulement faute de mieux
+{
+  const { fusionner } = require('./tcgplayer.js'), p = (productId, name, n = '002/069') => ({ productId, name, imageCount: 1, extendedData: [{ name: 'Number', value: n }, { name: 'Rarity', value: 'Common' }] }), x = (productId, marketPrice, subTypeName) => ({ productId, marketPrice, subTypeName });
+  assert.deepStrictEqual(fusionner([p(1, 'Umbreon V (Mirror Holofoil) - 002/069'), p(2, 'Umbreon V - 002/069'), p(3, 'M Manectric ex- 024/088', '024/088'), { productId: 4, name: 'Booster', extendedData: [] }], [x(1, 9, 'Holofoil'), x(2, 8, '1st Edition'), x(2, 3, 'Unlimited'), { ...x(3, null, '1st Edition Holofoil'), lowPrice: 5 }])
+    .map(c => [c.i, c.total, c.n, c.produit, c.prix, c.miroir, c.holo, c.ed1]), [['002', '069', 'Umbreon V', 2, 3, 9, false, true], ['024', '088', 'M Manectric ex', 3, 5, undefined, true, true]]);
+  const cotes = JSON.parse(fs.readFileSync('cotes.json')), us = CARTES.filter(c => c.u), avecPrix = us.filter(c => lireCote(ficheUS(c, cotes), '') > 0);
+  assert(us.length > 6000 && avecPrix.length > us.length / 2, `${avecPrix.length} prix pour ${us.length} cartes prises chez TCGplayer`);
+  assert.deepStrictEqual([lireCote(ficheUS({ c: 'a', i: '1' }, { 'a-1': [2, 5] }), ''), lireCote(ficheUS({ c: 'a', i: '1' }, { 'a-1': [2, 5] }), 'rev'), lireCote(ficheUS({ c: 'a', i: '2' }, {}), '')], [2, 5, null]);
+  assert(chercher(ja, 'noctali eevee heroes').length > 3 && chercher(ja, 'noctali 095/069').length === 1, 'recherche dans Eevee Heroes');
 }
 
 // Listes : deux téléphones d'un même compte, face à une fausse base qui applique les règles de comptes.sql

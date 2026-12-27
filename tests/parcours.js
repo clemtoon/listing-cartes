@@ -66,5 +66,15 @@ lancer(async () => {
   const note = p.waitForRequest(r => r.url().includes('/evenements') && r.postData()?.includes('[main]'), { timeout: 15000 });
   await p.click('#saisie button'); await camera(); await p.click('#declic'); await p.waitForTimeout(600); await p.click('#declic'); await note; dit('carte saisie à la main signalée', true);
   await p.waitForFunction(() => $('fiche').hidden);
+  // Cartes que TCGdex n'a pas : prix américain (ici à 80 %), et pas de prix par défaut pour une carte secrète qui n'en a aucun
+  await p.route('**/cotes.json', r => r.fulfill({ json: { 'S6a-048': [7.5] } }));
+  const us = async (q, texte, prix) => {
+    await p.fill('#q', q); await p.click('.choix >> nth=0'); await p.waitForFunction(() => fiche); await camera();
+    dit(q + ' : ' + texte, (await p.textContent('#cote')).startsWith(texte) && await p.inputValue('#prix-fiche input') === prix);
+  };
+  await p.click('#langues [data-l=ja]'); await us('noctali vmax 048/069', 'Prix US 7,50', '6'); await p.click('#fermer'); await p.waitForFunction(() => $('fiche').hidden && !flux);
+  await us('noctali vmax 095/069', 'Pas de cote', '');
+  await p.click('#declic'); await p.waitForTimeout(600); await p.click('#declic'); await p.waitForFunction(() => $('msg').textContent.includes('prix de départ')); dit('prix demandé avant d’ajouter', await p.evaluate(() => !liste.some(x => x.c.u)));
+  await p.fill('#prix-fiche input', '900'); await p.click('#ajouter'); await p.waitForFunction(() => liste.some(x => x.c.u && +x.l[6] === 900) && $('fiche').hidden); dit('ajoutée une fois le prix donné', true);
   await p.click('#onglet-retours'); await p.fill('#texte', 'super'); await p.click('#envoyer-retour'); await p.waitForFunction(() => $('msg').textContent.includes('noté')); dit('retour envoyé', true);
 });

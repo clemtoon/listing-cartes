@@ -2,7 +2,8 @@
 
 Mini app web (une page, sans serveur) pour lister des cartes Pokémon FR et japonaises (toutes extensions) sur Whatnot depuis un iPhone.
 En ligne : https://clemtoon.github.io/listing-cartes/ (GitHub Pages, branche `main`).
-Copie de `whtanot_uploader` (app Wizard FR d’origine, toujours en ligne). Même adresse github.io, donc même mémoire dans Safari : la liste est à part (clé `cartes`). Une icône d’accueil a sa propre mémoire : l’ajouter depuis le lien complet (`#cle=…&mail=…`).
+Copie de `whtanot_uploader` (app Wizard FR d’origine, toujours en ligne). Même adresse github.io, donc même mémoire dans Safari : la liste est à part (clé `cartes`).
+Le vendeur ne règle rien : il saisit seulement son adresse mail au moment d’exporter.
 
 ## Fichiers
 
@@ -14,11 +15,9 @@ Copie de `whtanot_uploader` (app Wizard FR d’origine, toujours en ligne). Mêm
 | `cartes.js` | Généré : les 33 585 cartes, une extension par ligne (1,5 Mo, 325 Ko compressé). Chargé par l'app. |
 | `build.js` | `node build.js` : lance les vérifications sur tout le catalogue, écrit `index.html`. |
 | `index.html` | Généré, c'est la page publiée. Ne pas modifier à la main. |
-| `envoi-mail.gs` | Script Google Apps Script (Application Web) qui envoie le mail récapitulatif + CSV. |
+| `serveur.gs` | Script Google Apps Script du compte pokegrapplercorp@gmail.com : héberge les photos (ImgBB, clé dans la propriété `IMGBB_KEY`) et envoie le CSV par mail. Son URL va dans `SERVEUR` (`template.html`). |
 | `filigrane.png` | Logo PKG rond, ajouté en bas à droite de chaque photo. `filigrane.ps1` le régénère. |
-| `fond.mp4` | Fond animé de l’app, saturé par filtre CSS (Ectoplasma pixel art, épingle Pinterest de « Loopy »), en boucle, sans son, voilé en sombre. |
-| `fond.jpg` | Image fixe de secours (chargement, mode économie d’énergie). |
-| `apple-touch-icon.png` | Icône iPhone. Copie réduite de `../Whatupload-logo-v4.png` (script `../logos.ps1`) ; aussi affichée comme logo en haut de l’app. Ne pas lancer `logo.ps1`, ancien logo. |
+| `icone.svg` | Source de `apple-touch-icon.png` (180 px). |
 
 Mise à jour : modifier `core.js` / `template.html`, `node build.js`, puis committer `index.html` (et `cartes.js` s'il a changé) et pousser.
 
@@ -42,27 +41,25 @@ Mise à jour : modifier `core.js` / `template.html`, `node build.js`, puis commi
 
 **iPhone / web app**
 - Les champs masqués (type mot de passe) font proposer à l'iPhone d'enregistrer un mot de passe : aucun champ de ce genre dans l'app.
-- Les secrets (clé ImgBB, URL du script Google) passent par le **#fragment** du lien de l'icône d'accueil
-  (`#cle=...&mail=...`). Ils ne sont jamais dans le dépôt public ni envoyés au serveur.
 - Caméra intégrée via `getUserMedia` : déclencheur en rafale ; ajout automatique à la 2e photo (face + dos).
 - Photos réduites à 1600 px max, en JPEG, avant l'envoi.
 
-**Hébergement des photos** : ImgBB (gratuit, CORS ouvert). Cloudinary écarté, jugé peu pratique.
-
-**Mail** : Google Apps Script `doPost` en Application Web (« Exécuter en tant que : Moi », « Accès : Tout le monde »).
+**Serveur (`serveur.gs`)** : Web App (« Exécuter en tant que : Moi », « Accès : Tout le monde »). L’URL est publique, donc le script rédige lui-même le mail, vérifie le CSV et l’adresse, et limite à 5 mails par adresse et 1 500 photos par tranche de 6 h. Gmail gratuit : 100 mails par jour au total.
 Pour mettre à jour sans changer l'URL : Déployer, Gérer les déploiements, Modifier, Nouvelle version.
+
+**Cotes** : `pricing.cardmarket` de la fiche TCGdex, lue à l’ouverture de la carte. Médiane de trend / avg7 / avg30 ; champs `-holo` = reverse. Toutes langues, états et éditions confondus. 87 % des cartes FR et 79 % des japonaises (échantillon de décembre 2026).
 
 ## Règles métier
 
-- Prix : holo 15 €, sinon Édition 1 5 €, sinon 3 € (modifiable par carte).
+- Prix : taux choisi dans « Ma liste » (100 % par défaut) × cote, en euros entiers, 1 € minimum. Sans cote : holo 15 €, sinon Édition 1 5 €, sinon 3 €. Un prix changé à la main n’est plus touché par le taux.
 - Titre : `Nom 05/62 - Extension[ - EDITION 1| - REVERSE][ - JAP]`. SKU : `PKM-<FR|JA>-<SET>-[ED1-|REV-]<N°>`, avec `-2`, `-3` en cas de doublon dans la liste.
 - Fichier exporté : `whatnot_<AAAA-MM-JJ>_<n>.csv`, où n est le numéro d'export du jour.
-- Objet du mail : « Ton listing Whatnot est prêt ! ».
+- Objet du mail : « Ton listing Whatnot est prêt ».
 
 ## Préférences de l'utilisateur
 
 - Échanges en français. Usage 100 % mobile (iPhone), le plus fluide possible, rien à saisir.
-- Style « Game Boy Color » : coque violette, boîtes blanches à double bord (menus GBC), titre aux couleurs du logo COLOR, jaune pour Exporter/Ajouter, framboise pour le bouton A, polices Press Start 2P et VT323 (Google Fonts).
+- Style moderne et neutre, clair ou sombre selon le téléphone, police du système. Reflet « holo » réservé aux cartes holo et au déclencheur. L’ancien style Game Boy est abandonné (ne plaît pas à tout le monde).
 - Veut des choses simples et gratuites ; préfère que Claude fasse les étapes lui-même.
 
 ## Backlog = Issues GitHub

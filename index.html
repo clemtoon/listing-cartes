@@ -5,160 +5,202 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<!-- Le fond passe sous l’heure et la batterie au lieu d’une bande unie -->
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#3d2b7a">
+<meta name="theme-color" content="#f3f4f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1016" media="(prefers-color-scheme: dark)">
 <title>Whatupload</title>
 <meta name="apple-mobile-web-app-title" content="Whatupload">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
 <style>
-/* Style Game Boy Color : coque violette, encadrés blancs à bord noir (menus des jeux GBC), police pixel, ombres en escalier */
-:root { color-scheme: light; --g0: #181020; --g1: #5b4b9a; --g2: #2bb5a0; --g3: #f8f8f0; --a: #e0245e; --jaune: #ffcf3f; --violet: #3d2b7a; --pixel: 'Press Start 2P', monospace; }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* Interface neutre : ce sont les cartes qui apportent la couleur. Seule signature : le reflet « holo » (--holo), réservé aux holos et au déclencheur */
+:root {
+  color-scheme: light dark;
+  --fond: #f3f4f7; --carte: #fff; --encre: #12141c; --doux: #5f6475; --trait: #e2e4ea; --creux: #e8eaef; --actif: #fff; --alerte: #a35200; --rouge: #c4283c;
+  --holo: linear-gradient(115deg, #ff9ec8, #ffd58a 28%, #a0efc2 52%, #8bcdff 75%, #c2a4ff);
+  --nav: calc(58px + env(safe-area-inset-bottom));
+}
+@media (prefers-color-scheme: dark) { :root { --fond: #0e1016; --carte: #181b24; --encre: #f2f3f7; --doux: #9ca2b4; --trait: #282c38; --creux: #232733; --actif: #474e62; --alerte: #ffb35c; --rouge: #ff7b8a; } }
+*, ::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--violet); color: var(--g0); font: 22px/1.1 'VT323', monospace; }
-/* Fond animé aux couleurs saturées façon GBC, voile violet + lignes d'écran par-dessus */
-.fond { pointer-events: none; }
-/* Pas de bouton lecture iOS : la vidéo reste invisible tant qu’elle ne tourne pas, l’image fixe est dessous */
-.video-fond { opacity: 0; transition: opacity .4s; } .video-fond.joue { opacity: 1; }
-.fond::-webkit-media-controls, .fond::-webkit-media-controls-start-playback-button, .fond::-webkit-media-controls-overlay-play-button { display: none !important; -webkit-appearance: none; }
-.fond { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 45%; z-index: -2; /* Ectoplasma est à droite du centre de l’image : on le ramène au milieu de l’écran */ filter: saturate(1.5) contrast(1.1); }
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: rgba(61,43,122,.5); }
-body:has(#fiche:not([hidden]))::after { display: none; } /* pas de lignes rétro sur le viseur ni les photos */
-body::after { content: ""; position: fixed; inset: 0; z-index: 9; pointer-events: none; background: repeating-linear-gradient(transparent 0 2px, rgba(24,16,32,.1) 2px 3px); }
-.verre { background: linear-gradient(transparent, rgba(24,16,32,.55)); }
+body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.35 -apple-system, system-ui, Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; }
-button { cursor: pointer; border: 3px solid var(--g0); background: var(--g3); color: var(--g0); border-radius: 0; padding: 10px 14px; touch-action: manipulation; font: 11px/1.4 var(--pixel); box-shadow: 3px 3px 0 var(--g0); }
-button:active { transform: translate(3px, 3px); box-shadow: none; }
+button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; }
 button:disabled { opacity: .5; }
-input { background: var(--g3); color: var(--g0); border: 3px solid var(--g0); border-radius: 0; padding: 10px 12px; width: 100%; box-shadow: 3px 3px 0 var(--g0); }
-input::placeholder { color: var(--g1); }
-:focus-visible { outline: 3px dashed var(--g3); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; }
 ul { list-style: none; margin: 0; padding: 0; }
-main { max-width: 32rem; margin: 0 auto; padding: env(safe-area-inset-top) 12px 170px; }
-.marque { display: flex; justify-content: center; margin: 0; padding-top: 12px; }
-.marque img { width: 120px; height: 120px; image-rendering: pixelated; border: 3px solid var(--g0); border-radius: 22px; box-shadow: 5px 5px 0 var(--g0); }
-.haut { position: sticky; top: env(safe-area-inset-top); padding: 14px 0; z-index: 1; }
-#q { font-size: 24px; }
-li { margin-bottom: 10px; display: flex; gap: 12px; align-items: center; background: var(--g3); border: 3px solid var(--g0); box-shadow: 3px 3px 0 var(--g0); padding: 6px; }
-li img { width: 48px; height: 66px; object-fit: cover; border: 2px solid var(--g0); }
-li span { flex: 1; }
-small { color: var(--g1); }
-li button { box-shadow: none; padding: 8px 10px; }
-.choix { flex: 1; display: flex; gap: 12px; align-items: center; text-align: left; border: 0; padding: 0; box-shadow: none; background: none; font: inherit; }
-.choix:active { transform: none; }
-.holo { color: var(--a); }
-h2 { font: 11px var(--pixel); color: var(--g3); text-shadow: 2px 2px 0 var(--g0); }
-.bas { position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
-.primaire { background: var(--jaune); color: var(--g0); }
-.titre-liste { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.titre-liste button { padding: 8px 10px; font-size: 9px; }
-.large { display: block; width: 100%; max-width: 32rem; margin: 0 auto; padding: 14px; font-size: 13px; }
+h1 { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; margin: 0; }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+main { max-width: 34rem; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 16px calc(var(--nav) + 24px); }
+#vue-liste { padding-bottom: 88px; }
+.tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.doux { color: var(--doux); }
+.petit { font-size: 14px; }
+input { background: var(--carte); border: 1px solid var(--trait); border-radius: 14px; padding: 13px 14px; width: 100%; font-size: 17px; }
+input::placeholder { color: var(--doux); opacity: 1; }
+.plein { background: var(--encre); color: var(--fond); font-weight: 600; border-radius: 14px; padding: 14px 18px; }
+.plein:active, .leger:active { opacity: .7; }
+.leger { background: var(--creux); font-weight: 600; border-radius: 14px; padding: 14px 18px; }
+.lien { color: var(--doux); font-weight: 600; padding: 10px 0; }
 
-#fiche { position: fixed; inset: 0; z-index: 2; background: var(--g2); display: flex; flex-direction: column; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom)); max-width: 32rem; margin: 0 auto; }
-.entete { display: flex; gap: 10px; align-items: center; }
-.entete strong { flex: 1; line-height: 1.1; font-size: 24px; }
-.vue { flex: 1; min-height: 0; background: var(--g0); border: 4px solid var(--g0); box-shadow: inset 0 0 0 3px var(--g1); overflow: hidden; display: flex; align-items: center; justify-content: center; }
-video { width: 100%; height: 100%; object-fit: contain; }
-#vignettes { display: flex; gap: 8px; overflow-x: auto; height: 68px; flex: none; padding: 0 3px 3px 0; }
-#vignettes button { position: relative; padding: 0; width: 50px; flex: none; overflow: hidden; box-shadow: none; }
+/* Choix segmentés : langue, taux */
+.segments { display: flex; background: var(--creux); border-radius: 12px; padding: 3px; }
+.segments button { flex: 1; min-height: 38px; padding: 0 12px; border-radius: 9px; font-size: 15px; font-weight: 600; color: var(--doux); white-space: nowrap; }
+.segments [aria-pressed="true"] { background: var(--actif); color: var(--encre); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+
+/* Recherche */
+.recherche { position: sticky; top: env(safe-area-inset-top); z-index: 1; background: var(--fond); padding: 4px 0 12px; }
+.recherche svg { position: absolute; left: 14px; top: 17px; width: 22px; color: var(--doux); }
+#q { padding-left: 44px; -webkit-appearance: none; }
+#res li + li { border-top: 1px solid var(--trait); }
+#res:not(:empty) { background: var(--carte); border-radius: 18px; padding: 0 12px; }
+.choix { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 0; }
+.choix > span:not(.num) { flex: 1; min-width: 0; }
+.choix b, .ligne b { display: block; font-weight: 600; font-size: 17px; line-height: 1.25; }
+.num { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--doux); white-space: nowrap; }
+.mini { width: 48px; height: 67px; flex: none; border-radius: 5px; background: var(--creux); object-fit: cover; display: block; }
+.mini.holo { padding: 2px; background: var(--holo); }
+.badge { display: inline-block; background: var(--holo); color: #12141c; font-size: 11px; font-weight: 700; border-radius: 5px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+.exemples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.exemples button { background: var(--carte); border: 1px solid var(--trait); border-radius: 99px; padding: 10px 14px; font-size: 15px; }
+#absente { width: 100%; margin-top: 12px; }
+#saisie { display: grid; gap: 10px; margin-top: 12px; }
+
+/* Ma liste : relecture des prix */
+#taux button { padding: 0 2px; }
+.taux { margin: 18px 0; }
+.taux p { margin: 0 0 8px; }
+.ligne { background: var(--carte); border-radius: 18px; padding: 12px; margin-bottom: 10px; display: grid; grid-template-columns: 60px 1fr auto; gap: 4px 12px; }
+.ligne .mini { width: 60px; height: 84px; grid-row: span 2; }
+.ligne .suppr { width: 40px; height: 40px; margin: -8px -8px 0 0; color: var(--doux); display: grid; place-items: center; }
+.ligne .suppr svg { width: 19px; }
+.bas-ligne { grid-column: 2 / 4; display: flex; align-items: center; justify-content: space-between; gap: 8px; align-self: end; }
+.cote { text-align: left; font-size: 14px; color: var(--doux); padding: 8px 0; font-variant-numeric: tabular-nums; }
+button.cote { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--trait); }
+.cote.sans { color: var(--alerte); }
+.prix { display: flex; align-items: center; background: var(--creux); border-radius: 12px; }
+.prix button { width: 42px; height: 42px; font-size: 22px; line-height: 1; }
+.prix input { width: 3.4ch; box-sizing: content-box; padding: 0; border: 0; background: none; text-align: right; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; border-radius: 4px; }
+.prix span { font-weight: 700; font-size: 18px; padding-left: 3px; }
+input[type=number] { -moz-appearance: textfield; } input::-webkit-inner-spin-button { display: none; }
+.barre { position: fixed; left: 0; right: 0; bottom: var(--nav); padding: 10px 16px; background: linear-gradient(transparent, var(--fond) 35%); }
+.barre button { display: block; width: 100%; max-width: 32rem; margin: 0 auto; }
+.vide { text-align: center; padding: 64px 24px; }
+.vide button { margin-top: 18px; }
+
+nav { position: fixed; left: 0; right: 0; bottom: 0; height: var(--nav); padding-bottom: env(safe-area-inset-bottom); display: flex; justify-content: center; background: var(--carte); border-top: 1px solid var(--trait); }
+nav button { flex: 1; max-width: 17rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--doux); }
+nav [aria-current="page"] { color: var(--encre); }
+.icone { position: relative; }
+#nb { position: absolute; top: -5px; left: 15px; min-width: 18px; background: var(--encre); color: var(--fond); border-radius: 9px; padding: 0 5px; font-size: 11px; line-height: 18px; text-align: center; }
+
+/* Fiche : toujours sombre, comme un appareil photo */
+#fiche { color-scheme: dark; --fond: #0b0c11; --carte: #1b1e28; --creux: #262a36; --actif: #474e62; --encre: #f4f5f9; --doux: #a3a9bb; --trait: #30343f; --alerte: #ffb35c;
+  position: fixed; inset: 0; z-index: 2; background: var(--fond); color: var(--encre); }
+.dedans { height: 100%; max-width: 34rem; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)); }
+.entete { display: flex; gap: 12px; align-items: center; }
+.entete > div { flex: 1; min-width: 0; }
+.entete b { display: block; font-size: 18px; line-height: 1.2; }
+.rond { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--creux); display: grid; place-items: center; }
+.vue { position: relative; flex: 1; min-height: 0; background: #000; border-radius: 20px; overflow: hidden; }
+video { width: 100%; height: 100%; object-fit: contain; display: block; }
+#vignettes { position: absolute; left: 10px; bottom: 10px; right: 10px; display: flex; gap: 8px; overflow-x: auto; }
+#vignettes button { position: relative; width: 52px; height: 70px; flex: none; border-radius: 10px; overflow: hidden; border: 2px solid #fff; background: var(--creux); }
 #vignettes img { width: 100%; height: 100%; object-fit: cover; display: block; }
-#vignettes b { position: absolute; inset: auto 0 0 0; font: 7px/1.6 var(--pixel); background: var(--g0); color: var(--g3); }
-#vignettes .echec { border-color: var(--a); }
-/* Double bord des boîtes de texte GBC */
-li, input { border-radius: 4px; box-shadow: inset 0 0 0 2px var(--g3), inset 0 0 0 4px var(--g1), 3px 3px 0 var(--g0); }
-.langues { display: flex; gap: 10px; margin-top: 10px; }
-.langues button { flex: 1; }
-.langues button[aria-pressed="true"] { background: var(--a); color: var(--g3); }
-.note { color: var(--g3); text-shadow: 2px 2px 0 var(--g0); }
-#saisie { display: grid; gap: 10px; margin-top: 10px; }
-.reglages { display: flex; gap: 10px; }
-.reglages button { flex: 1; }
-.reglages button[aria-pressed="true"] { background: var(--a); color: var(--g3); }
-.reglages label { display: flex; align-items: center; gap: 6px; width: 7rem; font: 14px var(--pixel); }
-.reglages input { text-align: right; padding: 8px; font-size: 26px; }
-.actions { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; }
-/* Déclencheur = bouton A de la console */
-#declic { width: 72px; height: 72px; border-radius: 50%; background: var(--a); border: 4px solid var(--g0); padding: 0; box-shadow: 4px 4px 0 var(--g0); position: relative; }
-#declic::after { content: "A"; color: var(--g3); font: 18px var(--pixel); }
-#declic:active { transform: translate(4px, 4px); box-shadow: none; }
-.actions > button:not(#declic) { height: 56px; padding: 0 6px; font-size: 10px; }
-#msg { position: fixed; top: calc(64px + env(safe-area-inset-top)); left: 12px; right: 12px; z-index: 3; background: var(--g0); color: var(--g3); border: 3px solid var(--a); padding: 10px 14px; margin: 0; }
+#vignettes b { position: absolute; inset: auto 0 0; font-size: 12px; line-height: 20px; background: rgba(0,0,0,.65); color: #fff; }
+#vignettes .echec { border-color: var(--rouge); }
+.montant { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--carte); border-radius: 18px; padding: 12px 14px; }
+.montant p { margin: 0; font-size: 14px; color: var(--doux); font-variant-numeric: tabular-nums; }
+.montant p b { color: var(--encre); font-size: 16px; }
+.actions { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
+#declic { width: 76px; height: 76px; border-radius: 50%; background: var(--holo); padding: 5px; }
+#declic::after { content: ""; display: block; height: 100%; border-radius: 50%; background: #fff; border: 4px solid var(--fond); }
+#declic:active { transform: scale(.94); }
+.actions .leger, .actions .plein { padding: 15px 6px; }
+
+dialog { border: 0; border-radius: 24px; background: var(--carte); color: var(--encre); padding: 24px 20px 14px; width: calc(100% - 32px); max-width: 26rem; }
+dialog::backdrop { background: rgba(8,9,14,.55); }
+dialog form { display: grid; gap: 12px; } dialog h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; } dialog p { margin: -6px 0 4px; }
+dialog input { background: var(--fond); }
+
+#msg { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 32rem; margin: 0 auto; z-index: 3; background: #12141c; color: #fff; border: 1px solid #3a3f50; border-radius: 14px; padding: 13px 16px; box-shadow: 0 8px 28px rgba(0,0,0,.28); }
 #msg:empty { display: none; }
 </style>
 </head>
 <body>
-<img class="fond" src="fond.jpg" alt="" aria-hidden="true">
-<video class="fond video-fond" src="fond.mp4" poster="fond.jpg" autoplay muted loop playsinline aria-hidden="true"></video>
-<main>
-  <h1 class="marque"><img src="apple-touch-icon.png" alt="Whatupload"></h1>
-  <div class="haut">
-    <input id="q" type="search" placeholder="Nom, extension ou n°" autocomplete="off" aria-label="Chercher une carte" enterkeyhint="go">
-    <div class="langues" role="group" aria-label="Langue des cartes"><button data-l="fr">Français</button><button data-l="ja">Japonais</button></div>
+<main id="vue-ajout">
+  <div class="tete">
+    <h1>Ajouter</h1>
+    <div class="segments" id="langues" role="group" aria-label="Langue des cartes"><button data-l="fr">Français</button><button data-l="ja">Japonais</button></div>
   </div>
+  <div class="recherche">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    <input id="q" type="search" placeholder="Nom, extension ou numéro" autocomplete="off" autocorrect="off" aria-label="Chercher une carte" enterkeyhint="go">
+  </div>
+  <div id="accueil"><p class="doux" style="margin:0">Cherche avec ce qui est écrit sur la carte. Par exemple :</p><div class="exemples" id="exemples"></div></div>
   <ul id="res"></ul>
-  <p id="plus" class="note" hidden>Trop de cartes : ajoute l’extension ou le numéro (ex. 006/165).</p>
-  <button id="absente" class="large" hidden>Carte absente ? La saisir</button>
+  <p id="plus" class="doux petit" hidden>Il y a d’autres résultats : ajoute l’extension ou le numéro, comme 006/165.</p>
+  <button id="absente" class="leger" hidden>Carte absente ? La saisir</button>
   <form id="saisie" hidden>
     <input id="s-nom" placeholder="Nom de la carte" aria-label="Nom de la carte" autocomplete="off" required>
     <input id="s-set" placeholder="Extension" aria-label="Extension" autocomplete="off" list="extensions" required pattern=".*[\p{L}\d].*">
-    <input id="s-num" placeholder="Numéro (ex. 012/080)" aria-label="Numéro" autocomplete="off" required pattern="\s*[A-Za-z0-9]+\s*(/\s*[A-Za-z0-9]+\s*)?" title="Exemple : 012/080 ou TG12">
+    <input id="s-num" placeholder="Numéro, comme 012/080" aria-label="Numéro" autocomplete="off" required pattern="\s*[A-Za-z0-9]+\s*(/\s*[A-Za-z0-9]+\s*)?" title="Exemple : 012/080 ou TG12">
     <datalist id="extensions"></datalist>
-    <button class="primaire large">Continuer</button>
+    <button class="plein">Continuer</button>
   </form>
-
-  <div class="titre-liste"><h2>Ma liste (<span id="nb">0</span>)</h2><button id="vider">Tout suppr.</button></div>
-  <ul id="liste"></ul>
-
 </main>
-<div class="bas verre"><button class="primaire large" id="export">Exporter le CSV</button></div>
 
-<section id="fiche" hidden aria-label="Fiche carte">
+<main id="vue-liste" hidden>
+  <div class="tete"><div><h1>Ma liste</h1><span class="doux" id="total"></span></div><button id="vider" class="lien">Tout supprimer</button></div>
+  <div id="remplie">
+    <div class="taux"><p class="doux petit" id="aide-taux">Prix de départ par rapport à la cote. Les prix que tu as changés à la main ne bougent pas.</p>
+      <div class="segments" id="taux" role="group" aria-labelledby="aide-taux"><button data-t="100">100 %</button><button data-t="90">90 %</button><button data-t="80">80 %</button><button data-t="50">50 %</button><button data-t="0">1 €</button></div></div>
+    <ul id="liste"></ul>
+    <p class="doux petit">Cote : tendance Cardmarket, toutes langues et tous états confondus. À ajuster selon l’état de ta carte.</p>
+    <div class="barre"><button class="plein" id="export">Exporter le CSV</button></div>
+  </div>
+  <div class="vide doux" id="vide">Aucune carte pour l’instant.<br><button class="plein" id="commencer">Ajouter une carte</button></div>
+</main>
+
+<nav aria-label="Navigation">
+  <button id="onglet-ajout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter</button>
+  <button id="onglet-liste"><span class="icone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg><span id="nb">0</span></span>Ma liste</button>
+</nav>
+
+<section id="fiche" hidden aria-label="Fiche carte"><div class="dedans">
   <div class="entete">
-    <button id="fermer" aria-label="Annuler">✕</button>
-    <strong id="titre"></strong>
+    <button id="fermer" class="rond" aria-label="Annuler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div><b id="titre"></b><span class="doux petit" id="sous-titre"></span></div>
   </div>
-  <div class="vue"><video id="video" autoplay muted playsinline></video></div>
-  <div id="vignettes"></div>
-  <div class="reglages">
-    <button id="ed1" aria-pressed="false">Édition 1</button>
-    <button id="rev" aria-pressed="false">Reverse</button>
-    <label><input id="prix" type="number" min="1" step="1" inputmode="numeric" aria-label="Prix en euros">€</label>
-  </div>
+  <div class="vue"><video id="video" autoplay muted playsinline></video><div id="vignettes"></div></div>
+  <div class="segments" id="versions" role="group" aria-label="Version de la carte"><button data-v="">Normale</button><button data-v="ed1">Édition 1</button><button data-v="rev">Reverse</button></div>
+  <div class="montant"><p id="cote" aria-live="polite"></p><div class="prix" id="prix-fiche"></div></div>
   <div class="actions">
-    <button id="importer">Importer</button>
+    <button id="importer" class="leger">Importer</button>
     <button id="declic" aria-label="Prendre la photo"></button>
-    <button id="ajouter" class="primaire">Ajouter</button>
+    <button id="ajouter" class="plein">Ajouter</button>
   </div>
   <input id="fichiers" type="file" accept="image/*" multiple hidden>
   <input id="natif" type="file" accept="image/*" capture="environment" hidden>
-</section>
-<p id="msg" role="alert"></p>
+</div></section>
+<dialog id="envoi" aria-labelledby="envoi-titre"><form id="envoi-form">
+  <h2 id="envoi-titre">Recevoir le CSV</h2>
+  <p class="doux">On t’envoie le fichier à importer dans Whatnot.</p>
+  <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="ton@email.fr" aria-label="Ton adresse mail" required maxlength="254">
+  <button class="plein" id="envoyer">Envoyer</button>
+  <button type="button" class="lien" id="telecharger">Récupérer le fichier sans mail</button>
+</form></dialog>
+<p id="msg" role="alert" style="margin-block:0"></p>
 
 <script src="cartes.js?v=4b3dc82b"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T17:34:46.477Z";
+const VERSION = "2026-12-27T17:40:39.020Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
 }).catch(() => {});
 verifierMaj();
 document.addEventListener('visibilitychange', () => document.hidden || verifierMaj());
-// iOS refuse parfois autoplay (mode économie d’énergie) : on relance au chargement, au retour dans l’app,
-// et à chaque toucher tant que la vidéo ne tourne pas (une lecture lancée par un toucher est toujours acceptée)
-const fondAnime = document.querySelector('.video-fond');
-fondAnime.addEventListener('playing', () => fondAnime.classList.add('joue'));
-fondAnime.addEventListener('pause', () => fondAnime.classList.remove('joue'));
-if (!fondAnime.paused) fondAnime.classList.add('joue'); // autoplay parti avant ce script
-const relancer = () => fondAnime.play().catch(() => {});
-relancer();
-document.addEventListener('visibilitychange', () => document.hidden || relancer());
-// touchend et non touchstart : iOS ne compte que touchend comme geste autorisant la lecture
-for (const ev of ['touchend', 'click']) document.addEventListener(ev, () => fondAnime.paused && relancer(), { passive: true });
 // Partagé entre l'app (inliné dans index.html) et build.js
 const HEADER = ['Catégorie','Sous-catégorie','Titre','Description','Quantité','Type','Prix','Profil de livraison','Offres Acceptées','Matières dangereuses','État','Coût par article','SKU',...[1,2,3,4,5,6,7,8].map(i => 'Image URL ' + i)];
 
@@ -175,7 +217,21 @@ const numero = c => {
   return c.t && String(c.t).startsWith(serie) ? i + '/' + c.t : i;
 };
 
-// v : '' (normale), 'ed1' ou 'rev'. Holo 15 €, sinon édition 1 à 5 €, sinon 3 €
+// Fiche TCGdex d'une carte, qui contient sa cote (le « ? » de Zarbi y est écrit %3F)
+const urlFiche = c => `https://api.tcgdex.net/v2/${c.l}/cards/${encodeURIComponent(c.c + '-' + (c.i === '?' ? '%3F' : c.i))}`;
+
+// Cote Cardmarket : médiane de la tendance et des moyennes 7 et 30 jours, pour ne pas suivre une vente isolée ; null si aucune.
+// Toutes langues, états et éditions confondus. On n'utilise pas la cote « 1re Édition » du Set de Base : c'est l'anglaise sans ombre, 10 fois plus chère.
+function lireCote(fiche, v) {
+  const p = fiche.pricing?.cardmarket || {}, s = v === 'rev' ? '-holo' : ''; // « -holo » = reverse chez Cardmarket
+  const prix = ['trend', 'avg7', 'avg30'].map(k => p[k + s]).filter(x => x > 0).sort((a, b) => a - b);
+  return prix.length ? prix[(prix.length - 1) >> 1] : null;
+}
+
+// Prix de départ conseillé : taux en % de la cote, en euros entiers, 1 € minimum
+const suggerer = (cote, taux) => Math.max(1, Math.round(cote * taux / 100));
+
+// Prix par défaut quand la carte n'a pas de cote. v : '' (normale), 'ed1' ou 'rev'
 const tarif = (c, v) => c.h ? 15 : v === 'ed1' ? 5 : 3;
 
 // Rareté TCGdex ; omise si inconnue
@@ -191,17 +247,17 @@ function ligne(c, v, prix = tarif(c, v), photos = []) {
     ...[0,1,2,3,4,5,6,7].map(i => photos[i] || '')];
 }
 
-// Carte absente du catalogue, saisie à la main
+// Carte absente du catalogue, saisie à la main (m : pas de fiche TCGdex, donc pas de cote)
 function carteManuelle(l, n, s, num) {
   const [i, t = ''] = num.trim().split('/').map(x => x.trim());
-  return { l, c: plat(s).replace(/[^\p{L}\d]/gu, '').slice(0, 12), s: s.trim(), i, t, n: n.trim(), e: 1, v: true };
+  return { l, c: plat(s).replace(/[^\p{L}\d]/gu, '').slice(0, 12), s: s.trim(), i, t, n: n.trim(), e: 1, v: true, m: 1 };
 }
 
 // Avant le catalogue complet, la liste enregistrée ne gardait que la ligne CSV : la carte est relue dans le titre
 function reprendre(x) {
   if (!Array.isArray(x)) return x;
   const [, n, i, t, s, ed1] = x[2].match(/^(.*) (\d+)\/(\d+) - (.*?)( - EDITION 1)?$/) || [, x[2], '', '', ''];
-  return { l: x, c: { l: 'fr', c: s, n, i, t, s, h: x[3].includes('Rare Holo') }, v: ed1 ? 'ed1' : '' };
+  return { l: x, c: { l: 'fr', c: s, n, i, t, s, h: x[3].includes('Rare Holo'), m: 1 }, v: ed1 ? 'ed1' : '' };
 }
 
 const csv = lignes => '﻿' + [HEADER, ...lignes].map(l => l.map(v => {
@@ -235,36 +291,76 @@ const CARTES = deplier(CATALOGUE);
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
 let carte = null, photos = [], flux = null, variante = '', occupe = false;
+let fiche = null, attente = null, manuel = false; // fiche TCGdex de la carte ouverte, sa promesse, prix changé à la main
+let taux = +(localStorage.getItem('taux') ?? 100); // prix de départ en % de la cote
 let langue = localStorage.getItem('langue') || 'fr';
 // « liste » appartient à l’ancienne app (même adresse github.io, donc même mémoire) : on la lit au premier lancement, on n’y écrit jamais
-let liste = JSON.parse(localStorage.getItem('cartes') || localStorage.getItem('liste') || '[]').map(reprendre); // { l: ligne CSV, c: carte, v: variante }
+let liste = JSON.parse(localStorage.getItem('cartes') || localStorage.getItem('liste') || '[]').map(reprendre); // { l: ligne CSV, c: carte, v: variante, cote: € | null (aucune) | absente (pas lue), main: prix changé à la main }
 
-// Réglages passés dans le lien (#cle=…&mail=…) : jamais envoyés au serveur, gardés par l'icône d'accueil.
-// Pas de champ de saisie : l'iPhone les prenait pour des mots de passe à enregistrer.
-const lien = new URLSearchParams(location.hash.slice(1));
-for (const id of ['cle', 'mail']) if (lien.get(id)) localStorage.setItem(id, lien.get(id));
+// Script Google (serveur.gs) qui héberge les photos et envoie le mail
+const SERVEUR = '';
+async function serveur(corps) {
+  if (!SERVEUR) throw new Error('le serveur de l’app n’est pas encore branché');
+  const r = await fetch(SERVEUR, { method: 'POST', body: JSON.stringify(corps) }); // texte simple : pas de requête préalable, que Google refuse
+  if (!r.ok) throw new Error('serveur indisponible (' + r.status + ')');
+  const j = await r.json();
+  if (j.erreur) throw new Error(j.erreur);
+  return j;
+}
+
+const euros = n => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
+function dire(texte, ms = 3000) { $('msg').textContent = texte; setTimeout(() => $('msg').textContent === texte && ($('msg').textContent = ''), ms); }
+
+// Champ prix avec − et +, utilisé dans la fiche et dans la liste
+function champPrix(valeur, change) {
+  const i = el('input', { type: 'number', min: 1, step: 1, inputMode: 'numeric', value: valeur, ariaLabel: 'Prix de départ en euros' });
+  i.onfocus = () => i.select();
+  i.oninput = () => { if (+i.value >= 1) change(+i.value); };
+  const pas = d => () => { i.value = Math.max(1, Math.round(+i.value || 1) + d); change(+i.value); };
+  return [el('button', { textContent: '−', ariaLabel: 'Baisser de 1 €', onclick: pas(-1) }), i, el('span', { textContent: '€' }), el('button', { textContent: '+', ariaLabel: 'Monter de 1 €', onclick: pas(1) })];
+}
+
+// Fiche TCGdex (cote du jour) ; {} si la carte n'y est pas
+const lireFiche = c => c.m ? Promise.resolve({}) : fetch(urlFiche(c), { signal: AbortSignal.timeout(8000) }).then(r => {
+  if (r.status === 404) return {};
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+});
+
+/* --- Onglets --- */
+function onglet(liste) {
+  $('vue-liste').hidden = !liste; $('vue-ajout').hidden = liste;
+  $('onglet-liste').ariaCurrent = liste ? 'page' : null; $('onglet-ajout').ariaCurrent = liste ? null : 'page';
+  scrollTo(0, 0);
+  if (liste) completerCotes();
+}
+$('onglet-ajout').onclick = $('commencer').onclick = () => onglet(false);
+$('onglet-liste').onclick = () => onglet(true);
 
 /* --- Recherche --- */
-const MAX = 60;
+const MAX = 60, EXEMPLES = { fr: ['pikachu 151', 'dracaufeu 006/165', 'tg12'], ja: ['dracaufeu sv2a', 'sv2a 6', 'pikachu vmax climax'] };
 let parLangue;
 function choisirLangue(l) {
   langue = l; localStorage.setItem('langue', l);
   parLangue = CARTES.filter(c => c.l === l);
-  for (const b of document.querySelectorAll('.langues button')) b.setAttribute('aria-pressed', b.dataset.l === l);
+  for (const b of $('langues').children) b.setAttribute('aria-pressed', b.dataset.l === l);
   $('extensions').replaceChildren(...CATALOGUE.filter(s => s.l === l).map(s => el('option', { value: s.s })));
+  $('exemples').replaceChildren(...EXEMPLES[l].map(t => el('button', { textContent: t, onclick: () => { $('q').value = t; afficher(); } })));
   afficher();
 }
-for (const b of document.querySelectorAll('.langues button')) b.onclick = () => choisirLangue(b.dataset.l);
+for (const b of $('langues').children) b.onclick = () => choisirLangue(b.dataset.l);
 
 function afficher() {
   const trouvees = chercher(parLangue, $('q').value);
   $('res').replaceChildren(...trouvees.slice(0, MAX).map(c => {
     const b = el('button', { className: 'choix', onclick: () => ouvrir(c) });
-    if (c.img) b.append(el('img', { src: c.img + '/low.webp', alt: '', loading: 'lazy' }));
-    b.append(el('span', {}, c.n, c.h ? el('b', { className: 'holo', textContent: ' ★ holo' }) : '', el('br'), el('small', {}, `${c.s} · ${numero(c)}${c.j ? ' · ' + c.j : ''}`)));
+    b.append(c.img ? el('img', { className: 'mini' + (c.h ? ' holo' : ''), src: c.img + '/low.webp', alt: '', loading: 'lazy' }) : el('span', { className: 'mini', style: 'flex:none' }),
+      el('span', {}, el('b', {}, c.n, c.h ? el('span', { className: 'badge', textContent: 'Holo' }) : ''), el('span', { className: 'doux petit', textContent: c.s + (c.j ? ' · ' + c.j : '') })),
+      el('span', { className: 'num', textContent: numero(c) }));
     return el('li', {}, b);
   }));
   $('plus').hidden = trouvees.length <= MAX;
+  $('accueil').hidden = !!$('q').value.trim();
   $('absente').hidden = !$('q').value.trim();
   $('saisie').hidden = true;
 }
@@ -279,18 +375,26 @@ $('q').onkeydown = e => { if (e.key === 'Enter') $('res').querySelector('.choix'
 
 /* --- Fiche et appareil photo --- */
 function titrer() {
-  $('titre').textContent = `${carte.n}${carte.h ? ' ★' : ''} · ${carte.s} ${numero(carte)}`;
-  for (const [id, existe] of [['ed1', carte.e], ['rev', carte.v]]) {
-    $(id).hidden = !existe;
-    $(id).setAttribute('aria-pressed', variante === id);
+  $('titre').textContent = carte.n;
+  $('sous-titre').textContent = `${carte.s} · ${numero(carte)}`;
+  $('versions').hidden = !carte.e && !carte.v;
+  for (const b of $('versions').children) {
+    b.hidden = b.dataset.v === 'ed1' ? !carte.e : b.dataset.v === 'rev' && !carte.v;
+    b.setAttribute('aria-pressed', variante === b.dataset.v);
   }
-  $('prix').value = tarif(carte, variante);
+  // fiche : null = en cours de lecture, 'erreur' = pas de réseau
+  const cote = fiche && fiche !== 'erreur' ? lireCote(fiche, variante) : null;
+  $('cote').replaceChildren(...!fiche ? ['Lecture de la cote…'] : fiche === 'erreur' ? ['Cote indisponible.', el('br'), 'Elle sera relue dans Ma liste.']
+    : cote === null ? ['Pas de cote.', el('br'), 'Fixe ton prix de départ.'] : ['Cote ', el('b', { textContent: euros(cote) }), el('br'), variante === 'ed1' ? 'toutes éditions confondues' : taux ? `départ à ${taux} % de la cote` : 'départ à 1 €']);
+  if (!manuel) poserPrix(cote === null ? tarif(carte, variante) : suggerer(cote, taux));
 }
+const poserPrix = p => $('prix-fiche').replaceChildren(...champPrix(p, () => { manuel = true; }));
 
 function ouvrir(c) {
-  carte = c; photos = [];
+  carte = c; photos = []; fiche = null; manuel = false;
   if (variante === 'rev' || !c.e) variante = ''; // Édition 1 reste cochée d’une carte à l’autre
   titrer(); vignettes();
+  attente = lireFiche(c).catch(() => 'erreur').then(f => { if (carte === c) { fiche = f; titrer(); } });
   $('msg').textContent = ''; $('q').blur(); $('fiche').hidden = false;
   history.pushState({ fiche: true }, ''); // le bouton retour ferme la fiche
   camera();
@@ -303,8 +407,7 @@ function fermer() {
 }
 onpopstate = fermer;
 $('fermer').onclick = () => history.back();
-for (const id of ['ed1', 'rev']) $(id).onclick = () => { variante = variante === id ? '' : id; titrer(); };
-$('prix').onfocus = () => $('prix').select();
+for (const b of $('versions').children) b.onclick = () => { variante = b.dataset.v; titrer(); };
 
 async function camera() {
   if (flux) return;
@@ -313,7 +416,7 @@ async function camera() {
     if (!carte || flux) return f.getTracks().forEach(t => t.stop()); // fermée entre-temps
     $('video').srcObject = flux = f;
   } catch {
-    $('msg').textContent = 'Caméra indisponible : le bouton rond ouvre l’appareil photo du téléphone.';
+    $('msg').textContent = 'Caméra indisponible : le déclencheur ouvre l’appareil photo du téléphone.';
   }
 }
 function couper() { flux?.getTracks().forEach(t => t.stop()); flux = null; $('video').srcObject = null; }
@@ -335,15 +438,8 @@ function reduire(source, l, h) {
 }
 
 async function envoyer(blob) {
-  const cle = localStorage.getItem('cle');
-  if (!cle) throw new Error('clé ImgBB manquante : ouvre l’app avec ton lien complet');
-  const f = new FormData();
-  f.append('key', cle);
-  f.append('image', blob, 'carte.jpg');
-  const r = await fetch('https://api.imgbb.com/1/upload', { method: 'POST', body: f });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.error?.message || r.status);
-  return j.data.url;
+  const data = await new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ko(f.error); f.readAsDataURL(blob); });
+  return (await serveur({ photo: data.split(',')[1] })).url;
 }
 
 function lancer(p) {
@@ -388,100 +484,105 @@ $('fichiers').onchange = $('natif').onchange = e => {
 /* --- Liste et export --- */
 $('ajouter').onclick = async () => {
   if (occupe) return;
-  const prix = +$('prix').value;
-  if (!(prix > 0)) { $('msg').textContent = 'Indique un prix.'; return; }
-  const c = carte, lot = photos, v = variante;
+  const c = carte, lot = photos;
   occupe = true; $('ajouter').disabled = true; $('ajouter').textContent = 'Envoi…'; $('msg').textContent = '';
   lot.filter(p => p.echec).forEach(lancer);
-  await Promise.all(lot.map(p => p.envoi));
+  await Promise.all([attente, ...lot.map(p => p.envoi)]); // la cote aussi : le prix conseillé doit être posé
   occupe = false; $('ajouter').disabled = false; $('ajouter').textContent = 'Ajouter';
   if (carte !== c || photos !== lot || lot.some(p => !p.url)) return; // annulé ou en échec
 
+  const prix = +$('prix-fiche').querySelector('input').value;
+  if (!(prix >= 1)) { $('msg').textContent = 'Indique un prix.'; return; }
+
   // Ordre de prise de vue : la face (1re photo) va dans Image URL 1
-  const l = ligne(c, v, prix, lot.map(p => p.url));
+  const v = variante, l = ligne(c, v, prix, lot.map(p => p.url));
   const base = l[12];
   for (let n = 2; liste.some(x => x.l[12] === l[12]); n++) l[12] = base + '-' + n;
-  liste.push({ l, c, v }); sauver();
+  liste.push({ l, c, v, main: manuel, ...(fiche !== 'erreur' && { cote: lireCote(fiche, v) }) });
+  sauver();
+  addEventListener('popstate', () => dire(`${c.n} est dans ta liste à ${euros(prix)}`), { once: true }); // après fermer(), qui vide les messages
   history.back();
 };
 
-function sauver() {
+// Enregistre et met à jour les totaux, sans redessiner les lignes (on peut être en train de taper un prix)
+function enregistrer() {
   localStorage.setItem('cartes', JSON.stringify(liste));
-  $('nb').textContent = liste.length;
-  $('liste').replaceChildren(...liste.map(({ l }, i) => {
-    const urls = l.slice(13).filter(Boolean);
-    const suppr = el('button', { textContent: '✕', ariaLabel: 'Supprimer ' + l[2], onclick: () => { if (confirm('Supprimer ' + l[2] + ' ?')) { liste.splice(i, 1); sauver(); } } });
-    const li = el('li', {}, el('span', {}, l[2], el('br'), el('small', {}, `${l[6]} € · ${urls.length} photo(s)`)), suppr);
-    if (urls.length) li.prepend(el('img', { src: urls[0], alt: '' }));
-    return li;
+  $('nb').textContent = liste.length; $('nb').hidden = !liste.length;
+  $('total').textContent = liste.length ? `${liste.length} carte${liste.length > 1 ? 's' : ''} · ${euros(liste.reduce((s, x) => s + +x.l[6], 0))} au départ` : '';
+  $('vide').hidden = !!liste.length; $('remplie').hidden = $('vider').hidden = !liste.length;
+}
+
+function sauver() {
+  enregistrer();
+  for (const b of $('taux').children) b.setAttribute('aria-pressed', +b.dataset.t === taux);
+  $('liste').replaceChildren(...liste.map(x => {
+    const { l, c, v, cote } = x;
+    const suppr = el('button', { className: 'suppr', ariaLabel: 'Supprimer ' + l[2], onclick: () => { if (confirm('Supprimer ' + l[2] + ' ?')) { liste.splice(liste.indexOf(x), 1); sauver(); } } });
+    suppr.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+    // Toucher la cote remet le prix conseillé
+    const ref = cote > 0 ? el('button', { className: 'cote', textContent: 'Cote ' + euros(cote), ariaLabel: `Cote ${euros(cote)}, remettre le prix conseillé`, onclick: () => { x.main = false; l[6] = suggerer(cote, taux); sauver(); } })
+      : el('span', { className: 'cote sans', textContent: cote === null || c.m ? 'Pas de cote' : 'Cote non lue' });
+    return el('li', { className: 'ligne' },
+      l[13] ? el('img', { className: 'mini', src: l[13], alt: '' }) : el('span', { className: 'mini' }),
+      el('div', {}, el('b', {}, c.n), el('span', { className: 'doux petit', textContent: [c.s, numero(c), { ed1: 'Édition 1', rev: 'Reverse' }[v], c.l === 'ja' && 'Japonais', !l[13] && 'sans photo'].filter(Boolean).join(' · ') })),
+      suppr,
+      el('div', { className: 'bas-ligne' }, ref, el('div', { className: 'prix' }, ...champPrix(l[6], p => { l[6] = p; x.main = true; enregistrer(); }))));
   }).reverse());
 }
 
-$('export').onclick = async () => {
-  if (!liste.length) { $('msg').textContent = 'La liste est vide.'; setTimeout(() => $('msg').textContent = '', 2000); return; }
-  // N° d'export du jour : whatnot_2026-12-10_1.csv, _2… ; compté seulement si l'export aboutit
-  const jour = new Date().toLocaleDateString('sv'), [dernier, n] = (localStorage.getItem('exports') || '').split(' ');
-  const idx = (dernier === jour ? +n : 0) + 1, fait = () => localStorage.setItem('exports', jour + ' ' + idx);
-  const nom = `whatnot_${jour}_${idx}.csv`;
-  const url = localStorage.getItem('mail');
-  if (url) {
-    $('export').disabled = true; $('export').textContent = 'Envoi du mail…';
-    try {
-      const r = await fetch(url, { method: 'POST', body: JSON.stringify({ nom, csv: csv(liste.map(x => x.l)), html: mailHtml(liste), sujet: sujetMail() }) });
-      if (!r.ok || await r.text() !== 'ok') throw new Error('réponse inattendue du script');
-      fait(); $('export').textContent = 'Envoyé par mail ✓';
-      setTimeout(() => $('export').textContent = 'Exporter le CSV', 3000);
-      $('export').disabled = false; return;
-    } catch (e) {
-      $('export').textContent = 'Exporter le CSV'; $('export').disabled = false;
-      $('msg').textContent = 'Mail non envoyé : ' + e.message + '. Fichier proposé à la place.';
-      setTimeout(() => $('msg').textContent = '', 6000);
-    }
+for (const b of $('taux').children) b.onclick = () => {
+  taux = +b.dataset.t; localStorage.setItem('taux', taux);
+  for (const x of liste) if (x.cote > 0 && !x.main) x.l[6] = suggerer(x.cote, taux);
+  sauver();
+};
+
+// Cartes ajoutées sans réseau : la cote est relue à l'ouverture de la liste
+async function completerCotes() {
+  for (const x of liste.filter(x => x.cote === undefined && !x.c.m)) {
+    try { x.cote = lireCote(await lireFiche(x.c), x.v); } catch { return; }
+    if (x.cote > 0 && !x.main) x.l[6] = suggerer(x.cote, taux);
+    sauver();
   }
-  const fichier = new File([csv(liste.map(x => x.l))], nom, { type: 'text/csv' });
+}
+
+// N° d'export du jour : whatnot_2026-12-10_1.csv, _2… ; compté seulement si l'export aboutit
+function prochainExport() {
+  const jour = new Date().toLocaleDateString('sv'), [dernier, n] = (localStorage.getItem('exports') || '').split(' ');
+  const idx = (dernier === jour ? +n : 0) + 1;
+  return { nom: `whatnot_${jour}_${idx}.csv`, contenu: csv(liste.map(x => x.l)), fait: () => localStorage.setItem('exports', jour + ' ' + idx) };
+}
+
+$('export').onclick = () => { $('email').value = localStorage.getItem('email') || ''; $('envoi').showModal(); };
+$('envoi').onclick = e => { if (e.target === $('envoi')) $('envoi').close(); }; // toucher à côté ferme
+
+$('envoi-form').onsubmit = async e => {
+  e.preventDefault();
+  const { nom, contenu, fait } = prochainExport(), email = $('email').value.trim(), b = $('envoyer');
+  localStorage.setItem('email', email);
+  b.disabled = true; b.textContent = 'Envoi…';
+  try {
+    await serveur({ email, nom, csv: contenu });
+    fait(); $('envoi').close(); dire('CSV envoyé à ' + email, 5000);
+  } catch (err) {
+    $('envoi').close(); // le message passerait sous la fenêtre
+    dire('Mail non envoyé : ' + err.message + '. Tu peux récupérer le fichier sans mail.', 7000);
+  }
+  b.disabled = false; b.textContent = 'Envoyer';
+};
+
+$('telecharger').onclick = async () => {
+  const { nom, contenu, fait } = prochainExport(), fichier = new File([contenu], nom, { type: 'text/csv' });
+  $('envoi').close();
   if (navigator.canShare?.({ files: [fichier] })) {
     try { await navigator.share({ files: [fichier] }); fait(); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
-  el('a', { href: URL.createObjectURL(fichier), download: fichier.name }).click();
+  el('a', { href: URL.createObjectURL(fichier), download: nom }).click();
   fait();
 };
 
-/* --- Mail récapitulatif (styles en ligne : Gmail ignore les feuilles de style) --- */
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const euros = n => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
-const sujetMail = () => 'Ton listing Whatnot est prêt !';
-function mailHtml(liste) {
-  const tout = liste.map(({ l, c, v }) => ({ c, v, prix: +l[6], photo: l[13] })), total = tout.reduce((s, x) => s + x.prix, 0);
-  const sets = [...new Set(tout.map(t => t.c.l + t.c.s))].map(cle => {
-    const x = tout.filter(t => t.c.l + t.c.s === cle);
-    return { c: x[0].c, n: x.length, prix: x.reduce((s, t) => s + t.prix, 0) };
-  });
-  const tuile = (valeur, nom) => `<td style="padding:6px"><div style="background:#1c1e27;border-radius:12px;padding:14px 8px;text-align:center"><div style="font-size:24px;font-weight:700;color:#ffcc33">${valeur}</div><div style="font-size:12px;color:#9a9dab;text-transform:uppercase;letter-spacing:.05em">${nom}</div></div></td>`;
-  const td = 'padding:8px 10px;border-bottom:1px solid #eee';
-  return `<div style="background:#f3f3f5;padding:20px 8px;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:#111218">
-<div style="max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden">
-<div style="background:#111218;padding:24px 20px 18px;text-align:center">
- <div style="font-size:28px;font-weight:800;color:#fff">What<span style="color:#ffcc33">upload</span></div>
- <div style="color:#9a9dab;margin-top:4px">Ton listing du ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
- <table role="presentation" width="100%" style="margin-top:16px;border-collapse:collapse"><tr>
-  ${tuile(tout.length, 'cartes')}${tuile(euros(total), 'total')}${tuile(tout.filter(t => t.v === 'ed1').length, 'édition 1')}${tuile(tout.filter(t => t.c.h).length, 'holo')}
- </tr></table>
-</div>
-<div style="padding:20px">
- <h2 style="font-size:16px;margin:0 0 10px">Par extension</h2>
- <table role="presentation" width="100%" style="border-collapse:collapse;font-size:14px">
-  ${sets.map(s => `<tr><td style="${td};width:110px">${s.c.o ? `<img src="${esc(s.c.o)}.png" alt="" width="100" style="display:block;max-height:40px;width:auto;max-width:100px">` : ''}</td><td style="${td}"><b>${esc(s.c.s)}</b></td><td style="${td};text-align:right;white-space:nowrap">${s.n} carte${s.n > 1 ? 's' : ''}</td><td style="${td};text-align:right;white-space:nowrap;font-weight:700">${euros(s.prix)}</td></tr>`).join('')}
- </table>
- <h2 style="font-size:16px;margin:24px 0 10px">Les cartes</h2>
- <table role="presentation" width="100%" style="border-collapse:collapse;font-size:14px">
-  ${tout.map(t => `<tr><td style="${td};width:52px">${t.photo ? `<img src="${esc(t.photo)}" alt="" width="44" height="60" style="display:block;object-fit:cover;border-radius:4px">` : ''}</td><td style="${td}">${esc(t.c.n)}${t.c.h ? ' <span style="color:#d4a106">★</span>' : ''}<br><span style="color:#777;font-size:12px">${esc(t.c.s)} · ${esc(numero(t.c))}${t.c.l === 'ja' ? ' · Japonais' : ''}${t.v ? ` · <b style="color:#111">${t.v === 'ed1' ? 'Édition 1' : 'Reverse'}</b>` : ''}</span></td><td style="${td};text-align:right;font-weight:700;white-space:nowrap">${euros(t.prix)}</td></tr>`).join('')}
- </table>
- <p style="margin:24px 0 0;padding:14px;background:#fff7d6;border-radius:10px;font-size:14px">📎 Le fichier CSV est en pièce jointe, prêt à importer dans Whatnot.</p>
-</div></div></div>`;
-}
-
 $('vider').onclick = () => { if (liste.length && confirm(`Supprimer les ${liste.length} carte(s) de la liste ? Exporte le CSV avant.`)) { liste = []; sauver(); } };
+onglet(false);
 choisirLangue(langue);
 sauver();
 </script>

@@ -14,7 +14,21 @@ const numero = c => {
   return c.t && String(c.t).startsWith(serie) ? i + '/' + c.t : i;
 };
 
-// v : '' (normale), 'ed1' ou 'rev'. Holo 15 €, sinon édition 1 à 5 €, sinon 3 €
+// Fiche TCGdex d'une carte, qui contient sa cote (le « ? » de Zarbi y est écrit %3F)
+const urlFiche = c => `https://api.tcgdex.net/v2/${c.l}/cards/${encodeURIComponent(c.c + '-' + (c.i === '?' ? '%3F' : c.i))}`;
+
+// Cote Cardmarket : médiane de la tendance et des moyennes 7 et 30 jours, pour ne pas suivre une vente isolée ; null si aucune.
+// Toutes langues, états et éditions confondus. On n'utilise pas la cote « 1re Édition » du Set de Base : c'est l'anglaise sans ombre, 10 fois plus chère.
+function lireCote(fiche, v) {
+  const p = fiche.pricing?.cardmarket || {}, s = v === 'rev' ? '-holo' : ''; // « -holo » = reverse chez Cardmarket
+  const prix = ['trend', 'avg7', 'avg30'].map(k => p[k + s]).filter(x => x > 0).sort((a, b) => a - b);
+  return prix.length ? prix[(prix.length - 1) >> 1] : null;
+}
+
+// Prix de départ conseillé : taux en % de la cote, en euros entiers, 1 € minimum
+const suggerer = (cote, taux) => Math.max(1, Math.round(cote * taux / 100));
+
+// Prix par défaut quand la carte n'a pas de cote. v : '' (normale), 'ed1' ou 'rev'
 const tarif = (c, v) => c.h ? 15 : v === 'ed1' ? 5 : 3;
 
 // Rareté TCGdex ; omise si inconnue
@@ -30,17 +44,17 @@ function ligne(c, v, prix = tarif(c, v), photos = []) {
     ...[0,1,2,3,4,5,6,7].map(i => photos[i] || '')];
 }
 
-// Carte absente du catalogue, saisie à la main
+// Carte absente du catalogue, saisie à la main (m : pas de fiche TCGdex, donc pas de cote)
 function carteManuelle(l, n, s, num) {
   const [i, t = ''] = num.trim().split('/').map(x => x.trim());
-  return { l, c: plat(s).replace(/[^\p{L}\d]/gu, '').slice(0, 12), s: s.trim(), i, t, n: n.trim(), e: 1, v: true };
+  return { l, c: plat(s).replace(/[^\p{L}\d]/gu, '').slice(0, 12), s: s.trim(), i, t, n: n.trim(), e: 1, v: true, m: 1 };
 }
 
 // Avant le catalogue complet, la liste enregistrée ne gardait que la ligne CSV : la carte est relue dans le titre
 function reprendre(x) {
   if (!Array.isArray(x)) return x;
   const [, n, i, t, s, ed1] = x[2].match(/^(.*) (\d+)\/(\d+) - (.*?)( - EDITION 1)?$/) || [, x[2], '', '', ''];
-  return { l: x, c: { l: 'fr', c: s, n, i, t, s, h: x[3].includes('Rare Holo') }, v: ed1 ? 'ed1' : '' };
+  return { l: x, c: { l: 'fr', c: s, n, i, t, s, h: x[3].includes('Rare Holo'), m: 1 }, v: ed1 ? 'ed1' : '' };
 }
 
 const csv = lignes => '﻿' + [HEADER, ...lignes].map(l => l.map(v => {

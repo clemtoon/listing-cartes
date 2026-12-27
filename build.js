@@ -1,8 +1,8 @@
 // node build.js : vérifie core.js sur tout le catalogue (cartes.js), puis écrit index.html
 const fs = require('fs'), assert = require('assert');
 const core = fs.readFileSync('core.js', 'utf8'), catalogue = fs.readFileSync('cartes.js', 'utf8');
-const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre } =
-  new Function(catalogue + core + 'return { CARTES: deplier(CATALOGUE), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre };')();
+const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer } =
+  new Function(catalogue + core + 'return { CARTES: deplier(CATALOGUE), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer };')();
 const fr = CARTES.filter(c => c.l === 'fr'), ja = CARTES.filter(c => c.l === 'ja');
 const trouve = (cartes, q) => chercher(cartes, q).map(c => c.c + ' ' + c.i);
 
@@ -36,11 +36,36 @@ assert.strictEqual(j[2], 'Dracaufeu ex 006/165 - SV2a Pokémon Card 151 - JAP');
 assert(j[3].includes('(リザードンex)') && j[3].includes('Langue : Japonais · Rareté : Double rare'));
 assert(csv([['a,b', 'c"d']]).includes('"a,b","c""d"'));
 
+// Cote et prix conseillé
+const fiche = { pricing: { cardmarket: { trend: 40, avg7: 8, avg30: 9, 'trend-holo': 0, 'avg7-holo': null, 'avg30-holo': 2.4 } } };
+assert.deepStrictEqual([lireCote(fiche, ''), lireCote(fiche, 'ed1'), lireCote(fiche, 'rev'), lireCote({ pricing: { cardmarket: null } }, ''), lireCote({}, '')], [9, 9, 2.4, null, null]);
+assert.deepStrictEqual([suggerer(9, 80), suggerer(0.2, 100), suggerer(325, 0)], [7, 1, 1]);
+assert(urlFiche(carte('exu', '?')).endsWith('/fr/cards/exu-%253F'));
+
 // Carte saisie à la main, et liste enregistrée par l'ancienne version (lignes CSV seules)
 assert.strictEqual(ligne(carteManuelle('ja', 'Dialga', 'DP1 Space-Time', ' 012 / 080'), 'ed1')[2], 'Dialga 012/080 - DP1 Space-Time - EDITION 1 - JAP');
 assert.strictEqual(ligne(carteManuelle('fr', 'Mew', 'Promo', '8'), '')[12], 'PKM-FR-PROMO-8');
 const { c, v } = reprendre(['', '', 'Ectoplasma 05/62 - Fossile - EDITION 1', 'Rareté : Rare Holo']);
 assert.deepStrictEqual([c.n, numero(c), c.s, c.h, v], ['Ectoplasma', '05/62', 'Fossile', true, 'ed1']);
+
+// serveur.gs, avec les services Google simulés
+const mails = [], cache = {};
+const { doPost } = new Function('MailApp', 'CacheService', 'PropertiesService', 'UrlFetchApp', 'ContentService', 'Utilities', fs.readFileSync('serveur.gs', 'utf8') + 'return { doPost };')(
+  { getRemainingDailyQuota: () => 100, sendEmail: m => mails.push(m) }, { getScriptCache: () => ({ get: k => cache[k], put: (k, v) => { cache[k] = v; } }) },
+  { getScriptProperties: () => ({ getProperty: () => 'cle' }) }, { fetch: () => ({ getResponseCode: () => 200, getContentText: () => '{"data":{"url":"https://i.ibb.co/a/b.jpg"}}' }) },
+  { MimeType: {}, createTextOutput: t => ({ setMimeType: () => JSON.parse(t) }) },
+  { newBlob: (contenu, type, nom) => ({ contenu, nom }), parseCsv: t => [...t.matchAll(/((?:"(?:[^"]|"")*"|[^,\n]*)(?:,(?:"(?:[^"]|"")*"|[^,\n]*))*)\n/g)].map(x => [...(',' + x[1]).matchAll(/,("(?:[^"]|"")*"|[^,]*)/g)].map(y => y[1].replace(/^"|"$/g, ''))) });
+const poster = d => doPost({ postData: { contents: JSON.stringify(d) } });
+const envoi = { email: 'Vendeur@exemple.fr ', nom: 'whatnot_2026-12-27_1.csv', csv: csv([ligne(ecto[0], 'ed1', 15, ['https://i.ibb.co/a/b.jpg'])]) };
+assert.deepStrictEqual(poster(envoi), { ok: true });
+assert(mails[0].to === 'vendeur@exemple.fr' && mails[0].attachments[0].contenu === envoi.csv && mails[0].htmlBody.includes('Ectoplasma 05/62') && mails[0].htmlBody.includes('i.ibb.co/a/b.jpg'));
+for (const x of [{ email: 'a@b.fr,c@d.fr' }, { email: '' }, { csv: 'bonjour' }, { nom: 'virus.exe' }, { csv: csv([]) }]) assert(poster({ ...envoi, ...x }).erreur, JSON.stringify(x));
+poster({ ...envoi, email: 'x@y.fr', csv: csv([ligne({ ...ecto[0], n: 'Gagne http://arnaque.com <b>' }, '', 1, ['https://arnaque.com/x.jpg'])]) });
+assert(!/arnaque|<b>/.test(mails[1].htmlBody), 'texte étranger dans le mail');
+for (let k = 0; k < 4; k++) poster(envoi);
+assert(/trop d’envois/.test(poster(envoi).erreur));
+assert.deepStrictEqual(poster({ photo: '/9j/AAAA' }), { url: 'https://i.ibb.co/a/b.jpg' });
+assert(poster({ photo: 'PHN2Zz4=' }).erreur);
 
 // ?v= : l'iPhone recharge cartes.js quand il change
 const empreinte = require('crypto').createHash('sha256').update(catalogue).digest('hex').slice(0, 8);

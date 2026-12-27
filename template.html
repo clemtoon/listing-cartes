@@ -378,7 +378,7 @@ function choisirLangue(l) {
   for (const b of $('langues').children) b.setAttribute('aria-pressed', b.dataset.l === l);
   $('extensions').replaceChildren(...CATALOGUE.filter(s => s.l === l).map(s => el('option', { value: s.s })));
   const vedettes = EXEMPLES[l].map(([c, i]) => parLangue.find(x => x.c === c && x.i === i));
-  for (const e of document.querySelectorAll('.eventail')) e.replaceChildren(...vedettes.map(c => el('button', { type: 'button', tabIndex: e.id ? 0 : -1, ariaLabel: 'Chercher ' + c.n, onclick: () => { if (e.id) { $('q').value = `${c.n} ${numero(c)}`; afficher(); scrollTo(0, 0); } } }, el('img', { src: c.img + '/low.webp', alt: '' }))));
+  for (const e of document.querySelectorAll('.eventail')) e.replaceChildren(...vedettes.map(c => el('button', { type: 'button', tabIndex: e.id ? 0 : -1, ariaLabel: 'Chercher ' + c.n, onclick: () => { if (e.id) { $('q').value = `${c.n} ${numero(c)}`; afficher(); scrollTo(0, 0); } } }, el('img', { src: c.img, alt: '' }))));
   afficher();
 }
 for (const b of $('langues').children) b.onclick = () => choisirLangue(b.dataset.l);
@@ -387,7 +387,7 @@ function afficher() {
   const trouvees = chercher(parLangue, $('q').value);
   $('res').replaceChildren(...trouvees.slice(0, MAX).map(c => {
     const b = el('button', { className: 'choix', onclick: () => ouvrir(c) });
-    const v = c.img ? el('span', { className: 'visuel' + (c.h ? ' holo' : '') }, el('img', { src: c.img + '/low.webp', alt: '', loading: 'lazy' })) : el('span', { className: 'visuel sans', textContent: 'Pas d’image' });
+    const v = c.img ? el('span', { className: 'visuel' + (c.h ? ' holo' : '') }, el('img', { src: c.img, alt: '', loading: 'lazy' })) : el('span', { className: 'visuel sans', textContent: 'Pas d’image' });
     if (c.h) v.append(el('em', { textContent: 'Holo' }));
     b.append(v, el('b', { textContent: c.n }), el('span', { className: 'num', textContent: numero(c) }), el('span', { textContent: c.s + (c.j ? ' · ' + c.j : '') }));
     return el('li', {}, b);

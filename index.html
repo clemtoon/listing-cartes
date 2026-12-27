@@ -262,10 +262,10 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
 </form></dialog>
 <p id="msg" role="alert" style="margin-block:0"></p>
 
-<script src="cartes.js?v=4b3dc82b"></script>
+<script src="cartes.js?v=377d1049"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T20:08:58.188Z";
+const VERSION = "2026-12-27T20:22:04.338Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
@@ -278,9 +278,17 @@ const HEADER = ['Catégorie','Sous-catégorie','Titre','Description','Quantité'
 // carte : { l: langue, c: code extension, s: extension, i: numéro, t: total, n: nom, j: nom japonais, h: holo, r: rareté, e: existe en Édition 1, v: existe en reverse, img, o: logo }
 const LANGUES = { fr: 'Français', ja: 'Japonais' };
 
-// Déplie cartes.js : une extension = { l, c, s, j, a, t, o, e, img, cartes: [[numéro, nom, options, rareté, nom japonais]] }
-const deplier = catalogue => catalogue.flatMap(({ cartes, img, a, j: sj, ...x }) => cartes.map(([i, n, o, r, j]) =>
-  ({ ...x, i, n, r, j, a, sj, h: o.includes('h'), v: o.includes('r'), img: o.includes('i') ? img + i : '' })));
+// Adresse de la petite image, selon les options de la carte : i = TCGdex dans sa langue ; e, s, d = TCGdex en anglais, espagnol, allemand ; x = Scrydex ; un nombre = produit TCGplayer
+function image(o, i, img, x) {
+  const produit = o.match(/\d+/)?.[0], langue = { e: 'en', s: 'es', d: 'de' }[o.match(/[esd]/)?.[0]];
+  if (produit) return `https://tcgplayer-cdn.tcgplayer.com/product/${produit}_200w.jpg`;
+  if (o.includes('x')) return `https://images.scrydex.com/pokemon/${x}-${i.replace(/^0+(?=.)/, '')}/small`;
+  return langue ? img.replace(/(net\/)\w+/, '$1' + langue) + i + '/low.webp' : o.includes('i') ? img + i + '/low.webp' : '';
+}
+
+// Déplie cartes.js : une extension = { l, c, s, j, a, t, o, e, img (dossier TCGdex), x (code Scrydex), cartes: [[numéro, nom, options, rareté, nom japonais]] }
+const deplier = catalogue => catalogue.flatMap(({ cartes, img, x: scrydex, a, j: sj, ...x }) => cartes.map(([i, n, o, r, j]) =>
+  ({ ...x, i, n, r, j, a, sj, h: o.includes('h'), v: o.includes('r'), img: image(o, i, img, scrydex) })));
 
 // 05/62, TG12/TG30 ; pas de total pour les promos ni pour les sous-séries (RC5, H12)
 const numero = c => {
@@ -501,7 +509,7 @@ function choisirLangue(l) {
   for (const b of $('langues').children) b.setAttribute('aria-pressed', b.dataset.l === l);
   $('extensions').replaceChildren(...CATALOGUE.filter(s => s.l === l).map(s => el('option', { value: s.s })));
   const vedettes = EXEMPLES[l].map(([c, i]) => parLangue.find(x => x.c === c && x.i === i));
-  for (const e of document.querySelectorAll('.eventail')) e.replaceChildren(...vedettes.map(c => el('button', { type: 'button', tabIndex: e.id ? 0 : -1, ariaLabel: 'Chercher ' + c.n, onclick: () => { if (e.id) { $('q').value = `${c.n} ${numero(c)}`; afficher(); scrollTo(0, 0); } } }, el('img', { src: c.img + '/low.webp', alt: '' }))));
+  for (const e of document.querySelectorAll('.eventail')) e.replaceChildren(...vedettes.map(c => el('button', { type: 'button', tabIndex: e.id ? 0 : -1, ariaLabel: 'Chercher ' + c.n, onclick: () => { if (e.id) { $('q').value = `${c.n} ${numero(c)}`; afficher(); scrollTo(0, 0); } } }, el('img', { src: c.img, alt: '' }))));
   afficher();
 }
 for (const b of $('langues').children) b.onclick = () => choisirLangue(b.dataset.l);
@@ -510,7 +518,7 @@ function afficher() {
   const trouvees = chercher(parLangue, $('q').value);
   $('res').replaceChildren(...trouvees.slice(0, MAX).map(c => {
     const b = el('button', { className: 'choix', onclick: () => ouvrir(c) });
-    const v = c.img ? el('span', { className: 'visuel' + (c.h ? ' holo' : '') }, el('img', { src: c.img + '/low.webp', alt: '', loading: 'lazy' })) : el('span', { className: 'visuel sans', textContent: 'Pas d’image' });
+    const v = c.img ? el('span', { className: 'visuel' + (c.h ? ' holo' : '') }, el('img', { src: c.img, alt: '', loading: 'lazy' })) : el('span', { className: 'visuel sans', textContent: 'Pas d’image' });
     if (c.h) v.append(el('em', { textContent: 'Holo' }));
     b.append(v, el('b', { textContent: c.n }), el('span', { className: 'num', textContent: numero(c) }), el('span', { textContent: c.s + (c.j ? ' · ' + c.j : '') }));
     return el('li', {}, b);

@@ -1,8 +1,8 @@
 // node build.js : vérifie core.js sur tout le catalogue (cartes.js), puis écrit index.html
 const fs = require('fs'), assert = require('assert');
 const core = fs.readFileSync('core.js', 'utf8'), catalogue = fs.readFileSync('cartes.js', 'utf8');
-const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer } =
-  new Function(catalogue + core + 'return { CARTES: deplier(CATALOGUE), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer };')();
+const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image } =
+  new Function(catalogue + core + 'return { CARTES: deplier(CATALOGUE), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image };')();
 const fr = CARTES.filter(c => c.l === 'fr'), ja = CARTES.filter(c => c.l === 'ja');
 const trouve = (cartes, q) => chercher(cartes, q).map(c => c.c + ' ' + c.i);
 
@@ -11,6 +11,11 @@ assert(fr.length > 20000 && ja.length > 13000, `catalogue incomplet : ${fr.lengt
 assert(CARTES.every(c => c.n && c.i && c.s));
 assert.strictEqual(new Set(CARTES.map(c => sku(c, ''))).size, CARTES.length, 'deux cartes ont le même SKU');
 for (const c of CARTES) for (const v of ['', 'ed1', 'rev']) { const l = ligne(c, v); assert(l.length === HEADER.length && !/undefined|null|NaN/.test(l.join()), l.join()); }
+
+// Images
+assert(CARTES.filter(c => !c.img).length < CARTES.length / 100, 'trop de cartes sans image');
+assert.deepStrictEqual([['hi', '4'], ['e', '4'], ['hrx', '004'], ['x', '0'], ['r575580', '4'], ['hr', '4']].map(([o, i]) => image(o, i, 'https://assets.tcgdex.net/fr/base/base1/', 'base1_ja')),
+  ['https://assets.tcgdex.net/fr/base/base1/4/low.webp', 'https://assets.tcgdex.net/en/base/base1/4/low.webp', 'https://images.scrydex.com/pokemon/base1_ja-4/small', 'https://images.scrydex.com/pokemon/base1_ja-0/small', 'https://tcgplayer-cdn.tcgplayer.com/product/575580_200w.jpg', '']);
 
 // Recherche
 const ecto = chercher(fr, 'ectoplasma fos');

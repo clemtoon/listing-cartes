@@ -14,7 +14,7 @@ Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de pas
 | `template.html` | L'app (UI, caméra, envoi photos, export). `/*CORE*/` et `/*SESSION*/` sont remplacés au build. |
 | `session.js` | Connexion et accès à la base. Inliné dans l'app, chargé tel quel par `admin.html`. |
 | `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |
-| `catalogue.js` | `node catalogue.js` (1 min) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. À relancer à chaque nouvelle extension. |
+| `catalogue.js` | `node catalogue.js` (quelques minutes) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. À relancer à chaque nouvelle extension. |
 | `cartes.js` | Généré : les 33 585 cartes, une extension par ligne (1,5 Mo, 325 Ko compressé). Chargé par l'app. |
 | `build.js` | `node build.js` : lance les vérifications sur tout le catalogue, écrit `index.html`. |
 | `index.html` | Généré, c'est la page publiée. Ne pas modifier à la main. |
@@ -39,7 +39,9 @@ Mise à jour : modifier `core.js` / `template.html`, `node build.js`, puis commi
 **Données cartes**
 - TCGdex (`https://api.tcgdex.net/v2/{fr,ja}/...`) : noms, numéros, holo (`variants.holo && !variants.normal`), rareté, images. Correction : « Élector » devient « Électhor ».
 - Exclus : Pokémon Pocket (série `tcgp`), extensions chinoises rangées dans le japonais (`CS…`), doublons vides (`SM1+`…).
-- Japonais : 61 extensions sans aucune carte chez TCGdex (presque tout BW et XY, une partie de S), rien sur l'époque Diamant & Perle, 30 % d'images → bouton « Carte absente ? La saisir ».
+- Japonais : 61 extensions sans aucune carte chez TCGdex (presque tout BW et XY, une partie de S), rien sur l'époque Diamant & Perle → bouton « Carte absente ? La saisir ».
+- Images : TCGdex n'en a pas pour 15 % des cartes FR et 70 % des japonaises. Secours, dans l'ordre : TCGdex en anglais, espagnol ou allemand (cartes FR), Scrydex, puis TCGplayer (numéro de produit donné par TCGdex). Reste moins de 1 % sans image : surtout McDonald's 2018 et 2019 FR.
+  `catalogue.js` teste chaque image avant de la garder : Scrydex renvoie un dos de carte au lieu d'une erreur (reconnu à son `etag`). Ces sites ne nous doivent rien : si leurs images disparaissent, relancer `catalogue.js`.
 - Nom français d'une carte japonaise : n° de Pokédex → nom FR le plus fréquent + mentions (ex, Méga, d'Alola, de N…). Les dresseurs restent en japonais.
 - Noms des extensions japonaises : table `SETS_JA` de `catalogue.js` (noms d'usage en anglais) ; le script s'arrête si une nouvelle extension y manque.
 - Édition 1 vaut pour toute l'extension si plus de la moitié de ses cartes sont marquées ; Reverse est par carte.

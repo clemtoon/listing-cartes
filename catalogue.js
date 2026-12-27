@@ -1,6 +1,7 @@
 // node catalogue.js : télécharge toutes les cartes FR et JAP sur TCGdex (plusieurs minutes), écrit cartes.js
 // À relancer à chaque nouvelle extension, puis `node build.js` pour vérifier et publier.
 const fs = require('fs'), assert = require('assert');
+const { image } = new Function(fs.readFileSync('core.js', 'utf8') + 'return { image };')();
 
 const API = 'https://api.tcgdex.net/v2/';
 const get = async (u, essais = 5) => {
@@ -80,6 +81,23 @@ function nomFrancais(ja, dex, noms) {
   return (mega ? 'Méga-' : '') + base.join(' & ') + (xy ? ' ' + xy : '') + (suffixe && ' ' + suffixe.replace(/^Ex$/, 'ex')) + mention;
 }
 
+// Images de secours quand TCGdex n'en a pas dans la langue de la carte. Code Scrydex d'une extension : le nôtre, sauf ces cas
+const SCRYDEX = { PMCG1: 'base1', PMCG2: 'base2', PMCG3: 'base3', PMCG4: 'base4', PMCG5: 'gym1', PMCG6: 'gym2', 'SV-P': 'svp', 'M-P': 'mp' };
+const scrydex = (l, c) => l === 'fr' ? c.replace('.', '') : (SCRYDEX[c] || c.replace(/^E(?=\d)/, 'ecard').replace(/^S(?=\d)/, 'swsh')).toLowerCase() + '_ja';
+const INVERSEES = ['PMCG3-027', 'PMCG3-028']; // Ramoloss et Flagadoss, échangés chez Scrydex
+const DOS = /cfg13PmuXBh|cfl2loWl84E/; // Scrydex répond un dos de carte, et non une erreur, quand il n'a pas l'image
+async function existe(url, essais = 4) {
+  try {
+    const r = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(20000) });
+    assert(r.status < 500 && r.status !== 429, url + ' ' + r.status);
+    return r.ok && !DOS.test(r.headers.get('etag'));
+  } catch (e) {
+    if (essais === 1) throw e;
+    await new Promise(ok => setTimeout(ok, 1500));
+    return existe(url, essais - 1);
+  }
+}
+
 async function langue(l) {
   const sets = (await chacun(await get(l + '/sets'), s => get(`${l}/sets/${encodeURIComponent(s.id)}`))).filter(s => !exclue(s));
   // Le nombre de cartes vient de /cards : la fiche d'une extension peut en oublier
@@ -100,6 +118,26 @@ async function langue(l) {
     const nom = (CORRECTIONS[c.name] || c.name).trim().replace(SUFFIXE, '').replace(/ (d['’]Alola|de Galar|de Hisui|de Paldea|(Masque|Cape|Cavalier|Lune|Poing) .*)$/, ''), m = compte.get(c.dexId[0]) || compte.set(c.dexId[0], new Map()).get(c.dexId[0]);
     m.set(nom, (m.get(nom) || 0) + 1);
   }
+  // Première image qui répond vraiment, notée comme option de la carte (voir image dans core.js)
+  const ailleurs = {};
+  for (const [o, l] of [['e', 'en'], ['s', 'es'], ['d', 'de']]) ailleurs[o] = new Map((await get(l + '/cards')).map(c => [c.id, c.image]));
+  const dossier = (u, l) => u.replace(/(net\/)\w+/, '$1' + l).replace(/[^/]+$/, '');
+  for (const [l, { sets, details }] of [['fr', fr], ['ja', ja]]) for (const s of sets) {
+    const u = details.filter(d => d.set.id === s.id).flatMap(d => [d.image, ...(l === 'fr' ? 'esd' : '').split('').map(o => ailleurs[o].get(d.id))]).find(Boolean);
+    s.dossier = u && dossier(u, l);
+    s.scrydex = scrydex(l, s.id);
+  }
+  for (const [l, { sets, details }] of [['fr', fr], ['ja', ja]]) {
+    const parId = new Map(sets.map(s => [s.id, s]));
+    await chacun(details, async d => {
+      const s = parId.get(d.set.id), i = decodeURIComponent(d.localId);
+      const essais = [d.image && 'i', ...(l === 'fr' ? [...'esd'].filter(o => ailleurs[o].get(d.id)) : []), !INVERSEES.includes(d.id) && 'x', ...(d.variants_detailed || []).map(v => v.thirdParty?.tcgplayer)].filter(Boolean).map(String);
+      d.source = '';
+      for (const o of essais) if (await existe(image(o, i, s.dossier, s.scrydex))) { d.source = o; break; }
+    });
+    console.log(l, 'sans image :', details.filter(d => !d.source).length, '/', details.length);
+  }
+
   const noms = new Map([...compte].map(([d, m]) => [d, [...m].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0][0]]));
 
   // Quelques cartes japonaises n'ont pas de n° de Pokédex : on le reprend d'une carte du même nom
@@ -121,12 +159,12 @@ async function langue(l) {
     catalogue.push({
       l, c: s.id, s: nom, ...(l === 'ja' && { j: s.name }), ...(s.abbreviation?.official && l === 'fr' && { a: s.abbreviation.official }),
       ...(!promo && { t: (prefixes.size === 1 ? [...prefixes][0] : '') + s.cardCount.official }), ...(ed1 && { e: 1 }), ...(logo && { o: logo }),
-      ...(cartes.some(c => c.image) && { img: cartes.find(c => c.image).image.replace(/[^/]+$/, '') }),
+      ...(cartes.some(c => /^[iesd]$/.test(c.source)) && { img: s.dossier }), ...(cartes.some(c => c.source === 'x') && { x: s.scrydex }),
       cartes: cartes.map(d => {
         const v = d.variants || {}, i = decodeURIComponent(d.localId);
         const rarete = l === 'ja' ? RARETES[d.rarity] : d.rarity === 'Sans Rareté' ? '' : d.rarity === 'Holo Rare' ? 'Rare Holo' : d.rarity;
         if (l === 'ja' && d.rarity && d.rarity !== 'None') assert(rarete, 'rareté à traduire : ' + d.rarity);
-        const options = (v.holo && !v.normal ? 'h' : '') + (v.reverse ? 'r' : '') + (d.image ? 'i' : '');
+        const options = (v.holo && !v.normal ? 'h' : '') + (v.reverse ? 'r' : '') + d.source;
         const nomJa = d.name.trim(), nomFr = l === 'ja' ? nomFrancais(nomJa, dex(d), noms) : CORRECTIONS[d.name] || d.name.trim();
         const ligne = [i, nomFr || nomJa, options, rarete || ''];
         if (l === 'ja' && nomFr && /[^\x00-\x7f]/.test(nomJa)) ligne.push(nomJa);

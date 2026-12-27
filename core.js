@@ -4,9 +4,17 @@ const HEADER = ['Catégorie','Sous-catégorie','Titre','Description','Quantité'
 // carte : { l: langue, c: code extension, s: extension, i: numéro, t: total, n: nom, j: nom japonais, h: holo, r: rareté, e: existe en Édition 1, v: existe en reverse, img, o: logo }
 const LANGUES = { fr: 'Français', ja: 'Japonais' };
 
-// Déplie cartes.js : une extension = { l, c, s, j, a, t, o, e, img, cartes: [[numéro, nom, options, rareté, nom japonais]] }
-const deplier = catalogue => catalogue.flatMap(({ cartes, img, a, j: sj, ...x }) => cartes.map(([i, n, o, r, j]) =>
-  ({ ...x, i, n, r, j, a, sj, h: o.includes('h'), v: o.includes('r'), img: o.includes('i') ? img + i : '' })));
+// Adresse de la petite image, selon les options de la carte : i = TCGdex dans sa langue ; e, s, d = TCGdex en anglais, espagnol, allemand ; x = Scrydex ; un nombre = produit TCGplayer
+function image(o, i, img, x) {
+  const produit = o.match(/\d+/)?.[0], langue = { e: 'en', s: 'es', d: 'de' }[o.match(/[esd]/)?.[0]];
+  if (produit) return `https://tcgplayer-cdn.tcgplayer.com/product/${produit}_200w.jpg`;
+  if (o.includes('x')) return `https://images.scrydex.com/pokemon/${x}-${i.replace(/^0+(?=.)/, '')}/small`;
+  return langue ? img.replace(/(net\/)\w+/, '$1' + langue) + i + '/low.webp' : o.includes('i') ? img + i + '/low.webp' : '';
+}
+
+// Déplie cartes.js : une extension = { l, c, s, j, a, t, o, e, img (dossier TCGdex), x (code Scrydex), cartes: [[numéro, nom, options, rareté, nom japonais]] }
+const deplier = catalogue => catalogue.flatMap(({ cartes, img, x: scrydex, a, j: sj, ...x }) => cartes.map(([i, n, o, r, j]) =>
+  ({ ...x, i, n, r, j, a, sj, h: o.includes('h'), v: o.includes('r'), img: image(o, i, img, scrydex) })));
 
 // 05/62, TG12/TG30 ; pas de total pour les promos ni pour les sous-séries (RC5, H12)
 const numero = c => {

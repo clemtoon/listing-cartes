@@ -141,7 +141,7 @@ li, input { border-radius: 4px; box-shadow: inset 0 0 0 2px var(--g3), inset 0 0
 <script src="cartes.js?v=4b3dc82b"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T17:31:55.985Z";
+const VERSION = "2026-12-27T17:33:22.737Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
@@ -236,7 +236,8 @@ const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
 let carte = null, photos = [], flux = null, variante = '', occupe = false;
 let langue = localStorage.getItem('langue') || 'fr';
-let liste = JSON.parse(localStorage.getItem('liste') || '[]').map(reprendre); // { l: ligne CSV, c: carte, v: variante }
+// « liste » appartient à l’ancienne app (même adresse github.io, donc même mémoire) : on la lit au premier lancement, on n’y écrit jamais
+let liste = JSON.parse(localStorage.getItem('cartes') || localStorage.getItem('liste') || '[]').map(reprendre); // { l: ligne CSV, c: carte, v: variante }
 
 // Réglages passés dans le lien (#cle=…&mail=…) : jamais envoyés au serveur, gardés par l'icône d'accueil.
 // Pas de champ de saisie : l'iPhone les prenait pour des mots de passe à enregistrer.
@@ -405,7 +406,7 @@ $('ajouter').onclick = async () => {
 };
 
 function sauver() {
-  localStorage.setItem('liste', JSON.stringify(liste));
+  localStorage.setItem('cartes', JSON.stringify(liste));
   $('nb').textContent = liste.length;
   $('liste').replaceChildren(...liste.map(({ l }, i) => {
     const urls = l.slice(13).filter(Boolean);

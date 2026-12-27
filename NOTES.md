@@ -44,7 +44,7 @@ Mise à jour : modifier `core.js` / `template.html`, `node build.js`, puis commi
 - Caméra intégrée via `getUserMedia` : déclencheur en rafale ; ajout automatique à la 2e photo (face + dos).
 - Photos réduites à 1600 px max, en JPEG, avant l'envoi.
 
-**Serveur (`serveur.gs`)** : Web App (« Exécuter en tant que : Moi », « Accès : Tout le monde »). L’URL est publique, donc le script rédige lui-même le mail, vérifie le CSV et l’adresse, et limite à 5 mails par adresse et 1 500 photos par tranche de 6 h. Gmail gratuit : 100 mails par jour au total.
+**Serveur (`serveur.gs`)** : Web App (« Exécuter en tant que : Moi », « Accès : Tout le monde »). L’URL est publique, donc le script rédige lui-même le mail, vérifie le CSV et l’adresse, et limite à 5 mails par adresse et 1 500 photos par tranche de 6 h. Gmail gratuit : 100 mails par jour au total. ImgBB refuse au hasard des photos envoyées depuis Google (9 sur 22 aux tests du 27/12/2026) : l’app essaie jusqu’à 6 fois. À remplacer avant l’ouverture au public.
 Pour mettre à jour sans changer l'URL : Déployer, Gérer les déploiements, Modifier, Nouvelle version.
 
 **Cotes** : `pricing.cardmarket` de la fiche TCGdex, lue à l’ouverture de la carte. Médiane de trend / avg7 / avg30 ; champs `-holo` = reverse. Toutes langues, états et éditions confondus. 87 % des cartes FR et 79 % des japonaises (échantillon de décembre 2026).

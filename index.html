@@ -194,7 +194,7 @@ dialog input { background: var(--fond); }
 <script src="cartes.js?v=4b3dc82b"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T17:51:44.595Z";
+const VERSION = "2026-12-27T17:53:37.573Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
@@ -439,7 +439,12 @@ function reduire(source, l, h) {
 
 async function envoyer(blob) {
   const data = await new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ko(f.error); f.readAsDataURL(blob); });
-  return (await serveur({ photo: data.split(',')[1] })).url;
+  // ImgBB refuse au hasard entre un quart et la moitié des photos venant de Google, puis les accepte : 6 essais avant de le dire
+  for (let essai = 1; ; essai++) {
+    try { return (await serveur({ photo: data.split(',')[1] })).url; }
+    catch (e) { if (essai === 6 || !/indisponible/.test(e.message)) throw e; }
+    await new Promise(ok => setTimeout(ok, 700 * essai));
+  }
 }
 
 function lancer(p) {

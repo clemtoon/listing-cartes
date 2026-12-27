@@ -36,7 +36,13 @@ function contours(gris) {
   return v.map(x => x / t);
 }
 
-// pixels : RGBA de L × H, cadre et marge compris. Rend les numéros (dans le catalogue) des cartes les plus proches parmi celles que garder(i) accepte
+// Partie de la vidéo sous le cadre, marge comprise. La vidéo est agrandie pour remplir l'écran (object-fit: cover)
+function cadrer(video, cadre) {
+  const V = video.getBoundingClientRect(), c = cadre.getBoundingClientRect(), k = Math.max(V.width / video.videoWidth, V.height / video.videoHeight), l = c.width * (1 + 2 * MARGE) / k, h = c.height * (1 + 2 * MARGE) / k;
+  return { x: video.videoWidth / 2 + (c.x + c.width / 2 - V.x - V.width / 2) / k - l / 2, y: video.videoHeight / 2 + (c.y + c.height / 2 - V.y - V.height / 2) / k - h / 2, l, h };
+}
+
+// pixels : RGBA de L × H, cadre et marge compris. Rend les cartes les plus proches, [ressemblance de 0 à 1, numéro dans le catalogue], parmi celles que garder(i) accepte
 function reconnaitre(E, pixels, L, H, garder, combien = 3) {
   // Sommes cumulées : la moyenne d'un rectangle se lit en 4 accès, quelle que soit sa taille
   const p = L + 1, S = new Float64Array(p * (H + 1));
@@ -64,5 +70,20 @@ function reconnaitre(E, pixels, L, H, garder, combien = 3) {
     for (const q of essais) { let s = 0; for (let j = 0, o = i * k; j < k; j++) s += q[j] * E.codes[o + j]; if (s > mieux) mieux = s; }
     notes.push([mieux / E.normes[i], i]);
   }
-  return notes.sort((a, b) => b[0] - a[0]).slice(0, combien).map(x => x[1]);
+  return notes.sort((a, b) => b[0] - a[0]).slice(0, combien);
+}
+
+// Chargé comme « worker » par beta.html : le calcul ne bloque pas l'écran. images : plusieurs cadrages d'une même photo ; de, a : cartes de la langue choisie
+if (typeof importScripts === 'function') {
+  let pret;
+  onmessage = async ({ data: { tour, empreintes, images, de, a } }) => {
+    try {
+      pret ??= fetch(empreintes).then(r => { if (!r.ok) throw new Error('empreintes non chargées'); return r.arrayBuffer(); }).then(lireEmpreintes);
+      const E = await pret;
+      if (!images) return;
+      const notes = new Map();
+      for (const x of images) for (const [n, i] of reconnaitre(E, x, 320, 440, i => i >= de && i < a)) notes.set(i, Math.max(n, notes.get(i) || 0));
+      postMessage({ tour, trouvees: [...notes].map(([i, n]) => [n, i]).sort((x, y) => y[0] - x[0]).slice(0, 3) });
+    } catch (e) { pret = null; if (images) postMessage({ tour, erreur: e.message }); }
+  };
 }

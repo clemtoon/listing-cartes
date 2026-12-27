@@ -96,9 +96,10 @@ const bloc = fs.readFileSync('session.js', 'utf8');
   const codes = new Int8Array(2 * d), axes = Float32Array.from({ length: d * d }, (_, i) => +(i % (d + 1) === 0));
   dessins.forEach((f, i) => contours(Float32Array.from({ length: 64 * 88 }, (_, o) => f(o % 64, o / 64 | 0))).forEach((v, j) => { codes[i * d + j] = Math.round(v * 127); }));
   const essai = { n: 2, k: d, moyenne: new Float32Array(d), axes, echelles: new Float32Array(d).fill(1), codes, normes: [1, 1] };
+  assert(CARTES.every((c, i) => !i || c.l === CARTES[i - 1].l || c.l === 'ja'), 'une langue, un bloc : beta.html compare de la première à la dernière carte de la langue');
   dessins.forEach((f, i) => { // photo 4 fois plus grande, marge comprise, carte décalée de 10 points
     const px = new Uint8Array(320 * 440 * 4).map((_, o) => { const p = o >> 2; return f(((p % 320) - 42) / 4, ((p / 320 | 0) - 54) / 4); });
-    assert.deepStrictEqual([reconnaitre(essai, px, 320, 440, () => true)[0], reconnaitre(essai, px, 320, 440, j => j !== i)], [i, [1 - i]]);
+    assert.deepStrictEqual([reconnaitre(essai, px, 320, 440, () => true)[0][1], reconnaitre(essai, px, 320, 440, j => j !== i).map(x => x[1])], [i, [1 - i]]);
   });
 }
 
@@ -148,11 +149,16 @@ const telephones = fs.readFileSync('lots.js', 'utf8');
 if (process.argv[2]) fs.writeFileSync(process.argv[2], mails[0].htmlBody); // node build.js mail.html : aperçu du mail
 
 // ?v= : l'iPhone recharge cartes.js quand il change
-const empreinte = require('crypto').createHash('sha256').update(catalogue).digest('hex').slice(0, 8);
-fs.writeFileSync('index.html', fs.readFileSync('template.html', 'utf8')
+const empreinte = f => f + '?v=' + require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8);
+const version = JSON.stringify(new Date().toISOString());
+// Deux pages, un seul code : beta.html (testeurs premium) s'ouvre sur la reconnaissance par photo
+for (const [page, premium] of [['index.html', false], ['beta.html', true]]) fs.writeFileSync(page, fs.readFileSync('template.html', 'utf8')
   .replace('/*CORE*/', () => core)
   .replace('/*SESSION*/', () => bloc)
   .replace('/*LOTS*/', () => fs.readFileSync('lots.js', 'utf8'))
-  .replace('src="cartes.js"', `src="cartes.js?v=${empreinte}"`)
-  .replace("/*VERSION*/'dev'", () => JSON.stringify(new Date().toISOString())));
+  .replace('/*RECO*/', () => premium ? fs.readFileSync('reconnaissance.js', 'utf8') : '')
+  .replace('/*PREMIUM*/false', premium)
+  .replace('/*OUVRIER*/', empreinte('reconnaissance.js')).replace('/*EMPREINTES*/', empreinte('empreintes.bin'))
+  .replace('src="cartes.js"', `src="${empreinte('cartes.js')}"`)
+  .replace("/*VERSION*/'dev'", () => version));
 console.log('OK', fr.length, 'cartes FR,', ja.length, 'cartes JAP');

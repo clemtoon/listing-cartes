@@ -1,6 +1,6 @@
 // Comptes, partagés par l'app (inliné dans index.html) et admin.html. Clé publique par nature : les droits sont contrôlés par la base (comptes.sql)
 const SUPABASE = 'https://kgxxqzmpqseaukqybikt.supabase.co', CLE_PUBLIQUE = 'sb_publishable_MCrPiyRtaoLVGOaCpLfQWQ_2EeBnpuU';
-let session = JSON.parse(localStorage.getItem('session')); // { id, nom, jeton, relance, fin, livraison }
+let session = JSON.parse(localStorage.getItem('session')); // { id, nom, jeton, relance, fin, livraison, premium }
 if (session && !session.nom) session.fin = 0; // connexion d'avant l'ajout du nom : le renouvellement le rapporte
 function garder(s) {
   session = s;
@@ -18,7 +18,7 @@ async function ouvrirSession(type, corps) {
     garder(null);
     throw new Error(j.error_code === 'user_banned' ? 'cet accès a été coupé' : type === 'password' ? 'identifiant ou mot de passe incorrect' : 'reconnecte-toi');
   }
-  garder({ id: j.user.id, nom: j.user.email.split('@')[0], jeton: j.access_token, relance: j.refresh_token, fin: Date.now() + j.expires_in * 1000, livraison: j.user.app_metadata.livraison });
+  garder({ id: j.user.id, nom: j.user.email.split('@')[0], jeton: j.access_token, relance: j.refresh_token, fin: Date.now() + j.expires_in * 1000, livraison: j.user.app_metadata.livraison, premium: !!(j.user.app_metadata.premium || j.user.app_metadata.admin) });
 }
 const connecter = (identifiant, mdp) => ouvrirSession('password', { email: identifiant.trim().toLowerCase() + '@testeur.invalid', password: mdp.trim() });
 

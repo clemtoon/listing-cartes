@@ -95,7 +95,8 @@ begin
     'erreurs', (select coalesce(jsonb_agg(e), '[]') from (select split_part(u.email, '@', 1) qui, v.quand, v.detail from public.evenements v join auth.users u on u.id = v.qui
       where v.quoi = 'erreur' and v.quand > now() - interval '14 days' order by v.quand desc limit 20) e),
     'testeurs', (select coalesce(jsonb_agg(t order by t.vu desc nulls last, t.nom), '[]') from (
-      select u.id, split_part(u.email, '@', 1) nom, u.raw_app_meta_data ->> 'livraison' livraison, u.raw_app_meta_data -> 'admin' = 'true'::jsonb admin,
+      select u.id, split_part(u.email, '@', 1) nom, u.raw_app_meta_data ->> 'livraison' livraison, u.raw_app_meta_data -> 'admin' = 'true'::jsonb admin, u.raw_app_meta_data -> 'premium' = 'true'::jsonb premium,
+        count(*) filter (where v.quoi = 'carte' and v.detail ~ '\[[0-3]\]$') photos, count(*) filter (where v.quoi = 'carte' and v.detail ~ '\[[1-3]\]$') reconnues,
         coalesce(u.banned_until, now()) > now() coupe, (select m.mdp from private.mots_de_passe m where m.qui = u.id) mdp, max(v.quand) vu,
         count(*) filter (where v.quoi = 'carte') cartes, count(*) filter (where v.quoi = 'export') exports,
         count(*) filter (where v.quoi = 'export' and v.quand > now() - interval '7 days') exports7,
@@ -120,6 +121,14 @@ begin
   if not ouvert then delete from auth.sessions where user_id = testeur; end if;
 end $$;
 
+-- Premium : accès à /beta, la reconnaissance par photo
+create function public.admin_premium(testeur uuid, oui boolean) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.exiger_admin();
+  update auth.users set raw_app_meta_data = case when oui then raw_app_meta_data || '{"premium": true}' else raw_app_meta_data - 'premium' end
+    where id = testeur and raw_app_meta_data -> 'testeur' = 'true'::jsonb;
+  if not found then raise exception 'testeur introuvable'; end if;
+end $$;
 create function public.admin_mdp(testeur uuid) returns text language plpgsql security definer set search_path = '' as $$
 declare _mdp text := private.mot_de_passe();
 begin
@@ -139,8 +148,8 @@ begin
   if not found then raise exception 'testeur introuvable'; end if;
 end $$;
 
-revoke all on function public.admin_tableau, public.admin_creer, public.admin_acces, public.admin_mdp, public.admin_supprimer from public, anon;
-grant execute on function public.admin_tableau, public.admin_creer, public.admin_acces, public.admin_mdp, public.admin_supprimer to authenticated;
+revoke all on function public.admin_tableau, public.admin_premium, public.admin_creer, public.admin_acces, public.admin_mdp, public.admin_supprimer from public, anon;
+grant execute on function public.admin_tableau, public.admin_premium, public.admin_creer, public.admin_acces, public.admin_mdp, public.admin_supprimer to authenticated;
 
 -- Listes de cartes : un seul lot en cours par compte (exporte vide), puis les lots exportés. « version » évite que deux téléphones s'écrasent (lots.js)
 create table public.lots (

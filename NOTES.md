@@ -15,6 +15,7 @@ Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de pas
 | `session.js` | Connexion et accès à la base. Inliné dans l'app, chargé tel quel par `admin.html`. |
 | `lots.js` | Liste en cours, sauvegarde en ligne et lots exportés. Inliné dans l'app, testé dans `build.js` avec deux téléphones simulés. |
 | `reconnaissance.js` | Reconnaît une carte à ses contours, dans le téléphone. Utilisé pour l'instant par l'essai de `admin.html` seulement. |
+| `beta.html` | Produit par `build.js` depuis le même `template.html` que `index.html` : l'app des testeurs premium (`/beta`), qui s'ouvre sur la reconnaissance par photo. |
 | `aide-import.png` | Capture de l'inventaire Whatnot, nuage d'import entouré, montrée dans l'app et dans le mail. |
 | `empreintes.py` | Écrit `empreintes.bin` (4,7 Mo, 128 octets par carte). À relancer après `catalogue.js`, sinon `build.js` refuse. |
 | `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |
@@ -95,3 +96,11 @@ Photos dans l’espace public `photos` (1 Go gratuit partagé avec whatstock, en
 Clément note les changements voulus en issues (app GitHub sur iPhone). Sur « traite le backlog » :
 lire les issues ouvertes (`curl -s https://api.github.com/repos/clemtoon/listing-cartes/issues?state=open`, pas de `gh` sur le PC),
 poser toutes les questions d'un coup, tout faire, une seule mise à jour publiée ; chaque commit dit `Closes #N` pour fermer l'issue au push.
+
+## Bêta premium (`/beta`)
+
+- Parcours : face, dos, on confirme la carte, Ajouter, et l'appareil photo est prêt pour la suivante. « Chercher » ouvre la recherche classique en gardant les photos.
+- La première carte n'est présélectionnée que si elle devance la 2e de `SUR` (.06). Mesuré sur 430 images déformées du catalogue et de scans anglais : 85 % des cartes sont « sûres », dont 2 fausses. À remesurer sur de vraies photos.
+- Le calcul tourne dans un worker (`reconnaissance.js`), sur le téléphone. Rien n'est envoyé pour reconnaître.
+- Le droit est `app_metadata.premium`, donné dans l'admin (`admin_premium`). Il ferme la page, pas les fichiers : le code et les empreintes sont publics.
+- Chaque ajout note le rang de la bonne carte à la fin de l'évènement (`[1]` à `[3]`, `[0]` : cherchée à la main). L'admin en tire « photo reconnue X fois sur Y ».

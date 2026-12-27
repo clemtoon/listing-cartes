@@ -28,6 +28,7 @@ section { padding: 28px var(--bord) 4px; }
 .plein, .leger { font-weight: 700; border-radius: 12px; padding: 0 16px; min-height: 46px; } .plein { background: var(--bleu); color: #fff; } .leger { background: var(--creux); } .champ .leger { background: #1a27ad; color: #fff; } .danger { color: var(--rouge); }
 input { background: var(--fond); border: 1.5px solid var(--trait); border-radius: 12px; padding: 0 14px; min-height: 48px; width: 100%; font-size: 16px; } input::placeholder { color: var(--doux); opacity: 1; }
 #creer { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 14px; }
+#choix-premium { display: flex; align-items: center; gap: 10px; min-height: 48px; } #choix-premium input { width: 22px; min-height: 22px; accent-color: var(--bleu); }
 #acces { background: var(--creux); border-radius: 14px; padding: 16px; margin-top: 14px; } #acces pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 8px 0 14px; }
 #testeurs li { border-top: 1.5px solid var(--trait); padding: 18px 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px 20px; align-items: end; } #testeurs { margin-top: 16px; }
 #testeurs b { font-size: 20px; font-weight: 750; display: block; overflow-wrap: anywhere; } .coupe b { text-decoration: line-through; color: var(--doux); }
@@ -66,7 +67,7 @@ input { background: var(--fond); border: 1.5px solid var(--trait); border-radius
 </header>
 <section><h2>Inviter</h2>
   <form id="creer"><input id="nouveau" placeholder="Identifiant, comme jean" aria-label="Identifiant du testeur" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" required pattern="[A-Za-z0-9_\-]{2,30}" title="2 à 30 lettres sans accent, chiffres, - ou _">
-    <input id="livraison" placeholder="Profil de livraison (facultatif)" aria-label="Profil de livraison Whatnot, facultatif" autocomplete="off"><button class="plein">Créer l’accès</button></form>
+    <input id="livraison" placeholder="Profil de livraison (facultatif)" aria-label="Profil de livraison Whatnot, facultatif" autocomplete="off"><label id="choix-premium"><input id="premium" type="checkbox"> Premium : reconnaissance par photo</label><button class="plein">Créer l’accès</button></form>
   <div id="acces" role="status" hidden><b id="acces-titre"></b><pre id="message"></pre><button class="plein" id="copier">Copier le message</button></div>
 </section>
 <section><h2>Testeurs</h2><ul id="testeurs"></ul></section>
@@ -103,10 +104,10 @@ function depuis(d) {
 // Lance une action, montre l'erreur s'il y en a une, puis relit tout
 const agir = async (bouton, f) => { bouton.disabled = true; try { await f(); await charger(); } catch (e) { dire(e.message); } bouton.disabled = false; };
 
-const invitation = (nom, mdp) => `Salut ! Voici ton accès à la bêta d’EasyList, pour lister tes cartes Pokémon sur Whatnot depuis ton téléphone :\n\n${new URL('.', location.href)}\nIdentifiant : ${nom}\nMot de passe : ${mdp}\n\nOuvre le lien dans Safari ou Chrome, puis ajoute-le à ton écran d’accueil. Un souci ou une idée ? Écris-moi dans l’onglet Retours de l’app.`;
-function inviter(nom, mdp) {
+const invitation = (nom, mdp, premium) => `Salut ! Voici ton accès à la bêta ${premium ? 'premium ' : ''}d’EasyList, pour lister tes cartes Pokémon sur Whatnot depuis ton téléphone${premium ? '. Tu photographies la carte, l’app la reconnaît' : ''} :\n\n${new URL(premium ? 'beta' : '.', location.href)}\nIdentifiant : ${nom}\nMot de passe : ${mdp}\n\nOuvre le lien dans Safari ou Chrome, puis ajoute-le à ton écran d’accueil. Un souci ou une idée ? Écris-moi dans l’onglet Retours de l’app.`;
+function inviter(nom, mdp, premium) {
   $('acces-titre').textContent = `Accès de ${nom} prêt.`;
-  $('message').textContent = invitation(nom, mdp);
+  $('message').textContent = invitation(nom, mdp, premium);
   $('acces').hidden = false; $('acces').scrollIntoView({ block: 'center' });
 }
 const copier = texte => navigator.clipboard.writeText(texte).then(() => dire('Message copié', 2500), () => dire('Copie refusée : sélectionne le texte à la main'));
@@ -135,16 +136,17 @@ async function charger() {
       b.onpointerleave = () => { $('bulle').hidden = true; };
       return b;
     }));
-    const mdp = el('button', { className: 'leger', textContent: 'Nouveau mot de passe', onclick: () => confirm(`Nouveau mot de passe pour ${x.nom} ? L’ancien ne marchera plus et ses téléphones seront déconnectés.`) && agir(mdp, async () => inviter(x.nom, await base('POST', 'rpc/admin_mdp', { testeur: x.id }))) });
+    const mdp = el('button', { className: 'leger', textContent: 'Nouveau mot de passe', onclick: () => confirm(`Nouveau mot de passe pour ${x.nom} ? L’ancien ne marchera plus et ses téléphones seront déconnectés.`) && agir(mdp, async () => inviter(x.nom, await base('POST', 'rpc/admin_mdp', { testeur: x.id }), x.premium)) });
     const acces = el('button', { className: 'leger' + (x.coupe ? '' : ' danger'), textContent: x.coupe ? 'Rendre l’accès' : 'Suspendre', onclick: () => (x.coupe || confirm(`Suspendre l’accès de ${x.nom} ? Ses données sont gardées et tu pourras le rendre.`)) && agir(acces, () => base('POST', 'rpc/admin_acces', { testeur: x.id, ouvert: x.coupe })) });
     const supprimer = el('button', { className: 'leger danger', textContent: 'Supprimer', onclick: () => confirm(`Supprimer ${x.nom} définitivement ? Son compte, ses listes, son suivi et ses retours seront effacés.`) && agir(supprimer, () => base('POST', 'rpc/admin_supprimer', { testeur: x.id })) });
-    const renvoyer = el('button', { className: 'leger', textContent: 'Copier l’invitation', hidden: !x.mdp, onclick: () => copier(invitation(x.nom, x.mdp)) });
+    const renvoyer = el('button', { className: 'leger', textContent: 'Copier l’invitation', hidden: !x.mdp, onclick: () => copier(invitation(x.nom, x.mdp, x.premium)) });
+    const premium = el('button', { className: 'leger', textContent: x.premium ? 'Retirer le premium' : 'Passer en premium', onclick: () => agir(premium, async () => { await base('POST', 'rpc/admin_premium', { testeur: x.id, oui: !x.premium }); if (!x.premium && x.mdp) inviter(x.nom, x.mdp, true); }) });
     return el('li', { className: x.coupe ? 'coupe' : '' },
-      el('div', {}, el('b', { textContent: x.nom }), el('span', { className: 'petit doux', textContent: [x.admin && 'Administrateur', x.coupe && 'Accès suspendu', depuis(x.vu)].filter(Boolean).join(' · ') }), el('br'),
-        el('span', { className: 'petit', textContent: `${pluriel(x.cartes, 'carte')}, ${pluriel(x.exports, 'export')}` }), x.livraison ? el('span', { className: 'petit doux', textContent: ` · ${x.livraison}` }) : ''),
+      el('div', {}, el('b', { textContent: x.nom }), el('span', { className: 'petit doux', textContent: [x.admin && 'Administrateur', x.premium && 'Premium', x.coupe && 'Accès suspendu', depuis(x.vu)].filter(Boolean).join(' · ') }), el('br'),
+        el('span', { className: 'petit', textContent: `${pluriel(x.cartes, 'carte')}, ${pluriel(x.exports, 'export')}` + (x.photos ? ` · photo reconnue ${x.reconnues} fois sur ${x.photos}` : '') }), x.livraison ? el('span', { className: 'petit doux', textContent: ` · ${x.livraison}` }) : ''),
       el('div', {}, jours, el('span', { className: 'petit doux', textContent: 'Cartes par jour, 14 jours' })),
       x.admin ? '' : el('p', { className: 'mdp' }, 'Mot de passe : ', el('code', { textContent: x.mdp || 'inconnu, crée-en un nouveau' })),
-      x.admin ? '' : el('div', { className: 'actions' }, renvoyer, mdp, acces, supprimer));
+      x.admin ? '' : el('div', { className: 'actions' }, renvoyer, premium, mdp, acces, supprimer));
   }));
 
   $('titre-retours').textContent = aTraiter ? `Retours, ${aTraiter} à traiter` : 'Retours';
@@ -156,7 +158,9 @@ async function charger() {
   $('erreurs').replaceChildren(...t.erreurs.length ? t.erreurs.map(x => el('li', { className: 'petit' }, el('b', { textContent: x.qui }), ` · ${quand(x.quand)} · ${x.detail}`)) : [el('li', { className: 'doux', textContent: 'Aucune erreur.' })]);
 }
 
-$('creer').onsubmit = e => { e.preventDefault(); agir(e.submitter, async () => { const nom = $('nouveau').value.trim().toLowerCase(); inviter(nom, await base('POST', 'rpc/admin_creer', { identifiant: nom, livraison: $('livraison').value })); $('nouveau').value = $('livraison').value = ''; }); };
+$('creer').onsubmit = e => { e.preventDefault(); agir(e.submitter, async () => { const nom = $('nouveau').value.trim().toLowerCase(); const mdp = await base('POST', 'rpc/admin_creer', { identifiant: nom, livraison: $('livraison').value }), premium = $('premium').checked;
+  if (premium) await base('POST', 'rpc/admin_premium', { testeur: (await base('POST', 'rpc/admin_tableau', {})).testeurs.find(x => x.nom === nom).id, oui: true });
+  inviter(nom, mdp, premium); $('nouveau').value = $('livraison').value = ''; }); };
 $('actualiser').onclick = () => agir($('actualiser'), () => {});
 $('connexion-form').onsubmit = async e => {
   e.preventDefault(); $('connecter').disabled = true;
@@ -201,14 +205,11 @@ for (const b of $('langues').children) b.onclick = () => { langueReco = b.datase
 $('aucune').onclick = () => noterEssai(0);
 $('effacer-score').onclick = () => { if (confirm('Remettre le score à zéro ?')) { localStorage.removeItem('essais-reco'); afficherScore(); } };
 $('declic').onclick = () => {
-  const v = $('video'), V = v.getBoundingClientRect(), c = $('cadre').getBoundingClientRect();
+  const v = $('video');
   if (!v.videoWidth) return;
-  // La vidéo est agrandie pour remplir le viseur : on retrouve le cadre, et sa marge, dans l'image d'origine
-  const k = Math.max(V.width / v.videoWidth, V.height / v.videoHeight), l = c.width * (1 + 2 * MARGE) / k, h = c.height * (1 + 2 * MARGE) / k;
-  const x = v.videoWidth / 2 + (c.x + c.width / 2 - V.x - V.width / 2) / k - l / 2, y = v.videoHeight / 2 + (c.y + c.height / 2 - V.y - V.height / 2) / k - h / 2;
-  const t = $('prise').getContext('2d', { willReadFrequently: true });
+  const { x, y, l, h } = cadrer(v, $('cadre')), t = $('prise').getContext('2d', { willReadFrequently: true });
   t.fillRect(0, 0, 320, 440); t.drawImage(v, x, y, l, h, 0, 0, 320, 440);
-  const trouvees = reconnaitre(reco.E, t.getImageData(0, 0, 320, 440).data, 320, 440, i => reco.cartes[i].l === langueReco).map(i => reco.cartes[i]);
+  const trouvees = reconnaitre(reco.E, t.getImageData(0, 0, 320, 440).data, 320, 440, i => reco.cartes[i].l === langueReco).map(([, i]) => reco.cartes[i]);
   $('choix').replaceChildren(...trouvees.map((c, i) => el('button', { onclick: () => noterEssai(i + 1) }, el('img', { src: c.img, alt: '' }), el('b', { textContent: c.n }), el('br'), el('span', { textContent: `${c.s} · ${numero(c)}` }))));
   $('viseur').hidden = $('declic').hidden = true; $('propositions').hidden = false; $('propositions').scrollTop = 0;
 };

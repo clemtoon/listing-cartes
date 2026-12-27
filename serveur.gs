@@ -25,7 +25,7 @@ function heberger(photo) {
   limiter('photos', PHOTOS_MAX, 'trop de photos en ce moment, réessaie plus tard');
   const r = UrlFetchApp.fetch('https://api.imgbb.com/1/upload', { method: 'post', muteHttpExceptions: true,
     payload: { key: PropertiesService.getScriptProperties().getProperty('IMGBB_KEY'), image: photo } });
-  if (r.getResponseCode() !== 200) { console.error(r.getContentText().slice(0, 500)); throw new Error('hébergeur de photos indisponible'); }
+  if (r.getResponseCode() !== 200) throw new Error('hébergeur de photos indisponible (' + r.getResponseCode() + ' ' + (r.getContentText().match(/"message":"([^"]*)/) || ['', 'sans détail'])[1] + ')');
   return JSON.parse(r.getContentText()).data.url;
 }
 

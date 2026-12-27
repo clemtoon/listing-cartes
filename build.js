@@ -50,9 +50,10 @@ assert.deepStrictEqual([c.n, numero(c), c.s, c.h, v], ['Ectoplasma', '05/62', 'F
 
 // serveur.gs, avec les services Google simulés
 const mails = [], cache = {};
+let imgbb = { getResponseCode: () => 200, getContentText: () => '{"data":{"url":"https://i.ibb.co/a/b.jpg"}}' };
 const { doPost } = new Function('MailApp', 'CacheService', 'PropertiesService', 'UrlFetchApp', 'ContentService', 'Utilities', fs.readFileSync('serveur.gs', 'utf8') + 'return { doPost };')(
   { getRemainingDailyQuota: () => 100, sendEmail: m => mails.push(m) }, { getScriptCache: () => ({ get: k => cache[k], put: (k, v) => { cache[k] = v; } }) },
-  { getScriptProperties: () => ({ getProperty: () => 'cle' }) }, { fetch: () => ({ getResponseCode: () => 200, getContentText: () => '{"data":{"url":"https://i.ibb.co/a/b.jpg"}}' }) },
+  { getScriptProperties: () => ({ getProperty: () => 'cle' }) }, { fetch: () => imgbb },
   { MimeType: {}, createTextOutput: t => ({ setMimeType: () => JSON.parse(t) }) },
   { newBlob: (contenu, type, nom) => ({ contenu, nom }), parseCsv: t => [...t.matchAll(/((?:"(?:[^"]|"")*"|[^,\n]*)(?:,(?:"(?:[^"]|"")*"|[^,\n]*))*)\n/g)].map(x => [...(',' + x[1]).matchAll(/,("(?:[^"]|"")*"|[^,]*)/g)].map(y => y[1].replace(/^"|"$/g, ''))) });
 const poster = d => doPost({ postData: { contents: JSON.stringify(d) } });
@@ -66,6 +67,8 @@ for (let k = 0; k < 4; k++) poster(envoi);
 assert(/trop d’envois/.test(poster(envoi).erreur));
 assert.deepStrictEqual(poster({ photo: '/9j/AAAA' }), { url: 'https://i.ibb.co/a/b.jpg' });
 assert(poster({ photo: 'PHN2Zz4=' }).erreur);
+imgbb = { getResponseCode: () => 400, getContentText: () => '{"status_code":400,"error":{"message":"Rate limit reached.","code":100}}' };
+assert.strictEqual(poster({ photo: '/9j/AAAA' }).erreur, 'hébergeur de photos indisponible (400 Rate limit reached.)'); // « indisponible » : l'app réessaie sur ce mot
 
 // ?v= : l'iPhone recharge cartes.js quand il change
 const empreinte = require('crypto').createHash('sha256').update(catalogue).digest('hex').slice(0, 8);

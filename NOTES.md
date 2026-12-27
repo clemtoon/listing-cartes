@@ -2,7 +2,7 @@
 
 Mini app web (une page, sans serveur) pour lister des cartes Pokémon FR et japonaises (toutes extensions) sur Whatnot depuis un iPhone.
 En ligne : https://clemtoon.github.io/listing-cartes/ (GitHub Pages, branche `main`).
-Copie de `whtanot_uploader` (app Wizard FR d’origine, toujours en ligne). Même adresse github.io, donc même mémoire du téléphone : la clé ImgBB et le lien du script mail sont partagés, la liste est à part (clé `cartes`).
+Copie de `whtanot_uploader` (app Wizard FR d’origine, toujours en ligne). Même adresse github.io, donc même mémoire dans Safari : la liste est à part (clé `cartes`). Une icône d’accueil a sa propre mémoire : l’ajouter depuis le lien complet (`#cle=…&mail=…`).
 
 ## Fichiers
 

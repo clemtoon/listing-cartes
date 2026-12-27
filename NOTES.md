@@ -19,7 +19,7 @@ Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de pas
 | `aide-import.png` | Capture de l'inventaire Whatnot, nuage d'import entouré, montrée dans l'app et dans le mail. |
 | `empreintes.py` | Écrit `empreintes.bin` (4,7 Mo, 128 octets par carte). À relancer après `catalogue.js`, sinon `build.js` refuse. Avec l'ancien `cartes.js` en argument, ne calcule que les nouvelles cartes. |
 | `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |
-| `catalogue.js` | `node catalogue.js` (environ 10 min) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. Lancé par le robot, voir « Robots ». |
+| `catalogue.js` | `node catalogue.js` (1 à 2 min) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. Lancé par le robot, voir « Robots ». |
 | `controle.js` | Compare deux catalogues et refuse ce qui ressemble à une panne de TCGdex (cartes disparues, noms ou images perdus en masse). |
 | `tests/` | Parcours dans un vrai navigateur (`bash tests/tout.sh`, 30 s), attente de la mise en ligne, retour arrière. |
 | `cartes.js` | Généré : les 33 585 cartes, une extension par ligne (1,5 Mo, 325 Ko compressé). Chargé par l'app. |

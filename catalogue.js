@@ -1,4 +1,4 @@
-// node catalogue.js : télécharge toutes les cartes FR et JAP sur TCGdex (environ 5 min), écrit cartes.js
+// node catalogue.js : télécharge toutes les cartes FR et JAP sur TCGdex (1 à 2 min), écrit cartes.js
 // node catalogue.js si-besoin : s'arrête en 1 s, sans rien écrire, si TCGdex n'a ni nouvelle carte ni carte en moins
 // Lancé chaque nuit par .github/workflows/catalogue.yml, qui enchaîne empreintes, contrôles et publication.
 const fs = require('fs'), assert = require('assert');
@@ -93,7 +93,8 @@ async function existe(url, essais = 4) {
     assert(r.status < 500 && r.status !== 429, url + ' ' + r.status);
     return r.ok && !DOS.test(r.headers.get('etag'));
   } catch (e) {
-    if (essais === 1) throw e;
+    // Site d'images muet : la carte sort sans image, et sera réessayée au prochain passage
+    if (essais === 1) return console.log('pas de réponse :', url), false;
     await new Promise(ok => setTimeout(ok, 1500));
     return existe(url, essais - 1);
   }
@@ -111,9 +112,11 @@ async function langue(l) {
   return { sets: fiches, details };
 }
 
+// Catalogue actuel : carte -> d'où vient son image ('' : pas d'image)
+const ici = new Map(new Function(fs.readFileSync('cartes.js', 'utf8') + 'return CATALOGUE;')().flatMap(s => s.cartes.map(c => [s.l + ' ' + s.c + '-' + c[0], c[2].match(/\d+|[iesdx]/)?.[0] || ''])));
+
 // Mêmes cartes chez TCGdex et dans cartes.js ? Deux requêtes par langue
 async function rienDeNeuf() {
-  const ici = new Set(new Function(fs.readFileSync('cartes.js', 'utf8') + 'return CATALOGUE;')().flatMap(s => s.cartes.map(c => s.l + ' ' + s.c + '-' + c[0])));
   let vues = 0;
   for (const l of ['fr', 'ja']) {
     // Pokémon Pocket, numérique : la liste des cartes ne dit pas la série
@@ -154,6 +157,10 @@ async function rienDeNeuf() {
     await chacun(details, async d => {
       const s = parId.get(d.set.id), i = decodeURIComponent(d.localId);
       const essais = [d.image && 'i', ...(l === 'fr' ? [...'esd'].filter(o => ailleurs[o].get(d.id)) : []), !INVERSEES.includes(d.id) && 'x', ...(d.variants_detailed || []).map(v => v.thirdParty?.tcgplayer)].filter(Boolean).map(String);
+      // Image déjà trouvée : gardée sans la redemander, sauf si TCGdex a maintenant celle de la bonne langue.
+      // shortcut: une image retirée après coup n'est pas remarquée, vider cartes.js de l'extension pour la rechercher
+      const connue = ici.get(`${l} ${d.set.id}-${i}`);
+      if (connue && (connue === 'i' || !d.image)) { d.source = connue; return; }
       d.source = '';
       for (const o of essais) if (await existe(image(o, i, s.dossier, s.scrydex))) { d.source = o; break; }
     });

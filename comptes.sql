@@ -1,7 +1,7 @@
 -- Comptes des bêta-testeurs et photos, dans le projet Supabase « whatstock » (déjà appliqué, ne sert qu'à recréer ailleurs).
 -- Créer un compte :   select private.creer_testeur('jean');  -- renvoie le mot de passe, affiché une seule fois
 --   avec logo PKG et profil de livraison à lui : select private.creer_testeur('jean', true, 'Mon profil Whatnot');
--- Couper un accès :   update auth.users set banned_until = 'infinity' where email = 'jean@testeur.invalid';  -- effet en 1 h maximum
+-- Couper un accès :   update auth.users set banned_until = '2100-01-01' where email = 'jean@testeur.invalid';  -- effet en 1 h maximum ; pas 'infinity', qui fait planter Supabase
 -- Le rendre :         update auth.users set banned_until = null where email = 'jean@testeur.invalid';
 
 -- Seul un compte marqué « testeur » ici peut envoyer des photos : s'inscrire soi-même ne donne aucun droit.

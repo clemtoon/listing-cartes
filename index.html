@@ -19,6 +19,7 @@
   color-scheme: light dark;
   --bleu: #2233d6; --bleu-creux: #1a27ad; --lien: #2233d6; --fond: #fff; --encre: #11132b; --doux: #5b5f7d; --trait: #e3e5f0; --creux: #eff0f8; --etiquette: #ffe03a; --alerte: #a35200; --rouge: #c4283c; --vert: #13795b;
   --holo: linear-gradient(115deg, #ff9ec8, #ffd58a 28%, #a0efc2 52%, #8bcdff 75%, #c2a4ff);
+  --glisse: cubic-bezier(.32, .72, 0, 1); --rebond: cubic-bezier(.34, 1.5, .64, 1);
   --nav: calc(64px + env(safe-area-inset-bottom)); --bord: max(16px, (100% - 34rem) / 2);
 }
 @media (prefers-color-scheme: dark) { :root { --lien: #a5afff; --fond: #14151d; --encre: #f3f4fb; --doux: #a4a8c3; --trait: #2b2d3d; --creux: #232533; --alerte: #ffb35c; --rouge: #ff7b8a; --vert: #6fd6b0; } }
@@ -26,12 +27,15 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.4 Archivo, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; }
-button:disabled { opacity: .5; }
+button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: scale .3s var(--rebond), background-color .2s, color .2s, opacity .2s; }
+button:active { scale: .96; transition-duration: .08s; } /* le doigt posé répond tout de suite, le relâché revient en douceur */
+button:disabled { opacity: .5; } button[aria-busy="true"] { opacity: 1; }
+button[aria-busy="true"]::before, .tourne { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: .5em; vertical-align: -.12em; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: tourner .7s linear infinite; }
 :focus-visible { outline: 3px solid var(--etiquette); outline-offset: 2px; box-shadow: 0 0 0 2px var(--encre); }
 ul { list-style: none; margin: 0; padding: 0; }
 h1, h2, .geant { font-stretch: 118%; font-weight: 800; letter-spacing: -.03em; line-height: 1; margin: 0; }
 h1 { font-size: 40px; } h2 { font-size: 21px; letter-spacing: -.02em; line-height: 1.15; }
+input:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--lien); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lien) 25%, transparent); }
 svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
 main { padding-bottom: calc(var(--nav) + 24px); }
 #vue-liste { padding-bottom: calc(var(--nav) + 96px); }
@@ -41,11 +45,12 @@ main { padding-bottom: calc(var(--nav) + 24px); }
 .marque { font-stretch: 118%; font-weight: 800; letter-spacing: -.02em; font-size: 18px; }
 .doux { color: var(--doux); } .champ .doux, .scene .doux { color: #d5d9ff; }
 .petit { font-size: 14px; }
-input, textarea { background: var(--fond); border: 1.5px solid var(--trait); border-radius: 12px; padding: 13px 14px; width: 100%; font-size: 17px; }
+input, textarea { background: var(--fond); border: 1.5px solid var(--trait); border-radius: 12px; padding: 13px 14px; width: 100%; font-size: 17px; transition: border-color .2s, box-shadow .2s; }
 textarea { min-height: 128px; resize: vertical; display: block; }
 input::placeholder, textarea::placeholder { color: var(--doux); opacity: 1; }
 .plein { background: var(--bleu); color: #fff; font-weight: 700; border-radius: 12px; padding: 15px 18px; }
-.plein:active, .leger:active { opacity: .75; }
+.plein:active { background: var(--bleu-creux); }
+@media (hover: hover) { .plein:hover { background: var(--bleu-creux); } .leger:hover, .suppr:hover { color: var(--lien); } }
 .leger { background: var(--creux); font-weight: 700; border-radius: 12px; padding: 14px 18px; }
 .lien { color: var(--lien); font-weight: 700; padding: 10px 0; } .champ .lien { color: #fff; }
 
@@ -57,21 +62,24 @@ input::placeholder, textarea::placeholder { color: var(--doux); opacity: 1; }
 input[type=number] { -moz-appearance: textfield; } input::-webkit-inner-spin-button { display: none; }
 
 /* Choix : langue, taux, version, type de retour */
-.segments { display: flex; background: var(--creux); border-radius: 12px; padding: 3px; }
-.segments button { flex: 1; min-height: 40px; padding: 0 12px; border-radius: 9px; font-size: 15px; font-weight: 650; color: var(--doux); white-space: nowrap; }
-.segments [aria-pressed="true"] { background: var(--encre); color: var(--fond); }
-.champ .segments { background: var(--bleu-creux); } .champ .segments button { color: #d5d9ff; min-height: 38px; } .champ .segments [aria-pressed="true"] { background: #fff; color: var(--bleu); }
+/* La pastille glisse sous le choix actif : --x et --l sont posés par le script */
+.segments { position: relative; display: flex; background: var(--creux); border-radius: 12px; padding: 3px; }
+.segments::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 0; width: var(--l, 0); transform: translateX(var(--x, 0)); border-radius: 9px; background: var(--encre); transition: transform var(--d, 0s) var(--glisse), width var(--d, 0s) var(--glisse); }
+.segments button { position: relative; flex: 1; min-height: 40px; padding: 0 12px; border-radius: 9px; font-size: 15px; font-weight: 650; color: var(--doux); white-space: nowrap; }
+.segments [aria-pressed="true"] { color: var(--fond); }
+.champ .segments { background: var(--bleu-creux); } .champ .segments button { color: #d5d9ff; min-height: 38px; } .champ .segments::before { background: #fff; } .champ .segments [aria-pressed="true"] { color: var(--bleu); }
 
 /* Recherche */
 #vue-ajout .champ { position: sticky; top: 0; z-index: 1; }
 #vue-ajout h1 { margin: 20px 0 16px; }
 .recherche { position: relative; margin-top: 12px; }
 .recherche svg { position: absolute; left: 16px; top: 16px; color: var(--bleu); }
-#q { padding: 0 14px 0 50px; height: 56px; border: 0; font-size: 18px; font-weight: 550; -webkit-appearance: none; background: #fff; color: #11132b; } #q::placeholder { color: #5b5f7d; }
+#q { padding: 0 14px 0 50px; height: 56px; border: 0; font-size: 18px; font-weight: 550; -webkit-appearance: none; background: #fff; color: #11132b; } #q::placeholder { color: #5b5f7d; } #q::-webkit-search-cancel-button { display: none; } #q:not(:placeholder-shown) { padding-right: 52px; }
+#effacer { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; display: grid; place-items: center; color: #5b5f7d; } #effacer svg { position: static; color: inherit; width: 20px; } #q:placeholder-shown ~ #effacer { display: none; }
 .scene { background: var(--bleu); color: #fff; padding: 12px var(--bord) 30px; text-align: center; overflow: hidden; }
 .eventail { isolation: isolate; display: flex; justify-content: center; height: 264px; padding-top: 14px; }
 .eventail button { width: 150px; flex: none; margin: 0 -23px; transform-origin: 50% 120%; filter: drop-shadow(0 10px 14px #0b1266a6); }
-.eventail button:nth-child(1) { transform: rotate(-10deg); } .eventail button:nth-child(2) { z-index: 1; } .eventail button:nth-child(3) { transform: rotate(10deg); }
+.eventail button { animation: distribuer .6s var(--glisse) backwards; } .eventail button:nth-child(1) { transform: rotate(-10deg); } .eventail button:nth-child(2) { z-index: 1; animation-delay: .05s; } .eventail button:nth-child(3) { transform: rotate(10deg); animation-delay: .1s; }
 .eventail img { width: 100%; aspect-ratio: 63/88; border-radius: 8px; display: block; background: var(--bleu-creux); object-fit: cover; }
 .scene p { margin: 0; }
 .etapes { margin: 14px 0 0; padding: 0; list-style: none; } .etapes li { padding: 13px 0; border-top: 1.5px solid var(--trait); color: var(--doux); } .etapes b { display: block; color: var(--encre); font-size: 17px; }
@@ -82,6 +90,8 @@ input[type=number] { -moz-appearance: textfield; } input::-webkit-inner-spin-but
 .choix .num { font-weight: 700; color: var(--encre); font-variant-numeric: tabular-nums; }
 .visuel { position: relative; aspect-ratio: 63/88; border-radius: 7px; background: var(--creux); overflow: hidden; display: block !important; }
 .visuel img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Les images arrivent en fondu, sur l'emplacement déjà réservé */
+.fondu { opacity: 0; transition: opacity .3s; } .fondu.la { opacity: 1; }
 .visuel.holo { padding: 3px; background: var(--holo); } .visuel.holo img { border-radius: 5px; }
 .visuel em { position: absolute; left: 6px; bottom: 6px; font-style: normal; font-size: 12px; font-weight: 800; color: #11132b; background: var(--holo); border-radius: 5px; padding: 1px 6px; }
 .visuel.sans { border: 2px dashed var(--trait); display: grid !important; place-items: center; padding: 8px; text-align: center; }
@@ -103,7 +113,7 @@ input[type=number] { -moz-appearance: textfield; } input::-webkit-inner-spin-but
 button.cote { text-decoration: underline; text-underline-offset: 3px; }
 .cote.sans { color: var(--alerte); }
 .barre { position: fixed; left: 0; right: 0; bottom: var(--nav); padding: 14px var(--bord) 12px; background: linear-gradient(transparent, var(--fond) 30%); }
-.barre button { width: 100%; font-size: 18px; padding: 17px; }
+.barre button { box-shadow: 0 6px 18px #2233d640; width: 100%; font-size: 18px; padding: 17px; }
 .vide { padding: 40px var(--bord); text-align: center; } .vide h2 { margin: 24px 0 6px; } .vide .plein { margin-top: 18px; }
 #lots { padding: 32px var(--bord) 0; } #mes-lots { margin-top: 12px; } #mes-lots li { padding: 14px 0; border-top: 1.5px solid var(--trait); } #mes-lots b { display: block; font-size: 17px; overflow-wrap: anywhere; } #mes-lots div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #mes-lots .leger { padding: 11px 14px; font-size: 15px; }
 .pochettes { display: flex; justify-content: center; gap: 12px; } .pochettes i { width: 84px; aspect-ratio: 63/88; border-radius: 9px; border: 2px dashed var(--trait); }
@@ -116,12 +126,14 @@ button.cote { text-decoration: underline; text-underline-offset: 3px; }
 nav { position: fixed; left: 0; right: 0; bottom: 0; height: var(--nav); padding: 0 var(--bord) env(safe-area-inset-bottom); display: flex; background: var(--fond); border-top: 1.5px solid var(--trait); z-index: 1; }
 nav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; font-weight: 650; color: var(--doux); }
 nav [aria-current="page"] { color: var(--lien); font-weight: 750; }
-.icone { position: relative; padding: 2px 16px; border-radius: 99px; } nav [aria-current="page"] .icone { background: var(--bleu); color: #fff; }
+.icone { position: relative; padding: 2px 16px; border-radius: 99px; } nav [aria-current="page"] .icone { color: #fff; }
+.icone::before { content: ""; position: absolute; inset: 0; border-radius: 99px; background: var(--bleu); opacity: 0; transform: scaleX(.4); transition: transform .35s var(--glisse), opacity .15s; } .icone svg { position: relative; }
+nav [aria-current="page"] .icone::before { opacity: 1; transform: none; }
 #nb { position: absolute; top: -5px; left: 32px; min-width: 20px; background: var(--etiquette); color: #11132b; border-radius: 6px; padding: 0 5px; font-size: 12px; font-weight: 800; line-height: 19px; text-align: center; }
 
 /* Fiche : toujours sombre, comme un appareil photo */
 #fiche { color-scheme: dark; --fond: #0c0d14; --creux: #232533; --encre: #f3f4fb; --doux: #a4a8c3; --trait: #3a3d52; --alerte: #ffb35c; --rouge: #ff7b8a;
-  position: fixed; inset: 0; z-index: 2; background: var(--fond); color: var(--encre); }
+  position: fixed; inset: 0; z-index: 2; background: var(--fond); color: var(--encre); animation: monter .38s var(--glisse); }
 .dedans { height: 100%; max-width: 36rem; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)); }
 .entete { display: flex; gap: 12px; align-items: center; } .entete > div { flex: 1; }
 .entete b { display: block; font-size: 20px; font-weight: 800; font-stretch: 112%; letter-spacing: -.02em; line-height: 1.15; }
@@ -132,25 +144,37 @@ video { width: 100%; height: 100%; object-fit: contain; display: block; }
 #vignettes > * { position: relative; width: 58px; height: 81px; flex: none; border-radius: 7px; overflow: hidden; border: 2px solid #fff; background: #000a; font-size: 13px; font-weight: 700; color: #fff; display: grid; place-items: center; }
 #vignettes span { border-style: dashed; } #vignettes .suivante { background: var(--bleu); border-style: solid; }
 #vignettes img { width: 100%; height: 100%; object-fit: cover; display: block; position: absolute; inset: 0; }
-#vignettes b { position: absolute; inset: auto 0 0; font-size: 13px; line-height: 21px; background: #000b; }
-#vignettes .echec { border-color: var(--rouge); }
+#vignettes b { position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #000b; display: grid; place-items: center; } #vignettes b svg { width: 13px; stroke-width: 3; }
+#vignettes .envoi img { opacity: .5; } #vignettes .tourne { position: relative; width: 24px; height: 24px; margin: 0; border: 3px solid #fff; border-right-color: transparent; border-radius: 50%; background: none; }
+#vignettes .echec { border-color: var(--rouge); } #vignettes .echec b { background: #c4283c; }
+.vol { position: absolute; object-fit: cover; border-radius: 7px; pointer-events: none; }
+.vue::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; } .vue.eclair::after { animation: eclair .28s ease-out; }
+.lecture { display: inline-block; border-radius: 6px; color: transparent !important; background: linear-gradient(90deg, var(--creux) 30%, var(--trait) 50%, var(--creux) 70%) 0 / 300% 100%; animation: briller 1.3s linear infinite; }
 /* États, aux couleurs proches de celles de Cardmarket */
 .etat-carte { display: inline-block; border-radius: 6px; padding: 1px 6px; font-size: 13px; font-weight: 800; color: #fff; text-decoration: none; }
 .MT { background: #0d7490; } .NM { background: #1c7a42; } .EX { background: #5a7318; } .GD { background: #946100; } .LP { background: #b34f00; } .PL { background: #c2375c; } .PO { background: #9c1629; }
 #etats { display: flex; align-items: center; gap: 5px; font-size: 14px; color: var(--doux); } #etats button { flex: 1; min-height: 44px; padding: 0; font-size: 14px; border-radius: 9px; }
-#etats:has([aria-pressed="true"]) button { opacity: .35; } #etats [aria-pressed="true"] { opacity: 1 !important; box-shadow: 0 0 0 2px var(--fond), 0 0 0 4px #fff; }
+#etats:has([aria-pressed="true"]) button { opacity: .35; } #etats button { transition: opacity .2s, scale .3s var(--rebond), box-shadow .2s; } #etats [aria-pressed="true"] { opacity: 1 !important; box-shadow: 0 0 0 2px var(--fond), 0 0 0 4px #fff; }
 .montant { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
 .montant p { margin: 0; font-size: 14px; color: var(--doux); font-variant-numeric: tabular-nums; } .montant p b { color: var(--encre); font-size: 18px; }
 .actions { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
 #declic { width: 78px; height: 78px; border-radius: 50%; background: var(--holo); padding: 5px; }
 #declic::after { content: ""; display: block; height: 100%; border-radius: 50%; background: #fff; border: 4px solid var(--fond); }
-#declic:active { transform: scale(.94); }
+#declic:active { scale: 1; } #declic::after { transition: transform .3s var(--rebond); } #declic:active::after { transform: scale(.86); transition-duration: .08s; }
 .actions .leger, .actions .plein { padding: 15px 6px; }
 
-dialog { border: 0; border-radius: 18px; background: var(--fond); color: var(--encre); padding: 24px 20px 14px; width: calc(100% - 32px); max-width: 26rem; }
-dialog::backdrop { background: #0b1266b3; }
-dialog form { display: grid; gap: 12px; } dialog h2 { font-size: 26px; } dialog p { margin: -4px 0 4px; }
-summary { font-weight: 700; padding: 10px 0; cursor: pointer; }
+/* Feuille qui monte du bas de l'écran, sous le pouce ; --clavier la garde au-dessus du clavier de l'iPhone */
+dialog { border: 0; margin: auto auto var(--clavier, 0); border-radius: 22px 22px 0 0; background: var(--fond); color: var(--encre); padding: 22px 20px calc(14px + env(safe-area-inset-bottom)); width: 100%; max-width: 34rem; max-height: calc(92dvh - var(--clavier, 0px)); overflow: auto; overscroll-behavior: contain; }
+dialog[open] { animation: monter .38s var(--glisse); }
+dialog::backdrop { background: #0a0c2199; animation: apparaitre .25s; } dialog.sort::backdrop { opacity: 0; transition: opacity .2s; }
+@media (prefers-color-scheme: dark) { dialog { --fond: #1e202c; --creux: #2d3040; --trait: #3a3d52; } }
+@media (min-width: 640px) { dialog { margin: auto; border-radius: 22px; max-width: 27rem; } }
+dialog label { display: grid; gap: 6px; font-size: 14px; font-weight: 650; } dialog h2:focus-visible { outline: 0; box-shadow: none; }
+#accord div { display: grid; gap: 8px; margin-top: 18px; } #accord p { margin: 8px 0 0; } .danger { background: #c4283c; } .danger:active, .danger:hover { background: #a51f31 !important; }
+html:has(dialog[open], #fiche:not([hidden])) { overflow: hidden; }
+dialog form { display: grid; gap: 12px; } dialog h2 { font-size: 26px; padding-right: 48px; } dialog form p { margin: -4px 0 4px; } .croix { position: absolute; right: 12px; top: 12px; }
+summary { font-weight: 700; padding: 10px 0; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; } summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; width: 9px; height: 9px; margin: -4px 6px 0; border: solid var(--doux); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); transition: transform .3s var(--glisse); } [open] > summary::after { transform: translateY(4px) rotate(225deg); } details[open] ol { animation: entrer .3s var(--glisse); }
 dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { margin: 6px 0; padding-left: 4px; }
 
 /* Sans compte connecté, seul l'écran de connexion est affiché */
@@ -160,8 +184,22 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
 #connexion input { background: #fff; color: #11132b; border: 0; padding: 16px 14px; } #connexion input::placeholder { color: #5b5f7d; } #connexion .plein { background: #11132b; padding: 17px; font-size: 18px; }
 #connexion .eventail { height: 236px; } #connexion .eventail button { width: 134px; margin: 0 -21px; }
 
-#msg { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 32rem; margin: 0 auto; z-index: 3; background: #11132b; color: #fff; border: 1.5px solid #ffffff40; border-radius: 12px; padding: 13px 16px; font-weight: 600; box-shadow: 0 8px 24px #11132b59; }
-#msg:empty { display: none; }
+#msg { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 32rem; min-height: 52px; margin: 0 auto; z-index: 3; display: flex; align-items: center; gap: 10px; background: #11132b; color: #fff; border: 1.5px solid #ffffff2e; border-radius: 14px; padding: 6px 6px 6px 14px; font-weight: 600; line-height: 1.3; box-shadow: 0 10px 30px #0a0c2166;
+  visibility: hidden; opacity: 0; transform: translateY(-24px) scale(.97); transition: transform .35s var(--glisse), opacity .2s, visibility 0s .35s; }
+#msg.vu { visibility: visible; opacity: 1; transform: none; transition: transform .45s var(--rebond), opacity .15s; }
+#msg span { flex: 1; padding: 8px 8px 8px 0; } #msg svg { width: 20px; flex: none; color: #6fd6b0; } #msg .alerte { color: #ff9aa6; } #msg button { min-height: 40px; padding: 0 14px; border-radius: 10px; background: #ffffff24; font-weight: 700; }
+.ico { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -.2em; margin-right: .35em; stroke-width: 2.8; }
+
+/* Changement d'onglet : la barre d'export est fixe, elle ne doit pas être déplacée avec le reste */
+main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entrer .32s var(--glisse); }
+@keyframes entrer { from { opacity: 0; transform: translateY(10px); } }
+@keyframes apparaitre { from { opacity: 0; } }
+@keyframes monter { from { transform: translateY(100%); } }
+@keyframes distribuer { from { opacity: 0; transform: translateY(46px) rotate(0); } }
+@keyframes tourner { to { transform: rotate(1turn); } }
+@keyframes briller { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes eclair { from { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } .tourne, button[aria-busy="true"]::before { animation-duration: 1.4s !important; } }
 </style>
 </head>
 <body>
@@ -182,6 +220,7 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
     <div class="recherche">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
       <input id="q" type="search" placeholder="Nom, extension ou numéro" autocomplete="off" autocorrect="off" aria-label="Chercher une carte" enterkeyhint="go">
+      <button id="effacer" type="button" aria-label="Effacer la recherche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
   </header>
   <div id="accueil">
@@ -194,7 +233,7 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
   </div>
   <div class="corps" id="resultats">
     <ul id="res"></ul>
-    <p id="plus" class="doux petit" hidden>Il y a d’autres résultats : ajoute l’extension ou le numéro, comme 006/165.</p>
+    <p id="plus" class="doux petit" hidden></p>
     <button id="absente" class="leger" hidden>Carte absente ? La saisir</button>
     <form id="saisie" hidden>
       <input id="s-nom" placeholder="Nom de la carte" aria-label="Nom de la carte" autocomplete="off" required>
@@ -207,13 +246,14 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
 </main>
 
 <main id="vue-liste" hidden>
-  <header class="champ"><div class="haut"><h1>Ma liste</h1><button id="vider" class="lien">Tout supprimer</button></div>
+  <header class="champ"><div class="haut"><h1>Ma liste</h1></div>
     <div id="somme"><div class="geant" id="total"></div><span class="doux" id="compte"></span><br><span class="doux petit" id="sauvegarde" role="status"></span></div></header>
   <div class="corps" id="remplie">
     <div class="taux"><p class="doux petit" id="aide-taux">Prix de départ par rapport à la cote. Les prix que tu as changés à la main ne bougent pas.</p>
       <div class="segments" id="taux" role="group" aria-labelledby="aide-taux"><button data-t="100">100 %</button><button data-t="90">90 %</button><button data-t="80">80 %</button><button data-t="50">50 %</button><button data-t="0">1 €</button></div></div>
     <ul id="liste"></ul>
     <p class="doux petit">Cote : tendance Cardmarket, toutes langues et tous états confondus. À ajuster selon l’état de ta carte.</p>
+    <button id="vider" class="lien" style="color:var(--rouge)">Tout supprimer</button>
     <div class="barre"><button class="plein" id="export">Exporter le CSV</button></div>
   </div>
   <div class="vide" id="vide"><div class="pochettes" aria-hidden="true"><i></i><i></i><i></i></div><h2>Tes pochettes sont vides</h2><span class="doux">Chaque carte photographiée arrive ici.</span><br><button class="plein" id="commencer">Ajouter une carte</button></div>
@@ -256,11 +296,11 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
   <input id="fichiers" type="file" accept="image/*" multiple hidden>
   <input id="natif" type="file" accept="image/*" capture="environment" hidden>
 </div></section>
-<dialog id="envoi" aria-labelledby="envoi-titre"><form id="envoi-form">
-  <h2 id="envoi-titre">Recevoir le CSV</h2>
+<dialog id="envoi" aria-labelledby="envoi-titre"><button type="button" class="rond croix" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><form id="envoi-form">
+  <h2 id="envoi-titre" tabindex="-1" autofocus>Recevoir le CSV</h2>
   <p class="doux" id="envoi-aide"></p>
-  <input id="nom-lot" placeholder="Nom du lot" aria-label="Nom du lot" autocomplete="off" maxlength="80">
-  <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="ton@email.fr" aria-label="Ton adresse mail" required maxlength="254">
+  <label id="champ-lot">Nom du lot<input id="nom-lot" autocomplete="off" maxlength="80"></label>
+  <label>Ton adresse mail<input id="email" type="email" autocomplete="email" inputmode="email" placeholder="ton@email.fr" required maxlength="254"></label>
   <button class="plein" id="envoyer">Envoyer</button>
   <details><summary>Que faire du fichier CSV ?</summary><ol>
     <li>Sur un ordinateur, connecte-toi à whatnot.com (l’import n’existe pas dans l’app Whatnot).</li>
@@ -270,12 +310,13 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
   </ol></details>
   <button type="button" class="lien" id="telecharger">Récupérer le fichier sans mail</button>
 </form></dialog>
-<p id="msg" role="alert" style="margin-block:0"></p>
+<dialog id="accord" aria-labelledby="accord-titre"><h2 id="accord-titre" tabindex="-1" autofocus></h2><p class="doux" id="accord-texte"></p><div><button class="plein danger" id="accord-oui"></button><button class="leger" id="accord-non">Annuler</button></div></dialog>
+<div id="msg" role="alert"></div>
 
 <script src="cartes.js?v=377d1049"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T21:07:37.535Z";
+const VERSION = "2026-12-27T21:17:13.820Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
@@ -522,12 +563,12 @@ async function synchroniser() {
 $('connexion-form').onsubmit = async e => {
   e.preventDefault();
   const b = $('connecter');
-  b.disabled = true; b.textContent = 'Connexion…';
+  occuper(b, 'Connexion…', true);
   try {
     await connecter($('identifiant').value, $('mdp').value);
-    $('mdp').value = ''; $('msg').textContent = ''; ouverture(); charger(); synchroniser();
-  } catch (err) { dire('Connexion impossible : ' + err.message + '.', 5000); }
-  b.disabled = false; b.textContent = 'Se connecter';
+    $('mdp').value = ''; taire(); ouverture(); charger(); synchroniser();
+  } catch (err) { rater('Connexion impossible : ' + err.message + '.'); animer($('connexion-form'), [0, -7, 6, -4, 2, 0].map(x => ({ translate: x + 'px' })), 360, 'linear'); }
+  occuper(b, 'Se connecter', false);
 };
 
 // Suivi de la bêta, lu dans admin.html : ne doit jamais gêner le vendeur, donc sans attente ni message d'erreur
@@ -549,15 +590,77 @@ async function serveur(corps) {
 }
 
 const euros = n => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
-function dire(texte, ms = 3000) { $('msg').textContent = texte; setTimeout(() => $('msg').textContent === texte && ($('msg').textContent = ''), ms); }
+
+/* --- Gestes et animations --- */
+const ICONES = { ok: 'M5 12.5l4.5 4.5L19 7.5', alerte: 'M12 7v6M12 17v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', croix: 'M6 6l12 12M18 6 6 18', corbeille: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3' };
+function icone(nom, classe = '') {
+  const e = el('span'); e.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" class="${classe}"><path d="${ICONES[nom]}"/></svg>`;
+  return e.firstChild;
+}
+document.addEventListener('touchstart', () => {}, { passive: true }); // sans lui, l'iPhone n'applique pas :active aux boutons
+const calme = matchMedia('(prefers-reduced-motion: reduce)');
+const animer = (e, etapes, ms, easing = 'cubic-bezier(.32, .72, 0, 1)', fill = 'none') => calme.matches || document.hidden ? Promise.resolve() : e.animate(etapes, { duration: ms, easing, fill }).finished.catch(() => {});
+const sursaut = e => animer(e, [{ scale: 1 }, { scale: 1.18, offset: .35 }, { scale: 1 }], 380);
+const vibrer = ms => navigator.vibrate?.(ms); // Android seulement : Safari ne le permet pas
+
+// Message en haut de l'écran. ms = 0 : reste jusqu'au prochain taire(). action : [texte, fonction], pour annuler
+let finMessage;
+const taire = () => $('msg').classList.remove('vu');
+function dire(texte, ms = 3000, { signe, action } = {}) {
+  clearTimeout(finMessage);
+  $('msg').replaceChildren(...signe ? [icone(signe, signe)] : [], el('span', { textContent: texte }), ...action ? [el('button', { textContent: action[0], onclick: () => { taire(); action[1](); } })] : []);
+  $('msg').classList.add('vu');
+  if (ms) finMessage = setTimeout(taire, ms);
+}
+const rater = (texte, ms = 5000) => dire(texte, ms, { signe: 'alerte' });
+const occuper = (b, texte, oui) => { b.disabled = oui; b.ariaBusy = oui ? 'true' : null; b.textContent = texte; };
+const enFondu = src => { const i = el('img', { className: 'fondu', src, alt: '', onload: () => i.classList.add('la'), onerror: () => i.classList.add('la') }); return i; };
+
+// Feuilles (dialog) : redescendent avant de se fermer
+async function replier(d) {
+  if (!d.open) return;
+  d.classList.add('sort');
+  await animer(d, [{}, { transform: 'translateY(100%)' }], 220, 'cubic-bezier(.4, 0, 1, 1)', 'forwards');
+  d.close(); d.classList.remove('sort'); d.getAnimations().forEach(a => a.cancel());
+}
+for (const d of document.querySelectorAll('dialog')) {
+  d.onclick = e => { if (e.target === d) replier(d); }; // toucher à côté ferme
+  d.oncancel = e => { e.preventDefault(); replier(d); };
+  d.querySelector('.croix')?.addEventListener('click', () => replier(d));
+}
+function demander(titre, texte, oui) {
+  $('accord-titre').textContent = titre; $('accord-texte').textContent = texte; $('accord-oui').textContent = oui; $('accord').showModal();
+  return new Promise(ok => {
+    $('accord-oui').onclick = () => { ok(true); replier($('accord')); };
+    $('accord-non').onclick = () => replier($('accord'));
+    $('accord').onclose = () => ok(false);
+  });
+}
+visualViewport?.addEventListener('resize', () => document.documentElement.style.setProperty('--clavier', Math.max(0, innerHeight - visualViewport.height) + 'px'));
+
+// Pastille des choix : glisse quand on choisit, se place sans bouger quand l'écran apparaît
+for (const s of document.querySelectorAll('.segments')) {
+  const placer = duree => { const b = s.querySelector('[aria-pressed="true"]'); if (b?.offsetWidth) for (const [k, v] of [['--d', duree], ['--x', b.offsetLeft + 'px'], ['--l', b.offsetWidth + 'px']]) s.style.setProperty(k, v); };
+  let touche = false;
+  s.addEventListener('click', () => { touche = true; setTimeout(() => { touche = false; }); }, true);
+  new MutationObserver(() => placer(touche ? '.32s' : '0s')).observe(s, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+  new ResizeObserver(() => placer('0s')).observe(s);
+}
 
 // Champ prix avec − et +, utilisé dans la fiche et dans la liste
 function champPrix(valeur, change) {
   const i = el('input', { type: 'number', min: 1, step: 1, inputMode: 'numeric', value: valeur, ariaLabel: 'Prix de départ en euros' });
   i.onfocus = () => i.select();
   i.oninput = () => { if (+i.value >= 1) change(+i.value); };
-  const pas = d => () => { i.value = Math.max(1, Math.round(+i.value || 1) + d); change(+i.value); };
-  return [el('button', { textContent: '−', ariaLabel: 'Baisser de 1 €', onclick: pas(-1) }), i, el('span', { textContent: '€' }), el('button', { textContent: '+', ariaLabel: 'Monter de 1 €', onclick: pas(1) })];
+  const pas = d => { i.value = Math.max(1, Math.round(+i.value || 1) + d); change(+i.value); vibrer(5); };
+  // Garder le doigt posé fait défiler le prix, de plus en plus vite
+  const bouton = (textContent, ariaLabel, d) => {
+    let minuteur, tours = 0;
+    const suite = () => { if (!b.isConnected) return; pas(++tours > 12 ? d * 5 : d); minuteur = setTimeout(suite, 90); }, stop = () => clearTimeout(minuteur);
+    const b = el('button', { type: 'button', textContent, ariaLabel, onpointerdown: () => { tours = 0; stop(); minuteur = setTimeout(suite, 420); }, onpointerup: stop, onpointerleave: stop, onpointercancel: stop, oncontextmenu: e => e.preventDefault(), onclick: () => { if (!tours) pas(d); tours = 0; } });
+    return b;
+  };
+  return [bouton('−', 'Baisser de 1 €', -1), i, el('span', { textContent: '€' }), bouton('+', 'Monter de 1 €', 1)];
 }
 
 // Fiche TCGdex (cote du jour) ; {} si la carte n'y est pas
@@ -568,9 +671,13 @@ const lireFiche = c => c.m ? Promise.resolve({}) : fetch(urlFiche(c), { signal: 
 });
 
 /* --- Onglets --- */
+const hauteurs = {}; // chaque onglet retrouve l'endroit où on l'a laissé
+let ongletActif;
 function onglet(nom) {
+  if (nom === ongletActif) return scrollTo({ top: 0, behavior: 'smooth' });
+  hauteurs[ongletActif] = scrollY; ongletActif = nom;
   for (const v of ['ajout', 'liste', 'retours']) { $('vue-' + v).hidden = v !== nom; $('onglet-' + v).ariaCurrent = v === nom ? 'page' : null; }
-  scrollTo(0, 0);
+  scrollTo(0, hauteurs[nom] || 0);
   if (nom === 'liste') { completerCotes(); mesLots(); }
   if (nom === 'retours') mesRetours();
 }
@@ -586,22 +693,22 @@ for (const b of $('genre').children) b.onclick = () => {
 };
 async function mesRetours() {
   let retours;
-  try { retours = await base('GET', `retours?qui=eq.${session.id}&order=quand.desc`); } catch (e) { return dire('Retours non chargés : ' + e.message); }
+  try { retours = await base('GET', `retours?qui=eq.${session.id}&order=quand.desc`); } catch (e) { return rater('Retours non chargés : ' + e.message); }
   $('titre-retours').hidden = !retours.length;
   $('mes-retours').replaceChildren(...retours.map(x => el('li', {}, el('p', { textContent: x.texte }),
-    el('span', { className: 'petit etat' + (x.traite ? ' fait' : ''), textContent: x.traite ? '✓ Traité' : 'Reçu' }),
+    el('span', { className: 'petit etat' + (x.traite ? ' fait' : '') }, ...x.traite ? [icone('ok', 'ico'), 'Traité'] : ['Reçu']),
     el('span', { className: 'petit doux', textContent: ' · ' + new Date(x.quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) }))));
 }
 $('retour').onsubmit = async e => {
   e.preventDefault();
   const texte = $('texte').value.trim(), b = $('envoyer-retour');
   if (!texte) return;
-  b.disabled = true; b.textContent = 'Envoi…';
+  occuper(b, 'Envoi…', true);
   try {
     await base('POST', 'retours', { genre, texte, contexte: `${liste.length} carte(s) en liste · ${innerWidth}×${innerHeight} · ${navigator.userAgent}`.slice(0, 300) });
-    $('texte').value = ''; dire('Merci, c’est noté !'); mesRetours();
-  } catch (err) { dire('Retour non envoyé : ' + err.message, 5000); } // le texte reste dans le champ
-  b.disabled = false; b.textContent = 'Envoyer';
+    $('texte').value = ''; dire('Merci, c’est noté.', 3000, { signe: 'ok' }); mesRetours();
+  } catch (err) { rater('Retour non envoyé : ' + err.message); } // le texte reste dans le champ
+  occuper(b, 'Envoyer', false);
 };
 
 /* --- Recherche --- */
@@ -613,26 +720,31 @@ function choisirLangue(l) {
   for (const b of $('langues').children) b.setAttribute('aria-pressed', b.dataset.l === l);
   $('extensions').replaceChildren(...CATALOGUE.filter(s => s.l === l).map(s => el('option', { value: s.s })));
   const vedettes = EXEMPLES[l].map(([c, i]) => parLangue.find(x => x.c === c && x.i === i));
-  for (const e of document.querySelectorAll('.eventail')) e.replaceChildren(...vedettes.map(c => el('button', { type: 'button', tabIndex: e.id ? 0 : -1, ariaLabel: 'Chercher ' + c.n, onclick: () => { if (e.id) { $('q').value = `${c.n} ${numero(c)}`; afficher(); scrollTo(0, 0); } } }, el('img', { src: c.img, alt: '' }))));
+  for (const e of document.querySelectorAll('.eventail')) e.replaceChildren(...vedettes.map(c => el('button', { type: 'button', tabIndex: e.id ? 0 : -1, ariaLabel: 'Chercher ' + c.n, onclick: () => { if (e.id) { $('q').value = `${c.n} ${numero(c)}`; afficher(); scrollTo(0, 0); } } }, enFondu(c.img))));
   afficher();
 }
 for (const b of $('langues').children) b.onclick = () => choisirLangue(b.dataset.l);
 
+const vignettesTrouvees = new WeakMap(); // une carte déjà affichée n'est pas redessinée à chaque lettre tapée
 function afficher() {
   const trouvees = chercher(parLangue, $('q').value);
   $('res').replaceChildren(...trouvees.slice(0, MAX).map(c => {
+    if (vignettesTrouvees.has(c)) return vignettesTrouvees.get(c);
     const b = el('button', { className: 'choix', onclick: () => ouvrir(c) });
-    const v = c.img ? el('span', { className: 'visuel' + (c.h ? ' holo' : '') }, el('img', { src: c.img, alt: '', loading: 'lazy' })) : el('span', { className: 'visuel sans', textContent: 'Pas d’image' });
+    const v = c.img ? el('span', { className: 'visuel' + (c.h ? ' holo' : '') }, Object.assign(enFondu(c.img), { loading: 'lazy' })) : el('span', { className: 'visuel sans', textContent: 'Pas d’image' });
     if (c.h) v.append(el('em', { textContent: 'Holo' }));
     b.append(v, el('b', { textContent: c.n }), el('span', { className: 'num', textContent: numero(c) }), el('span', { textContent: c.s + (c.j ? ' · ' + c.j : '') }));
-    return el('li', {}, b);
+    const li = el('li', {}, b); vignettesTrouvees.set(c, li);
+    return li;
   }));
-  $('plus').hidden = trouvees.length <= MAX;
+  $('plus').textContent = trouvees.length ? 'Il y a d’autres résultats : ajoute l’extension ou le numéro, comme 006/165.' : 'Aucune carte trouvée. Essaie le nom seul, ou le numéro comme 006/165.';
+  $('plus').hidden = !$('q').value.trim() || trouvees.length > 0 && trouvees.length <= MAX;
   $('accueil').hidden = $('question').hidden = !!$('q').value.trim();
   $('absente').hidden = !$('q').value.trim();
   $('saisie').hidden = true;
 }
-$('q').oninput = afficher;
+$('q').oninput = () => { afficher(); if (scrollY) scrollTo(0, 0); };
+$('effacer').onclick = () => { $('q').value = ''; afficher(); $('q').focus(); };
 $('absente').onclick = () => { $('absente').hidden = true; $('saisie').hidden = false; $('s-nom').focus(); };
 $('saisie').onsubmit = e => {
   e.preventDefault();
@@ -653,7 +765,7 @@ function titrer() {
   for (const b of $('etats').querySelectorAll('button')) b.setAttribute('aria-pressed', etat === b.textContent);
   // fiche : null = en cours de lecture, 'erreur' = pas de réseau
   const cote = fiche && fiche !== 'erreur' ? lireCote(fiche, variante) : modifiee?.v === variante ? modifiee.cote ?? null : null;
-  $('cote').replaceChildren(...!fiche ? ['Lecture de la cote…'] : fiche === 'erreur' ? ['Cote indisponible.', el('br'), 'Elle sera relue dans Ma liste.']
+  $('cote').replaceChildren(...!fiche ? [el('span', { className: 'lecture', textContent: 'Lecture de la cote…' })] : fiche === 'erreur' ? ['Cote indisponible.', el('br'), 'Elle sera relue dans Ma liste.']
     : cote === null ? ['Pas de cote.', el('br'), 'Fixe ton prix de départ.'] : ['Cote ', el('b', { textContent: euros(cote) }), el('br'), variante === 'ed1' ? 'toutes éditions confondues' : taux ? `départ à ${taux} % de la cote` : 'départ à 1 €']);
   if (!manuel) poserPrix(cote === null ? tarif(carte, variante) : suggerer(cote, taux));
 }
@@ -667,17 +779,21 @@ function ouvrir(c, x = null) { // x : carte de la liste à corriger
   if (x) { variante = x.v; poserPrix(x.l[6]); }
   else if (variante === 'rev' || !c.e) variante = ''; // Édition 1 reste cochée d’une carte à l’autre
   titrer(); vignettes();
-  attente = lireFiche(c).catch(() => 'erreur').then(f => { if (carte === c) { fiche = f; titrer(); } });
-  $('msg').textContent = ''; $('q').blur(); $('fiche').hidden = false;
+  attente = lireFiche(c).catch(() => 'erreur').then(f => { if (carte === c) { fiche = f; titrer(); if (!manuel) sursaut($('prix-fiche')); } });
+  taire(); $('q').blur();
+  $('fiche').getAnimations().forEach(a => a.cancel()); $('fiche').inert = $('fiche').hidden = false; teinter('#0c0d14');
   history.pushState({ fiche: true }, ''); // le bouton retour ferme la fiche
   camera();
   if (x && photos.length) dire('Touche une photo pour la refaire', 5000);
 }
 
-function fermer() {
-  $('fiche').hidden = true; carte = modifiee = null; photos = [];
-  couper();
-  $('msg').textContent = ''; $('q').value = ''; afficher();
+const teinter = couleur => { document.querySelector('meta[name="theme-color"]').content = couleur; }; // barre d'état de l'iPhone
+// Fermer sans ajouter garde la recherche : on s'est peut-être trompé de carte
+async function fermer() {
+  carte = modifiee = null; photos = []; $('fiche').inert = true;
+  taire(); teinter('#2233d6');
+  await animer($('fiche'), [{}, { transform: 'translateY(100%)' }], 260, 'cubic-bezier(.4, 0, .8, .6)', 'forwards');
+  if (!carte) { $('fiche').hidden = true; couper(); $('fiche').getAnimations().forEach(a => a.cancel()); }
 }
 onpopstate = fermer;
 $('fermer').onclick = () => history.back();
@@ -691,7 +807,7 @@ async function camera() {
     if (!carte || flux) return f.getTracks().forEach(t => t.stop()); // fermée entre-temps
     $('video').srcObject = flux = f;
   } catch {
-    $('msg').textContent = 'Caméra indisponible : le déclencheur ouvre l’appareil photo du téléphone.';
+    if (carte) rater('Caméra indisponible : le déclencheur ouvre l’appareil photo du téléphone.', 0);
   }
 }
 function couper() { flux?.getTracks().forEach(t => t.stop()); flux = null; $('video').srcObject = null; }
@@ -717,25 +833,26 @@ function lancer(p) {
   p.echec = false;
   p.envoi = p.blob.then(envoyer).then(url => { p.url = url; }, e => {
     p.echec = true; noter('erreur', 'photo : ' + e.message);
-    if (photos.includes(p)) $('msg').textContent = 'Échec de l’envoi : ' + e.message;
+    if (photos.includes(p)) rater('Photo non envoyée : ' + e.message, 0);
   }).then(vignettes);
 }
 
 // La place dans la liste est prise tout de suite : l'ordre de prise de vue est conservé
-function nouvellePhoto(blob) {
-  if (photos.length >= 8) { $('msg').textContent = '8 photos maximum.'; return; }
-  const p = { blob };
-  blob.then(b => { p.apercu = URL.createObjectURL(b); vignettes(); });
-  photos.splice(place ?? photos.length, 0, p); place = null;
+function nouvellePhoto(blob, apercu) {
+  if (photos.length >= 8) return dire('8 photos maximum');
+  const p = { blob, apercu }, i = place ?? photos.length;
+  if (!apercu) blob.then(b => { p.apercu = URL.createObjectURL(b); vignettes(); });
+  photos.splice(i, 0, p); place = null; vignettes();
+  if (apercu) voler(apercu, $('vignettes').children[i]);
   lancer(p);
   if (photos.length === 2 && !modifiee) $('ajouter').click(); // face puis dos : la carte part dans la liste
 }
 
 function vignettes() {
   const cases = photos.map((p, i) => {
-    const b = el('button', { className: p.echec ? 'echec' : '', ariaLabel: `Retirer la photo ${i + 1}`, onclick: () => { if (!occupe) { photos.splice(i, 1); place = i; vignettes(); } } });
+    const b = el('button', { className: p.echec ? 'echec' : p.url ? '' : 'envoi', ariaLabel: `Retirer la photo ${i + 1}` + (p.echec ? ', non envoyée' : p.url ? '' : ', envoi en cours'), onclick: () => { if (!occupe) { photos.splice(i, 1); place = i; vignettes(); } } });
     if (p.apercu) b.append(el('img', { src: p.apercu, alt: '' }));
-    b.append(el('b', {}, p.url ? '✓ ✕' : p.echec ? '⚠ ✕' : '… ✕'));
+    b.append(p.url || p.echec ? el('b', {}, icone(p.echec ? 'alerte' : 'croix')) : el('i', { className: 'tourne' }));
     return b;
   });
   const vide = i => el('span', { textContent: ['Face', 'Dos'][i] || 'Photo ' + (i + 1) });
@@ -748,9 +865,19 @@ function vignettes() {
 $('declic').onclick = () => {
   const v = $('video');
   if (!flux || !v.videoWidth) return $('natif').click();
-  nouvellePhoto(reduire(v, v.videoWidth, v.videoHeight));
-  v.animate([{ opacity: .2 }, { opacity: 1 }], 200);
+  const k = 240 / v.videoHeight, mini = el('canvas', { width: v.videoWidth * k, height: 240 }); // aperçu immédiat, sans attendre la grande photo
+  mini.getContext('2d').drawImage(v, 0, 0, mini.width, mini.height);
+  const vue = v.parentElement; vue.classList.remove('eclair'); vue.offsetWidth; vue.classList.add('eclair'); vibrer(12);
+  nouvellePhoto(reduire(v, v.videoWidth, v.videoHeight), mini.toDataURL('image/jpeg', .8));
 };
+// La photo prise rejoint sa vignette
+function voler(src, cible) {
+  const v = $('video'), a = v.getBoundingClientRect(), b = cible.getBoundingClientRect(), haut = Math.min(a.height, a.width * v.videoHeight / v.videoWidth);
+  const e = el('img', { className: 'vol', src, alt: '' });
+  Object.assign(e.style, { left: b.x + 'px', top: b.y + 'px', width: b.width + 'px', height: b.height + 'px' });
+  $('fiche').append(e);
+  animer(e, [{ transform: `translate(${a.x + a.width / 2 - b.x - b.width / 2}px, ${a.y + a.height / 2 - b.y - b.height / 2}px) scale(${haut / b.height})` }, { transform: 'none' }], 420).then(() => e.remove());
+}
 $('importer').onclick = () => $('fichiers').click();
 $('fichiers').onchange = $('natif').onchange = e => {
   for (const f of e.target.files) nouvellePhoto(createImageBitmap(f).then(i => reduire(i, i.width, i.height)));
@@ -761,33 +888,43 @@ $('fichiers').onchange = $('natif').onchange = e => {
 $('ajouter').onclick = async () => {
   if (occupe) return;
   const c = carte, x = modifiee, lotPhotos = photos;
-  occupe = true; $('ajouter').disabled = true; $('ajouter').textContent = 'Envoi…'; $('msg').textContent = '';
+  occupe = true; occuper($('ajouter'), 'Envoi…', true); taire();
   lotPhotos.filter(p => p.echec).forEach(lancer);
   await Promise.all([attente, ...lotPhotos.map(p => p.envoi)]); // la cote aussi : le prix conseillé doit être posé
-  occupe = false; $('ajouter').disabled = false; $('ajouter').textContent = modifiee ? 'Enregistrer' : 'Ajouter';
+  occupe = false; occuper($('ajouter'), modifiee ? 'Enregistrer' : 'Ajouter', false);
   if (carte !== c || photos !== lotPhotos || lotPhotos.some(p => !p.url)) return; // annulé ou en échec
 
   const prix = +$('prix-fiche').querySelector('input').value;
-  if (!(prix >= 1)) { $('msg').textContent = 'Indique un prix.'; return; }
+  if (!(prix >= 1)) return rater('Indique un prix de départ, 1 € minimum.');
 
   // Ordre de prise de vue : la face (1re photo) va dans Image URL 1
   const v = variante, l = ligne(c, v, prix, lotPhotos.map(p => p.url), etat);
   const nouvelle = { id: x?.id || crypto.randomUUID(), l, c, v, etat, main: manuel, ...(fiche !== 'erreur' ? { cote: lireCote(fiche, v) } : x?.v === v && { cote: x.cote }) };
   const i = liste.findIndex(y => y.id === nouvelle.id); // cherchée par id : la liste a pu être relue en ligne
   if (i < 0) liste.push(nouvelle); else liste[i] = nouvelle;
-  sauver(); if (!x) noter('carte', l[2]);
-  addEventListener('popstate', () => dire(x ? `${c.n} est à jour` : `${c.n} est dans ta liste à ${euros(prix)}`), { once: true }); // après fermer(), qui vide les messages
+  sauver();
+  if (!x) { noter('carte', l[2]); hauteurs.liste = 0; $('q').value = ''; afficher(); }
+  addEventListener('popstate', () => { dire(x ? `${c.n} est à jour` : `${c.n} est dans ta liste à ${euros(prix)}`, 3000, { signe: 'ok' }); vibrer([10, 50, 15]); }, { once: true }); // après fermer(), qui cache les messages
   history.back();
 };
 
 // Totaux et état de la sauvegarde, sans redessiner les lignes (on peut être en train de taper un prix)
-let lotsEnAttente = 0;
+let lotsEnAttente = 0, combien = 0, totalVu = 0, compteur;
+function compter(n) { // le total défile jusqu'à sa nouvelle valeur
+  cancelAnimationFrame(compteur);
+  const de = totalVu, debut = performance.now(), poser = v => { totalVu = v; $('total').textContent = euros(v); };
+  if (calme.matches || $('vue-liste').hidden || de === n) return poser(n);
+  const pas = t => { const x = Math.min(1, Math.max(0, (t - debut) / 450)); poser(x < 1 ? Math.round(de + (n - de) * (1 - (1 - x) ** 3)) : n); if (x < 1) compteur = requestAnimationFrame(pas); };
+  compteur = requestAnimationFrame(pas);
+}
 quandSauvegarde = echec => {
   $('nb').textContent = liste.length; $('nb').hidden = !liste.length;
-  $('total').textContent = euros(liste.reduce((s, x) => s + +x.l[6], 0));
+  if (liste.length > combien) sursaut($('nb'));
+  combien = liste.length;
+  compter(liste.reduce((s, x) => s + +x.l[6], 0));
   $('compte').textContent = `de prix de départ, ${liste.length} carte${liste.length > 1 ? 's' : ''}`;
-  $('vide').hidden = !!liste.length; $('remplie').hidden = $('somme').hidden = $('vider').hidden = !liste.length;
-  $('sauvegarde').textContent = !lot.modifs && !archives.length && !echec ? '✓ Sauvegardée en ligne' : echec ? 'Gardée sur ce téléphone. Sauvegarde en ligne dès que possible.' : 'Sauvegarde…';
+  $('vide').hidden = !!liste.length; $('remplie').hidden = $('somme').hidden = !liste.length;
+  $('sauvegarde').replaceChildren(...!lot.modifs && !archives.length && !echec ? [icone('ok', 'ico'), 'Sauvegardée en ligne'] : [echec ? 'Gardée sur ce téléphone. Sauvegarde en ligne dès que possible.' : 'Sauvegarde…']);
   if (lotsEnAttente !== archives.length) { lotsEnAttente = archives.length; if (!$('vue-liste').hidden) mesLots(); }
 };
 
@@ -795,36 +932,53 @@ function sauver() { enregistrer(); quandListeChange(); }
 quandListeChange = () => {
   quandSauvegarde();
   for (const b of $('taux').children) b.setAttribute('aria-pressed', +b.dataset.t === taux);
+  // Les lignes gardées glissent vers leur nouvelle place, et leur photo n'est pas rechargée
+  const avant = new Map([...$('liste').children].map(li => [li.dataset.id, { y: li.getBoundingClientRect().top, img: li.querySelector('.mini img') }]));
   $('liste').replaceChildren(...liste.map(x => {
-    const { l, c, v, cote } = x;
-    const suppr = el('button', { className: 'suppr', ariaLabel: 'Supprimer ' + l[2], onclick: () => { if (confirm('Supprimer ' + l[2] + ' ?')) { liste.splice(liste.indexOf(x), 1); sauver(); } } });
-    suppr.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+    const { l, c, v, cote } = x, img = avant.get(x.id)?.img;
+    const suppr = el('button', { className: 'suppr', ariaLabel: 'Supprimer ' + l[2], onclick: async () => {
+      suppr.disabled = true;
+      await animer(li, [{}, { opacity: 0, transform: 'translateX(-32px)' }], 180, 'ease-in');
+      const i = liste.findIndex(y => y.id === x.id);
+      if (i < 0) return;
+      liste.splice(i, 1); sauver();
+      dire(`${c.n} : carte supprimée`, 6000, { action: ['Annuler', () => { if (!liste.some(y => y.id === x.id)) { liste.splice(i, 0, x); sauver(); } }] });
+    } }, icone('corbeille'));
     // Toucher la cote remet le prix conseillé
     const ref = cote > 0 ? el('button', { className: 'cote', textContent: 'Cote ' + euros(cote), ariaLabel: `Cote ${euros(cote)}, remettre le prix conseillé`, onclick: () => { x.main = false; l[6] = suggerer(cote, taux); sauver(); } })
       : el('span', { className: 'cote sans', textContent: cote === null || c.m ? 'Pas de cote' : 'Cote non lue' });
-    return el('li', { className: 'ligne' },
-      el('button', { className: 'mini', tabIndex: -1, ariaHidden: 'true', onclick: () => ouvrir(c, x) }, ...(l[13] ? [el('img', { src: l[13], alt: '' })] : [])),
+    const li = el('li', { className: 'ligne' },
+      el('button', { className: 'mini', tabIndex: -1, ariaHidden: 'true', onclick: () => ouvrir(c, x) }, ...(l[13] ? [img?.src === l[13] ? img : enFondu(l[13])] : [])),
       el('button', { className: 'nom', ariaLabel: 'Modifier ' + l[2], onclick: () => ouvrir(c, x) }, el('b', {}, c.n, ...(x.etat ? [' ', el('span', { className: 'etat-carte ' + x.etat, textContent: x.etat, title: ETATS[x.etat] })] : [])), el('span', { className: 'doux petit', textContent: [c.s, numero(c), { ed1: 'Édition 1', rev: 'Reverse' }[v], c.l === 'ja' && 'Japonais', !l[13] && 'sans photo'].filter(Boolean).join(' · ') + ' · ' }), el('u', { className: 'petit', textContent: 'Modifier' })),
       suppr,
       el('div', { className: 'bas-ligne' }, ref, el('div', { className: 'prix' }, ...champPrix(l[6], p => { l[6] = p; x.main = true; enregistrer(); }))));
+    li.dataset.id = x.id;
+    return li;
   }).reverse());
+  if ($('vue-liste').hidden) return;
+  for (const li of $('liste').children) {
+    const a = avant.get(li.dataset.id), y = li.getBoundingClientRect().top;
+    if (y > innerHeight) break;
+    if (!a) animer(li, [{ opacity: 0, transform: 'translateY(-12px)' }, {}], 320);
+    else if (Math.abs(a.y - y) > 1) animer(li, [{ transform: `translateY(${a.y - y}px)` }, {}], 320);
+  }
 };
 
 /* --- Lots exportés --- */
 async function mesLots() {
   let enLigne = [];
-  try { enLigne = await base('GET', 'lots?exporte=not.is.null&order=exporte.desc&limit=50&select=id,nom,nb,exporte'); } catch (e) { dire('Lots exportés non chargés : ' + e.message); }
+  try { enLigne = await base('GET', 'lots?exporte=not.is.null&order=exporte.desc&limit=50&select=id,nom,nb,exporte'); } catch (e) { rater('Lots exportés non chargés : ' + e.message); }
   const recus = ids(enLigne), lots = [...archives.filter(a => !recus.has(a.id)).map(a => ({ ...a, nb: a.cartes.length })).reverse(), ...enLigne];
   $('lots').hidden = !lots.length;
   $('mes-lots').replaceChildren(...lots.map(x => {
     const cartes = async () => x.cartes || (await base('GET', `lots?id=eq.${x.id}&select=cartes`))[0].cartes;
-    const bouton = (textContent, f) => { const b = el('button', { className: 'leger', textContent, onclick: async () => { b.disabled = true; try { f(await cartes()); } catch (e) { dire('Lot non chargé : ' + e.message); } b.disabled = false; } }); return b; };
+    const bouton = (textContent, f) => { const b = el('button', { className: 'leger', textContent, onclick: async () => { b.disabled = true; b.ariaBusy = 'true'; try { f(await cartes()); } catch (e) { rater('Lot non chargé : ' + e.message); } b.disabled = false; b.ariaBusy = null; } }); return b; };
     return el('li', {}, el('b', { textContent: x.nom }),
       el('span', { className: 'doux petit', textContent: `${x.nb} carte${x.nb > 1 ? 's' : ''} · exporté le ${new Date(x.exporte).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` }),
       el('div', {}, bouton('Renvoyer le CSV', c => preparerExport(c, true)), bouton('Copier dans ma liste', c => {
-        if (!confirm(`Copier ${c.length} carte${c.length > 1 ? 's' : ''} dans ta liste ?`)) return;
-        for (const y of c) liste.push({ ...y, id: crypto.randomUUID(), l: [...y.l] }); // nouvel identifiant, donc nouveau SKU à l'export
-        sauver(); scrollTo(0, 0); dire('Cartes copiées dans ta liste');
+        const copies = c.map(y => ({ ...y, id: crypto.randomUUID(), l: [...y.l] })); // nouvel identifiant, donc nouveau SKU à l'export
+        liste.push(...copies); sauver(); scrollTo({ top: 0, behavior: 'smooth' });
+        dire(copies.length > 1 ? `${copies.length} cartes copiées dans ta liste` : 'Carte copiée dans ta liste', 6000, { signe: 'ok', action: ['Annuler', () => { liste = absentes(liste, copies); sauver(); }] });
       })));
   }));
 }
@@ -849,8 +1003,8 @@ let aExporter = [], renvoi = false; // renvoi : lot déjà exporté
 function preparerExport(cartes, dejaExporte) {
   aExporter = [...cartes]; renvoi = dejaExporte;
   if (!renvoi) for (const x of aExporter) x.l[12] = skuUnique(x); // un renvoi garde les SKU déjà importés dans Whatnot
-  $('nom-lot').hidden = renvoi; $('nom-lot').value = 'Lot du ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
-  $('envoi-aide').textContent = 'On t’envoie le fichier à importer dans Whatnot.' + (renvoi ? '' : ' Ces cartes passent ensuite dans tes lots exportés.');
+  $('champ-lot').hidden = renvoi; $('nom-lot').value = 'Lot du ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  $('envoi-aide').textContent = `${aExporter.length} carte${aExporter.length > 1 ? 's' : ''}, ${euros(aExporter.reduce((s, x) => s + +x.l[6], 0))} de prix de départ. On t’envoie le fichier à importer dans Whatnot` + (renvoi ? '.' : ', et elles passent dans tes lots exportés.');
   $('email').value = localStorage.getItem('email') || ''; $('envoi').showModal();
 }
 function prochainExport() {
@@ -863,32 +1017,31 @@ function prochainExport() {
 }
 
 $('export').onclick = () => preparerExport(liste, false);
-$('envoi').onclick = e => { if (e.target === $('envoi')) $('envoi').close(); }; // toucher à côté ferme
 
 $('envoi-form').onsubmit = async e => {
   e.preventDefault();
   const { nom, contenu, fait } = prochainExport(), email = $('email').value.trim(), b = $('envoyer');
   localStorage.setItem('email', email);
-  b.disabled = true; b.textContent = 'Envoi…';
+  occuper(b, 'Envoi…', true);
   try {
     await serveur({ email, nom, csv: contenu });
-    fait(); $('envoi').close(); dire('CSV envoyé à ' + email + '. Regarde aussi dans tes spams.', 7000);
+    await replier($('envoi')); fait(); dire('CSV envoyé à ' + email + '. Regarde aussi dans tes spams.', 7000, { signe: 'ok' });
   } catch (err) {
-    $('envoi').close(); // le message passerait sous la fenêtre
+    await replier($('envoi')); // le message passerait sous la feuille
     noter('erreur', 'mail : ' + err.message);
-    dire('Mail non envoyé : ' + err.message + '. Tu peux récupérer le fichier sans mail.', 7000);
+    rater('Mail non envoyé : ' + err.message + '. Tu peux récupérer le fichier sans mail.', 7000);
   }
-  b.disabled = false; b.textContent = 'Envoyer';
+  occuper(b, 'Envoyer', false);
 };
 
 $('telecharger').onclick = async () => {
   const { nom, contenu, fait } = prochainExport(), fichier = new File([contenu], nom, { type: 'text/csv' });
-  $('envoi').close();
+  replier($('envoi')); // sans attendre : le partage doit partir du geste, sinon l'iPhone le refuse
   if (window.Capacitor?.getPlatform() === 'android') { // la page web d'une app Android ne sait ni partager ni télécharger un fichier
     try {
       const { uri } = await Capacitor.nativePromise('Filesystem', 'writeFile', { path: nom, data: contenu, directory: 'CACHE', encoding: 'utf8' });
       await Capacitor.nativePromise('Share', 'share', { files: [uri] }); fait();
-    } catch (e) { if (!/cancel/i.test(e.message)) dire('Partage impossible : ' + e.message, 7000); }
+    } catch (e) { if (!/cancel/i.test(e.message)) rater('Partage impossible : ' + e.message, 7000); }
     return;
   }
   if (navigator.canShare?.({ files: [fichier] })) {
@@ -899,7 +1052,11 @@ $('telecharger').onclick = async () => {
   fait();
 };
 
-$('vider').onclick = () => { if (liste.length && confirm(`Supprimer les ${liste.length} carte(s) de la liste, sans les exporter ?`)) { liste = []; sauver(); } };
+$('vider').onclick = async () => {
+  const n = liste.length;
+  if (!await demander('Vider toute la liste ?', `${n} carte${n > 1 ? 's' : ''} non exportée${n > 1 ? 's' : ''}, avec les photos et les prix. La suppression est définitive.`, 'Tout supprimer')) return;
+  liste = []; sauver(); scrollTo(0, 0);
+};
 onglet('ajout');
 choisirLangue(langue);
 charger(); synchroniser();

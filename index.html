@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400..900&family=Unbounded:wght@700&display=swap">
 <style>
 /* Un grand champ bleu, les cartes en vedette, et le prix toujours sur une étiquette jaune, comme celles qu'on colle sur les pochettes.
    Le jaune ne sert qu'aux prix ; le reflet « holo » (--holo) qu'aux cartes holo et au déclencheur. */
@@ -25,7 +25,7 @@
 @media (prefers-color-scheme: dark) { :root { --lien: #a5afff; --fond: #14151d; --encre: #f3f4fb; --doux: #a4a8c3; --trait: #2b2d3d; --creux: #232533; --alerte: #ffb35c; --rouge: #ff7b8a; --vert: #6fd6b0; } }
 *, ::after { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.4 Archivo, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.4 Onest, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: scale .3s var(--rebond), background-color .2s, color .2s, opacity .2s; }
 button:active { scale: .96; transition-duration: .08s; } /* le doigt posé répond tout de suite, le relâché revient en douceur */
@@ -33,8 +33,9 @@ button:disabled { opacity: .5; } button[aria-busy="true"] { opacity: 1; }
 button[aria-busy="true"]::before, .tourne { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: .5em; vertical-align: -.12em; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: tourner .7s linear infinite; }
 :focus-visible { outline: 3px solid var(--etiquette); outline-offset: 2px; box-shadow: 0 0 0 2px var(--encre); }
 ul { list-style: none; margin: 0; padding: 0; }
-h1, h2, .geant { font-stretch: 118%; font-weight: 800; letter-spacing: -.03em; line-height: 1; margin: 0; }
-h1 { font-size: 40px; } h2 { font-size: 21px; letter-spacing: -.02em; line-height: 1.15; }
+h1, h2, .geant, .marque, .prix input, .prix span, .entete b { font-family: Unbounded, Onest, system-ui, sans-serif; font-weight: 700; letter-spacing: -.045em; } /* large : tailles plus petites que le texte ne le laisserait croire */
+h1, h2, .geant { line-height: 1; margin: 0; }
+h1 { font-size: 34px; } h2 { font-size: 18px; line-height: 1.2; }
 input:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--lien); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lien) 25%, transparent); }
 svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
 main { padding-bottom: calc(var(--nav) + 24px); }
@@ -42,7 +43,7 @@ main { padding-bottom: calc(var(--nav) + 24px); }
 .champ { background: var(--bleu); color: #fff; padding: calc(16px + env(safe-area-inset-top)) var(--bord) 20px; }
 .corps { padding: 20px var(--bord) 0; }
 .haut { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
-.marque { font-stretch: 118%; font-weight: 800; letter-spacing: -.02em; font-size: 18px; }
+.marque { font-size: 15px; }
 .doux { color: var(--doux); } .champ .doux, .scene .doux { color: #d5d9ff; }
 .petit { font-size: 14px; }
 input, textarea { background: var(--fond); border: 1.5px solid var(--trait); border-radius: 12px; padding: 13px 14px; width: 100%; font-size: 17px; transition: border-color .2s, box-shadow .2s; }
@@ -57,8 +58,8 @@ input::placeholder, textarea::placeholder { color: var(--doux); opacity: 1; }
 /* Étiquette de prix */
 .prix { display: inline-flex; align-items: center; background: var(--etiquette); color: #11132b; border-radius: 9px; transform: rotate(-1.5deg); box-shadow: 0 1px 0 #11132b26, 0 3px 8px #11132b1f; }
 .prix button { width: 44px; height: 46px; font-size: 24px; font-weight: 600; line-height: 1; }
-.prix input { width: 3.2ch; box-sizing: content-box; padding: 0; border: 0; background: none; text-align: right; font-weight: 800; font-size: 23px; font-stretch: 112%; letter-spacing: -.02em; font-variant-numeric: tabular-nums; border-radius: 4px; }
-.prix span { font-weight: 800; font-size: 23px; padding-left: 3px; }
+.prix input { flex: none; width: 3.2ch; box-sizing: content-box; padding: 0; border: 0; background: none; text-align: right; font-size: 19px; font-variant-numeric: tabular-nums; border-radius: 4px; }
+.prix span { font-size: 19px; padding-left: 3px; }
 input[type=number] { -moz-appearance: textfield; } input::-webkit-inner-spin-button { display: none; }
 
 /* Choix : langue, taux, version, type de retour */
@@ -99,7 +100,7 @@ input[type=number] { -moz-appearance: textfield; } input::-webkit-inner-spin-but
 #saisie { display: grid; gap: 10px; margin-top: 16px; }
 
 /* Ma liste */
-.geant { font-size: 64px; margin-top: 14px; font-variant-numeric: tabular-nums; }
+.geant { font-size: 55px; margin-top: 14px; font-variant-numeric: tabular-nums; }
 #taux button { padding: 0 2px; }
 .taux p { margin: 0 0 8px; }
 #liste { margin-top: 18px; }
@@ -136,14 +137,14 @@ nav [aria-current="page"] .icone::before { opacity: 1; transform: none; }
   position: fixed; inset: 0; z-index: 2; background: var(--fond); color: var(--encre); animation: monter .38s var(--glisse); }
 .dedans { height: 100%; max-width: 36rem; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)); }
 .entete { display: flex; gap: 12px; align-items: center; } .entete > div { flex: 1; }
-.entete b { display: block; font-size: 20px; font-weight: 800; font-stretch: 112%; letter-spacing: -.02em; line-height: 1.15; }
+.entete b { display: block; font-size: 17px; line-height: 1.2; }
 /* Reconnaissance (beta.html). scan : prise de vue, avec le cadre ; pret : les deux photos sont là, on confirme la carte */
 #cadre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: min(80%, (min(100vw, 36rem) - 32px) * .8 * 88 / 63); aspect-ratio: 63 / 88; border: 3px solid #fff; border-radius: 12px; box-shadow: 0 0 0 999px #0008; pointer-events: none; }
 #consigne { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: calc(100% - 20px); margin: 0; padding: 6px 14px; border-radius: 99px; background: #11132bd9; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .scan video { object-fit: cover; }
 .scan .entete > div:not(.segments), .scan:not(.pret) :is(#versions, #etats, .montant, #ajouter), .pret :is(#cadre, #consigne, #declic, #importer), #fiche:not(.scan) :is(#cadre, #consigne, #scan-langues, #vers-liste), #fiche:not(.pret) :is(#propositions, #chercher) { display: none; }
 #vers-liste { padding: 12px 14px; font-size: 15px; } .entete .segments button { padding: 0 6px; }
 .scan .actions #vignettes { position: static; overflow: hidden; } .scan .actions #vignettes > * { width: 52px; height: 73px; } .pret .actions { grid-template-columns: 1fr 1.7fr; }
-#propositions { position: absolute; inset: 0 0 101px; background: var(--fond); display: flex; flex-direction: column; gap: 10px; } #propositions h2 { font-size: 20px; } #propositions ul { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 10px; }
+#propositions { position: absolute; inset: 0 0 101px; background: var(--fond); display: flex; flex-direction: column; gap: 10px; } #propositions h2 { font-size: 17px; } #propositions ul { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 10px; }
 #propositions li { min-height: 0; } #propositions button { width: 100%; height: 100%; display: flex; flex-direction: column; text-align: left; font-size: 13px; line-height: 1.25; opacity: .6; } #propositions button b, #propositions button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; } #propositions button span { color: var(--doux); }
 #propositions button i { flex: 0 1 auto; aspect-ratio: 63 / 88; min-height: 0; margin-bottom: 6px; border-radius: 9px; border: 3px solid transparent; transition: border-color .2s; } #propositions img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 6px; } #propositions .doute button, #propositions [aria-pressed="true"] { opacity: 1; } #propositions [aria-pressed="true"] i { border-color: var(--etiquette); }
 #propositions .lecture { width: 100%; height: 100%; }
@@ -187,12 +188,12 @@ dialog::backdrop { background: #0a0c2199; animation: apparaitre .25s; } dialog.s
 dialog label { display: grid; gap: 6px; font-size: 14px; font-weight: 650; } dialog h2:focus-visible { outline: 0; box-shadow: none; }
 /* Aide : boutons « ? » des trois onglets, et leur feuille */
 .haut > :first-child { margin-right: auto; } .aide { background: #ffffff24; color: inherit; font-size: 19px; font-weight: 800; }
-@media (max-width: 359px) { .haut { gap: 6px; } .haut .segments button { padding: 0 6px; font-size: 13px; } .marque { font-size: 15px; } }
+@media (max-width: 359px) { .haut { gap: 6px; } .haut .segments button { padding: 0 6px; font-size: 13px; } .marque { font-size: 13px; } h1 { font-size: 30px; } #q { font-size: 16px; } #scanner { font-size: 16px; } .prix input, .prix span { font-size: 15px; } .actions button { font-size: 14px; } .entete .segments button { padding: 0 3px; font-size: 13px; } }
 #aide h2 { margin-bottom: 10px; } #aide details { border-top: 1px solid var(--trait); } #aide summary { padding: 11px 0; } #aide details p { margin: 0 0 14px; color: var(--doux); line-height: 1.45; } #aide details[open] p { animation: entrer .3s var(--glisse); } #aide ul { margin: 0 0 14px; padding-left: 20px; list-style: disc; color: var(--doux); line-height: 1.4; } #aide li { margin: 4px 0; } #aide details[open] ul { animation: entrer .3s var(--glisse); }
 #aide .leger { width: 100%; margin-top: 12px; }
 #accord div { display: grid; gap: 8px; margin-top: 18px; } #accord p { margin: 8px 0 0; } .danger { background: #c4283c; } .danger:active, .danger:hover { background: #a51f31 !important; }
 html:has(dialog[open], #fiche:not([hidden])) { overflow: hidden; }
-dialog form { display: grid; gap: 12px; } dialog h2 { font-size: 26px; padding-right: 48px; } dialog form p { margin: -4px 0 4px; } .croix { position: absolute; right: 12px; top: 12px; }
+dialog form { display: grid; gap: 12px; } dialog h2 { font-size: 22px; padding-right: 48px; } dialog form p { margin: -4px 0 4px; } .croix { position: absolute; right: 12px; top: 12px; }
 summary { font-weight: 700; padding: 10px 0; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; } summary::-webkit-details-marker { display: none; }
 summary::after { content: ""; width: 9px; height: 9px; margin: -4px 6px 0; border: solid var(--doux); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); transition: transform .3s var(--glisse); } [open] > summary::after { transform: translateY(4px) rotate(225deg); } details[open] ol { animation: entrer .3s var(--glisse); }
 dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { margin: 6px 0; padding-left: 4px; } dialog a { color: var(--lien); } dialog li img { display: block; width: 100%; height: auto; border-radius: 12px; margin: 10px 0 14px; }
@@ -200,7 +201,7 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
 /* Sans compte connecté, seul l'écran de connexion est affiché */
 .dehors > :not(#connexion, #msg), body:not(.dehors) > #connexion { display: none !important; }
 #connexion { min-height: 100dvh; background: var(--bleu); color: #fff; padding: calc(24px + env(safe-area-inset-top)) var(--bord) 32px; }
-#connexion form { display: grid; gap: 12px; } #connexion h1 { font-size: 54px; margin-top: 28px; } #connexion p { margin: 0 0 8px; color: #d5d9ff; }
+#connexion form { display: grid; gap: 12px; } #connexion h1 { font-size: 44px; margin-top: 28px; } #connexion p { margin: 0 0 8px; color: #d5d9ff; }
 #connexion input { background: #fff; color: #11132b; border: 0; padding: 16px 14px; } #connexion input::placeholder { color: #5b5f7d; } #connexion .plein { background: #11132b; padding: 17px; font-size: 18px; }
 #connexion .eventail { height: 236px; } #connexion .eventail button { width: 134px; margin: 0 -21px; }
 
@@ -343,9 +344,9 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <details name="aide"><summary>Pourquoi vérifier les prix ?</summary><p>On ne reçoit qu’un prix par carte, toutes langues, tous états et toutes éditions confondus. Une 1re&nbsp;Édition ou une carte abîmée peut valoir bien plus, ou bien moins. Sans cote, l’app met 3, 5 ou 15&nbsp;€ par défaut. Pour tes cartes chères, compare avec les annonces sur <a href="https://www.cardmarket.com/fr/Pokemon" target="_blank" rel="noopener">Cardmarket</a>.</p></details>
   <details name="aide"><summary>Je n’ai pas reçu le mail</summary><p>Regarde dans tes spams. Sinon, va dans Ma liste, «&nbsp;Lots exportés&nbsp;», puis «&nbsp;Renvoyer le CSV&nbsp;». Tu peux aussi récupérer le fichier sans mail.</p></details>
   <details name="aide"><summary>Ma liste est-elle sauvegardée ?</summary><p>Oui, en ligne. Connecte-toi avec le même identifiant sur un autre téléphone, tu la retrouves.</p></details>
-  <details name="aide" id="nouveautes"><summary>Version 1.1 : quoi de neuf ?</summary><ul>
-    <li class="premium">L’appareil photo ne s’ouvre plus tout seul.</li>
-    <li>Corrigé : les promos se trouvent avec leur numéro, comme «&nbsp;SVP&nbsp;156&nbsp;».</li>
+  <details name="aide" id="nouveautes"><summary>Version 1.2 : quoi de neuf ?</summary><ul>
+    <li>Nouvelle police, plus ronde.</li>
+    <li class="premium">Corrigé : le bouton «&nbsp;Ajouter&nbsp;» s’appelait parfois «&nbsp;Enregistrer&nbsp;».</li>
   </ul></details>
   <button class="leger" id="aide-retour">Poser une autre question</button>
 </dialog>
@@ -355,7 +356,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes.js?v=377d1049"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-27T22:16:08.398Z";
+const VERSION = "2026-12-27T22:23:49.351Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours
@@ -691,7 +692,7 @@ for (const d of document.querySelectorAll('dialog')) {
 }
 for (const b of document.querySelectorAll('.aide')) b.onclick = () => $('aide').showModal();
 $('aide-retour').onclick = () => { replier($('aide')); if (ongletActif !== 'retours') onglet('retours'); };
-if (!PREMIUM) document.querySelector('#nouveautes .premium').remove();
+if (!PREMIUM) document.querySelector('#nouveautes .premium')?.remove();
 if (PREMIUM) $('aide-comment').textContent = 'Photographie la face puis le dos : l’app reconnaît la carte, tu confirmes. Si elle se trompe, touche «\u00a0Chercher\u00a0», tes photos sont gardées. À la fin, exporte le CSV et importe-le sur Whatnot depuis un ordinateur. Le mail te montre où cliquer.';
 function demander(titre, texte, oui) {
   $('accord-titre').textContent = titre; $('accord-texte').textContent = texte; $('accord-oui').textContent = oui; $('accord').showModal();
@@ -833,7 +834,7 @@ async function demarrer() {
   document.body.classList.toggle('reserve', !!session && !session.premium);
 }
 function scanner() {
-  scan = true; carte = modifiee = place = fiche = recto = gardees = null; photos = []; propositions = null; etat = ''; manuel = false; tour++;
+  scan = true; carte = modifiee = place = fiche = recto = gardees = null; photos = []; propositions = null; etat = ''; manuel = false; tour++; $('ajouter').textContent = 'Ajouter';
   montrer(); vignettes();
 }
 $('scanner').onclick = scanner;

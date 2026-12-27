@@ -88,7 +88,7 @@ Photos dans l’espace public `photos` (1 Go gratuit partagé avec whatstock, en
 ## Préférences de l'utilisateur
 
 - Échanges en français. Usage 100 % mobile (iPhone), le plus fluide possible, rien à saisir.
-- Style : grands champs bleu cobalt, cartes en vedette, police Archivo large, clair ou sombre selon le téléphone. Le jaune est réservé aux prix (étiquette) et au contour de sélection, le reflet « holo » aux cartes holo et au déclencheur. Pas d’allure générique ; l’ancien style Game Boy est abandonné (ne plaît pas à tout le monde).
+- Style : grands champs bleu cobalt, cartes en vedette, police Unbounded (titres, prix) et Onest (textes), clair ou sombre selon le téléphone. Le jaune est réservé aux prix (étiquette) et au contour de sélection, le reflet « holo » aux cartes holo et au déclencheur. Pas d’allure générique ; l’ancien style Game Boy est abandonné (ne plaît pas à tout le monde).
 - L'app existe pour faire gagner du temps au vendeur : pas de défilement ni d'étape inutile, jamais.
 - Veut des choses simples et gratuites ; préfère que Claude fasse les étapes lui-même.
 

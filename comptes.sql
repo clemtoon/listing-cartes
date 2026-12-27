@@ -7,6 +7,12 @@ create function private.mot_de_passe() returns text language sql set search_path
   $$ select regexp_replace(encode(extensions.gen_random_bytes(6), 'hex'), '(.{4})(.{4})(.{4})', '\1-\2-\3') $$;
 revoke all on function private.mot_de_passe from public;
 
+-- Mots de passe générés, gardés en clair pour que l'administrateur puisse les relire (choix assumé : ils n'ouvrent que la bêta).
+-- Le schéma private n'est pas exposé par l'API : seul admin_tableau les lit
+create table private.mots_de_passe (qui uuid primary key references auth.users on delete cascade, mdp text not null);
+alter table private.mots_de_passe enable row level security;
+revoke all on private.mots_de_passe from public, anon, authenticated;
+
 -- Seul un compte marqué « testeur » ici peut envoyer des photos : s'inscrire soi-même ne donne aucun droit.
 create function private.creer_testeur(identifiant text, livraison text default null) returns text
 language plpgsql set search_path = '' as $$
@@ -24,6 +30,7 @@ begin
       '', '', '', '', now(), now());
   insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
     values (_id::text, _id, jsonb_build_object('sub', _id, 'email', _mail, 'email_verified', true), 'email', now(), now());
+  insert into private.mots_de_passe values (_id, _mdp);
   return _mdp;
 end $$;
 revoke all on function private.creer_testeur from public;
@@ -89,7 +96,7 @@ begin
       where v.quoi = 'erreur' and v.quand > now() - interval '14 days' order by v.quand desc limit 20) e),
     'testeurs', (select coalesce(jsonb_agg(t order by t.vu desc nulls last, t.nom), '[]') from (
       select u.id, split_part(u.email, '@', 1) nom, u.raw_app_meta_data ->> 'livraison' livraison, u.raw_app_meta_data -> 'admin' = 'true'::jsonb admin,
-        coalesce(u.banned_until, now()) > now() coupe, max(v.quand) vu,
+        coalesce(u.banned_until, now()) > now() coupe, (select m.mdp from private.mots_de_passe m where m.qui = u.id) mdp, max(v.quand) vu,
         count(*) filter (where v.quoi = 'carte') cartes, count(*) filter (where v.quoi = 'export') exports,
         count(*) filter (where v.quoi = 'export' and v.quand > now() - interval '7 days') exports7,
         (select jsonb_agg((select count(*) from public.evenements c where c.qui = u.id and c.quoi = 'carte' and (c.quand at time zone 'Europe/Paris')::date = _jour - d) order by d desc)
@@ -119,9 +126,18 @@ begin
   perform private.exiger_admin();
   update auth.users set encrypted_password = extensions.crypt(_mdp, extensions.gen_salt('bf', 10)) where id = testeur and raw_app_meta_data -> 'testeur' = 'true'::jsonb;
   if not found then raise exception 'testeur introuvable'; end if;
+  insert into private.mots_de_passe values (testeur, _mdp) on conflict (qui) do update set mdp = _mdp;
   delete from auth.sessions where user_id = testeur;
   return _mdp;
 end $$;
 
-revoke all on function public.admin_tableau, public.admin_creer, public.admin_acces, public.admin_mdp from public, anon;
-grant execute on function public.admin_tableau, public.admin_creer, public.admin_acces, public.admin_mdp to authenticated;
+-- Efface le compte, son suivi et ses retours. Ses photos restent : ses annonces Whatnot peuvent encore s'en servir
+create function public.admin_supprimer(testeur uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.exiger_admin();
+  delete from auth.users where id = testeur and raw_app_meta_data -> 'testeur' = 'true'::jsonb and raw_app_meta_data -> 'admin' is null;
+  if not found then raise exception 'testeur introuvable'; end if;
+end $$;
+
+revoke all on function public.admin_tableau, public.admin_creer, public.admin_acces, public.admin_mdp, public.admin_supprimer from public, anon;
+grant execute on function public.admin_tableau, public.admin_creer, public.admin_acces, public.admin_mdp, public.admin_supprimer to authenticated;

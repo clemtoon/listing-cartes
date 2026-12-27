@@ -220,7 +220,7 @@ ol { margin: 0; padding-left: 22px; color: var(--doux); } ol li { margin: 6px 0;
 <script src="cartes.js?v=4b3dc82b"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T18:19:52.673Z";
+const VERSION = "2026-12-27T18:26:55.995Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
@@ -636,6 +636,13 @@ $('envoi-form').onsubmit = async e => {
 $('telecharger').onclick = async () => {
   const { nom, contenu, fait } = prochainExport(), fichier = new File([contenu], nom, { type: 'text/csv' });
   $('envoi').close();
+  if (window.Capacitor?.getPlatform() === 'android') { // la page web d'une app Android ne sait ni partager ni télécharger un fichier
+    try {
+      const { uri } = await Capacitor.nativePromise('Filesystem', 'writeFile', { path: nom, data: contenu, directory: 'CACHE', encoding: 'utf8' });
+      await Capacitor.nativePromise('Share', 'share', { files: [uri] }); fait();
+    } catch (e) { if (!/cancel/i.test(e.message)) dire('Partage impossible : ' + e.message, 7000); }
+    return;
+  }
   if (navigator.canShare?.({ files: [fichier] })) {
     try { await navigator.share({ files: [fichier] }); fait(); return; }
     catch (e) { if (e.name === 'AbortError') return; }

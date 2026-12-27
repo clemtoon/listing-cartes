@@ -56,6 +56,9 @@ jobs:
           { echo "@${GITHUB_REPOSITORY_OWNER}, le catalogue est à jour et en ligne."; echo; tail -n +2 /tmp/resume.txt; echo; grep 'À TRADUIRE' /tmp/catalogue.txt || true; } > /tmp/message.md
           url=$(gh issue create --title "Catalogue : $(head -1 /tmp/resume.txt)" --body-file /tmp/message.md)
           grep -q 'À TRADUIRE' /tmp/catalogue.txt || gh issue close "$url"
+      - name: Refermer l'alerte d'un blocage passé
+        run: |
+          gh issue list --state open --search 'in:title "Catalogue : mise à jour bloquée"' --json number --jq '.[].number' | xargs -r -n1 gh issue close --comment 'Réglé au passage suivant.'
       - name: Prévenir d'un blocage
         if: failure()
         run: |

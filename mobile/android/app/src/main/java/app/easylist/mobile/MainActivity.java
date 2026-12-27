@@ -1,4 +1,4 @@
-package app.whatupload.mobile;
+package app.easylist.mobile;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

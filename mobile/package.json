@@ -1,5 +1,5 @@
 {
-  "name": "whatupload-mobile",
+  "name": "easylist-mobile",
   "private": true,
   "scripts": { "sync": "node www.js && cap sync" },
   "dependencies": {

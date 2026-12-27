@@ -1,4 +1,4 @@
-# Whatupload : mémo
+# EasyList : mémo
 
 Mini app web pour lister des cartes Pokémon FR et japonaises (toutes extensions) sur Whatnot depuis un iPhone.
 En ligne : https://easylist.pokegrapplercorp.workers.dev (Cloudflare Workers, se met à jour à chaque envoi sur `main` ; `wrangler.jsonc`, et `.assetsignore` qui ne laisse passer que les 3 fichiers de l’app). Ancienne adresse, à couper : https://clemtoon.github.io/listing-cartes/ (GitHub Pages).
@@ -54,7 +54,7 @@ Photos dans l’espace public `photos` (1 Go gratuit partagé avec whatstock, en
 
 **Cotes** : `pricing.cardmarket` de la fiche TCGdex, lue à l’ouverture de la carte. Médiane de trend / avg7 / avg30 ; champs `-holo` = reverse. Toutes langues, états et éditions confondus. 87 % des cartes FR et 79 % des japonaises (échantillon de décembre 2026).
 
-**Apps mobiles** : identifiant `app.whatupload.mobile`, à ne plus changer. L’app est embarquée : une modification n’arrive chez les testeurs qu’avec une nouvelle version (augmenter `versionCode` dans `mobile/android/app/build.gradle`).
+**Apps mobiles** (l’app s’appelait Whatupload ; la clé de signature en garde le nom) : identifiant `app.easylist.mobile`, à ne plus changer. L’app est embarquée : une modification n’arrive chez les testeurs qu’avec une nouvelle version (augmenter `versionCode` dans `mobile/android/app/build.gradle`).
 - APK : `cd mobile/android && CLE_ANDROID=/chemin/whatupload.jks CLE_ANDROID_MDP=… ./gradlew assembleRelease`. La clé `whatupload.jks` et son mot de passe sont chez Clément, jamais dans le dépôt (public) : sans eux, plus de mise à jour possible.
 - iPhone : distribution seulement par TestFlight, avec un compte Apple Developer payant.
 - La page web d’une app Android ne sait ni partager ni télécharger un fichier : `telecharger` passe par les plugins Filesystem et Share.

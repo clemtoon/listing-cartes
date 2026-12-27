@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#f3f4f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1016" media="(prefers-color-scheme: dark)">
-<title>Whatupload</title>
-<meta name="apple-mobile-web-app-title" content="Whatupload">
+<title>EasyList</title>
+<meta name="apple-mobile-web-app-title" content="EasyList">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
 <style>
@@ -135,7 +135,7 @@ ol { margin: 0; padding-left: 22px; color: var(--doux); } ol li { margin: 6px 0;
 </head>
 <body>
 <main id="connexion"><form id="connexion-form">
-  <h1>Whatupload</h1>
+  <h1>EasyList</h1>
   <p class="doux">Version bêta, sur invitation. Entre l’identifiant et le mot de passe que tu as reçus.</p>
   <input id="identifiant" placeholder="Identifiant" aria-label="Identifiant" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
   <input id="mdp" type="password" placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="current-password" required>
@@ -220,7 +220,7 @@ ol { margin: 0; padding-left: 22px; color: var(--doux); } ol li { margin: 6px 0;
 <script src="cartes.js?v=4b3dc82b"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T18:26:55.995Z";
+const VERSION = "2026-12-27T18:53:04.877Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();

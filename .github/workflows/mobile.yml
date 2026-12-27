@@ -16,7 +16,7 @@ jobs:
       - run: npm ci
       # Version finale, avec une clé jetable et l'inspection ouverte pour le test
       - run: |
-          echo '{ "appId": "app.whatupload.mobile", "appName": "Whatupload", "webDir": "www", "android": { "webContentsDebuggingEnabled": true } }' > capacitor.config.json
+          echo '{ "appId": "app.easylist.mobile", "appName": "EasyList", "webDir": "www", "android": { "webContentsDebuggingEnabled": true } }' > capacitor.config.json
           keytool -genkeypair -keystore "$RUNNER_TEMP/essai.jks" -alias whatupload -keyalg RSA -validity 2 -dname CN=essai -storepass essai-ci
           npm run sync && cd android && CLE_ANDROID="$RUNNER_TEMP/essai.jks" CLE_ANDROID_MDP=essai-ci ./gradlew -q assembleRelease
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -36,5 +36,5 @@ jobs:
           id=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone.*\(([0-9A-F-]{36})\)' | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id"
           xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/App.app
-          pid=$(xcrun simctl launch "$id" app.whatupload.mobile | awk '{print $2}')
+          pid=$(xcrun simctl launch "$id" app.easylist.mobile | awk '{print $2}')
           sleep 20 && kill -0 "$pid"

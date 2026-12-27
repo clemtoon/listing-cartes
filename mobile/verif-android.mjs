@@ -1,7 +1,7 @@
 // Dans l'émulateur, sur la version finale : écran de connexion, appareil photo et partage du CSV (les 2 points propres à Android)
 import { execSync } from 'node:child_process';
 import assert from 'node:assert';
-const APP = 'app.whatupload.mobile', adb = c => execSync('adb ' + c, { encoding: 'utf8' }), pause = ms => new Promise(ok => setTimeout(ok, ms));
+const APP = 'app.easylist.mobile', adb = c => execSync('adb ' + c, { encoding: 'utf8' }), pause = ms => new Promise(ok => setTimeout(ok, ms));
 async function jusqua(quoi, f) { let v; for (let i = 0; i < 30; i++) { try { if (v = await f()) return console.log('OK', quoi), v; } catch (e) { v = e.message; } await pause(1500); } console.log(`::error::${quoi} : ${v}`); console.log('::error::' + adb('logcat -d -t 400').split('\n').filter(l => /AndroidRuntime|Capacitor|chromium/.test(l)).slice(-12).join('|')); process.exit(1); }
 
 adb('install -r android/app/build/outputs/apk/release/app-release.apk');

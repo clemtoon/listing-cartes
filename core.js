@@ -44,13 +44,8 @@ const infos = c => ['Langue : ' + LANGUES[c.l], c.r && 'Rareté : ' + (c.h && c.
 
 const sku = (c, v) => `PKM-${c.l}-${c.c}-${{ ed1: 'ED1-', rev: 'REV-' }[v] || ''}${c.i}`.toUpperCase();
 
-// Même carte deux fois dans la liste : SKU suivi de -2, -3…
-function skuLibre(c, v, cartes) {
-  const base = sku(c, v), pris = new Set(cartes.map(x => x.l[12]));
-  let s = base;
-  for (let n = 2; pris.has(s); n++) s = base + '-' + n;
-  return s;
-}
+// SKU d'un exemplaire précis : la fin de son identifiant aléatoire le rend unique d'un lot et d'un vendeur à l'autre, et stable si on corrige la carte
+const skuUnique = x => `${sku(x.c, x.v)}-${x.id.slice(-10).toUpperCase()}`;
 
 function ligne(c, v, prix = tarif(c, v), photos = []) {
   return ['Trading Card Games', 'Cartes Pokémon',

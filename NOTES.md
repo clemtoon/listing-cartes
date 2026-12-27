@@ -72,7 +72,7 @@ Photos dans l’espace public `photos` (1 Go gratuit partagé avec whatstock, en
 ## Règles métier
 
 - Prix : taux choisi dans « Ma liste » (100 % par défaut) × cote, en euros entiers, 1 € minimum. Sans cote : holo 15 €, sinon Édition 1 5 €, sinon 3 €. Un prix changé à la main n’est plus touché par le taux.
-- Titre : `Nom 05/62 - Extension[ - EDITION 1| - REVERSE][ - JAP]`. SKU : `PKM-<FR|JA>-<SET>-[ED1-|REV-]<N°>`, avec `-2`, `-3` en cas de doublon dans la liste.
+- Titre : `Nom 05/62 - Extension[ - EDITION 1| - REVERSE][ - JAP]`. SKU : `PKM-<FR|JA>-<SET>-[ED1-|REV-]<N°>-<10 caractères de l’identifiant de la carte>`, posé à l’export. Un renvoi garde les mêmes, une copie en reçoit de nouveaux.
 - Fichier exporté : `whatnot_<AAAA-MM-JJ>_<n>.csv`, où n est le numéro d'export du jour.
 - Objet du mail : « Ton listing Whatnot est prêt ».
 

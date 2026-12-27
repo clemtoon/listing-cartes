@@ -438,6 +438,7 @@ function ouvrir(c, x = null) { // x : carte de la liste à corriger
   $('msg').textContent = ''; $('q').blur(); $('fiche').hidden = false;
   history.pushState({ fiche: true }, ''); // le bouton retour ferme la fiche
   camera();
+  if (x && photos.length) dire('Touche une photo pour la refaire', 5000);
 }
 
 function fermer() {
@@ -537,7 +538,6 @@ $('ajouter').onclick = async () => {
 
   // Ordre de prise de vue : la face (1re photo) va dans Image URL 1
   const v = variante, l = ligne(c, v, prix, lotPhotos.map(p => p.url));
-  l[12] = skuLibre(c, v, liste.filter(y => y.id !== x?.id));
   const nouvelle = { id: x?.id || crypto.randomUUID(), l, c, v, main: manuel, ...(fiche !== 'erreur' ? { cote: lireCote(fiche, v) } : x?.v === v && { cote: x.cote }) };
   const i = liste.findIndex(y => y.id === nouvelle.id); // cherchée par id : la liste a pu être relue en ligne
   if (i < 0) liste.push(nouvelle); else liste[i] = nouvelle;
@@ -589,7 +589,7 @@ async function mesLots() {
       el('span', { className: 'doux petit', textContent: `${x.nb} carte${x.nb > 1 ? 's' : ''} · exporté le ${new Date(x.exporte).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` }),
       el('div', {}, bouton('Renvoyer le CSV', c => preparerExport(c, true)), bouton('Copier dans ma liste', c => {
         if (!confirm(`Copier ${c.length} carte${c.length > 1 ? 's' : ''} dans ta liste ?`)) return;
-        for (const y of c) liste.push({ ...y, id: crypto.randomUUID(), l: y.l.with(12, skuLibre(y.c, y.v, liste)) });
+        for (const y of c) liste.push({ ...y, id: crypto.randomUUID(), l: [...y.l] }); // nouvel identifiant, donc nouveau SKU à l'export
         sauver(); scrollTo(0, 0); dire('Cartes copiées dans ta liste');
       })));
   }));
@@ -614,6 +614,7 @@ async function completerCotes() {
 let aExporter = [], renvoi = false; // renvoi : lot déjà exporté
 function preparerExport(cartes, dejaExporte) {
   aExporter = [...cartes]; renvoi = dejaExporte;
+  if (!renvoi) for (const x of aExporter) x.l[12] = skuUnique(x); // un renvoi garde les SKU déjà importés dans Whatnot
   $('nom-lot').hidden = renvoi; $('nom-lot').value = 'Lot du ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
   $('envoi-aide').textContent = 'On t’envoie le fichier à importer dans Whatnot.' + (renvoi ? '' : ' Ces cartes passent ensuite dans tes lots exportés.');
   $('email').value = localStorage.getItem('email') || ''; $('envoi').showModal();

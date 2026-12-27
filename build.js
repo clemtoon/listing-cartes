@@ -1,8 +1,8 @@
 // node build.js : vérifie core.js sur tout le catalogue (cartes.js), puis écrit index.html
 const fs = require('fs'), assert = require('assert');
 const core = fs.readFileSync('core.js', 'utf8'), catalogue = fs.readFileSync('cartes.js', 'utf8');
-const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuLibre } =
-  new Function(catalogue + core + 'return { CARTES: deplier(CATALOGUE), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuLibre };')();
+const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique } =
+  new Function(catalogue + core + 'return { CARTES: deplier(CATALOGUE), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique };')();
 const fr = CARTES.filter(c => c.l === 'fr'), ja = CARTES.filter(c => c.l === 'ja');
 const trouve = (cartes, q) => chercher(cartes, q).map(c => c.c + ' ' + c.i);
 
@@ -35,7 +35,7 @@ const l = ligne(ecto[0], 'ed1');
 assert.strictEqual(l[2], 'Ectoplasma 05/62 - Fossile - EDITION 1');
 assert.strictEqual(l[12], 'PKM-FR-BASE3-ED1-5');
 assert(l[3].includes('\nLangue : Français · Rareté : Rare Holo · Ensemble : Fossile\n'));
-assert.deepStrictEqual([[], ['PKM-FR-BASE3-ED1-5'], ['PKM-FR-BASE3-ED1-5', 'PKM-FR-BASE3-ED1-5-2']].map(pris => skuLibre(ecto[0], 'ed1', pris.map(s => ({ l: Array(13).fill(s) })))), ['PKM-FR-BASE3-ED1-5', 'PKM-FR-BASE3-ED1-5-2', 'PKM-FR-BASE3-ED1-5-3']);
+assert.strictEqual(skuUnique({ id: '3f9ac21e-77b0-4c1d-9e55-a04d5be819c6', c: ecto[0], v: 'ed1' }), 'PKM-FR-BASE3-ED1-5-4D5BE819C6');
 assert(!ligne({ ...ecto[1], r: '' }, '')[3].includes('Rareté'));
 const j = ligne(carte('SV2a', '006'), '');
 assert.strictEqual(j[2], 'Dracaufeu ex 006/165 - SV2a Pokémon Card 151 - JAP');

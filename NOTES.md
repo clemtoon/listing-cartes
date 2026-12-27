@@ -17,7 +17,9 @@ Bêta fermée : identifiant et mot de passe donnés par Clément, demandés une 
 | `index.html` | Généré, c'est la page publiée. Ne pas modifier à la main. |
 | `comptes.sql` | Comptes des testeurs et stockage des photos (Supabase, projet `whatstock`). En tête : comment créer, couper ou rendre un accès. |
 | `serveur.gs` | Script Google Apps Script du compte pokegrapplercorp@gmail.com : envoie le CSV par mail. Son URL va dans `SERVEUR` (`template.html`). |
-| `icone.svg` | Source de `apple-touch-icon.png` (180 px). |
+| `icone.svg` | Source de `apple-touch-icon.png` (180 px) et des icônes de `mobile/`. |
+| `mobile/` | Apps Android et iPhone (Capacitor, Node 24) : embarquent `index.html` et `cartes.js`. `npm ci && npm run sync` recopie l’app. |
+| `.github/workflows/mobile.yml` | À chaque envoi : compile les deux apps et les ouvre dans un émulateur. |
 
 Mise à jour : modifier `core.js` / `template.html`, `node build.js`, puis committer `index.html` (et `cartes.js` s'il a changé) et pousser.
 
@@ -51,6 +53,11 @@ Pour mettre à jour sans changer l'URL : Déployer, Gérer les déploiements, Mo
 Photos dans l’espace public `photos` (1 Go gratuit partagé avec whatstock, environ 3 000 photos). ImgBB abandonné : il refusait au hasard des photos envoyées depuis Google.
 
 **Cotes** : `pricing.cardmarket` de la fiche TCGdex, lue à l’ouverture de la carte. Médiane de trend / avg7 / avg30 ; champs `-holo` = reverse. Toutes langues, états et éditions confondus. 87 % des cartes FR et 79 % des japonaises (échantillon de décembre 2026).
+
+**Apps mobiles** : identifiant `app.whatupload.mobile`, à ne plus changer. L’app est embarquée : une modification n’arrive chez les testeurs qu’avec une nouvelle version (augmenter `versionCode` dans `mobile/android/app/build.gradle`).
+- APK : `cd mobile/android && CLE_ANDROID=/chemin/whatupload.jks CLE_ANDROID_MDP=… ./gradlew assembleRelease`. La clé `whatupload.jks` et son mot de passe sont chez Clément, jamais dans le dépôt (public) : sans eux, plus de mise à jour possible.
+- iPhone : distribution seulement par TestFlight, avec un compte Apple Developer payant.
+- La page web d’une app Android ne sait ni partager ni télécharger un fichier : `telecharger` passe par les plugins Filesystem et Share.
 
 ## Règles métier
 

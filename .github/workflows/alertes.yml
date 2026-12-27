@@ -1,0 +1,31 @@
+# Toutes les 30 min environ (GitHub prend parfois du retard) : le site, la connexion, les prix et l'envoi du CSV répondent-ils ?
+# Une issue par panne, donc un mail ; refermée avec un second mail quand c'est réparé.
+name: Alertes
+on:
+  schedule: [{ cron: '11,41 * * * *' }]
+  workflow_dispatch: { inputs: { essai: { description: 'Simuler une panne du site, pour vérifier que le mail arrive', type: boolean, default: false } } }
+permissions: { contents: read, issues: write, actions: write }
+concurrency: alertes
+env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+jobs:
+  alertes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      # GitHub arrête un travail programmé après 60 jours sans activité dans le dépôt
+      - run: gh api -X PUT "repos/$GH_REPO/actions/workflows/alertes.yml/enable"
+      - env: { ESSAI: '${{ inputs.essai }}' }
+        run: |
+          set -o pipefail
+          node tests/alertes.js | tee /tmp/etat.txt
+          ouvertes=$(gh issue list --state open --limit 100 --json number,title)
+          while IFS=$'\t' read -r etat nom detail; do
+            n=$(jq -r --arg t "Panne : $nom" '[.[] | select(.title == $t).number][0] // empty' <<< "$ouvertes")
+            if [ "$etat" = PANNE ] && [ -z "$n" ]; then
+              gh issue create --title "Panne : $nom" --body "@${GITHUB_REPOSITORY_OWNER}, ça ne répond plus depuis au moins une minute : $detail. Un autre mail partira quand ce sera réparé." < /dev/null
+            elif [ "$etat" = ok ] && [ -n "$n" ]; then
+              gh issue close "$n" --comment "@${GITHUB_REPOSITORY_OWNER}, c'est réparé." < /dev/null
+            fi
+          done < /tmp/etat.txt

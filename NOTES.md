@@ -113,6 +113,7 @@ poser toutes les questions d'un coup, tout faire, une seule mise à jour publié
 - Il écrit sur `main` : avant de travailler, `git fetch` puis fusionner `origin/main` dans sa branche. `index.html` et `beta.html` se contredisent à chaque fois : `node build.js` les refait.
 - **Tests** (`tests.yml`) à chaque envoi. Publier l'app : pousser la branche, attendre qu'il soit vert, demander l'accord de Clément, pousser sur `main`, puis `node tests/en-ligne.js`.
 - Cloudflare lance `node build.js verifier` avant chaque mise en ligne (`wrangler.jsonc`) : en cas d'échec, l'ancienne version reste. Les parcours du navigateur n'y tournent pas.
+- **Alertes** (`alertes.yml`), toutes les 30 min environ : site, connexion et base, prix, envoi du CSV. Une issue par panne, refermée quand c'est réparé ; Clément reçoit un mail à chaque fois. Case « essai » pour simuler une panne.
 - **Retour arrière** (`retour.yml`), à la main dans Actions : remet la version d'avant le dernier envoi, avec la date du jour pour que les téléphones l'acceptent, et met le robot du catalogue en pause.
 - **Sauvegarde** : chaque nuit dans la base (`private.sauvegardes`, 14 jours) : comptes, listes, retours. Pour rendre ses listes à un vendeur : `select private.restaurer('jean', '2026-12-28');`. Copiée ensuite dans le dépôt privé `easylist-sauvegardes` (son README dit comment s'en servir). Les photos ne sont pas sauvegardées.
 

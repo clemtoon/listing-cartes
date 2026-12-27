@@ -69,7 +69,7 @@ input[type=number] { -moz-appearance: textfield; } input::-webkit-inner-spin-but
 .recherche svg { position: absolute; left: 16px; top: 16px; color: var(--bleu); }
 #q { padding: 0 14px 0 50px; height: 56px; border: 0; font-size: 18px; font-weight: 550; -webkit-appearance: none; background: #fff; color: #11132b; } #q::placeholder { color: #5b5f7d; }
 .scene { background: var(--bleu); color: #fff; padding: 12px var(--bord) 30px; text-align: center; overflow: hidden; }
-.eventail { display: flex; justify-content: center; height: 264px; padding-top: 14px; }
+.eventail { isolation: isolate; display: flex; justify-content: center; height: 264px; padding-top: 14px; }
 .eventail button { width: 150px; flex: none; margin: 0 -23px; transform-origin: 50% 120%; filter: drop-shadow(0 10px 14px #0b1266a6); }
 .eventail button:nth-child(1) { transform: rotate(-10deg); } .eventail button:nth-child(2) { z-index: 1; } .eventail button:nth-child(3) { transform: rotate(10deg); }
 .eventail img { width: 100%; aspect-ratio: 63/88; border-radius: 8px; display: block; background: var(--bleu-creux); object-fit: cover; }
@@ -265,7 +265,7 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
 <script src="cartes.js?v=4b3dc82b"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T19:11:18.719Z";
+const VERSION = "2026-12-27T20:08:58.188Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();

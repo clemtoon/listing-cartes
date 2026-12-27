@@ -188,7 +188,8 @@ dialog label { display: grid; gap: 6px; font-size: 14px; font-weight: 650; } dia
 /* Aide : boutons « ? » des trois onglets, et leur feuille */
 .haut > :first-child { margin-right: auto; } .aide { background: #ffffff24; color: inherit; font-size: 19px; font-weight: 800; }
 @media (max-width: 359px) { .haut { gap: 6px; } .haut .segments button { padding: 0 6px; font-size: 13px; } .marque { font-size: 15px; } }
-#aide h2 { margin-bottom: 10px; } #aide details { border-top: 1px solid var(--trait); } #aide summary { padding: 13px 0; } #aide details p { margin: 0 0 14px; color: var(--doux); line-height: 1.45; } #aide details[open] p { animation: entrer .3s var(--glisse); } #aide .leger { width: 100%; margin-top: 12px; }
+#aide h2 { margin-bottom: 10px; } #aide details { border-top: 1px solid var(--trait); } #aide summary { padding: 11px 0; } #aide details p { margin: 0 0 14px; color: var(--doux); line-height: 1.45; } #aide details[open] p { animation: entrer .3s var(--glisse); } #aide ul { margin: 0 0 14px; padding-left: 20px; list-style: disc; color: var(--doux); line-height: 1.4; } #aide li { margin: 4px 0; } #aide details[open] ul { animation: entrer .3s var(--glisse); }
+#aide .leger { width: 100%; margin-top: 12px; }
 #accord div { display: grid; gap: 8px; margin-top: 18px; } #accord p { margin: 8px 0 0; } .danger { background: #c4283c; } .danger:active, .danger:hover { background: #a51f31 !important; }
 html:has(dialog[open], #fiche:not([hidden])) { overflow: hidden; }
 dialog form { display: grid; gap: 12px; } dialog h2 { font-size: 26px; padding-right: 48px; } dialog form p { margin: -4px 0 4px; } .croix { position: absolute; right: 12px; top: 12px; }
@@ -342,6 +343,13 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <details name="aide"><summary>Pourquoi vérifier les prix ?</summary><p>On ne reçoit qu’un prix par carte, toutes langues, tous états et toutes éditions confondus. Une 1re&nbsp;Édition ou une carte abîmée peut valoir bien plus, ou bien moins. Sans cote, l’app met 3, 5 ou 15&nbsp;€ par défaut. Pour tes cartes chères, compare avec les annonces sur <a href="https://www.cardmarket.com/fr/Pokemon" target="_blank" rel="noopener">Cardmarket</a>.</p></details>
   <details name="aide"><summary>Je n’ai pas reçu le mail</summary><p>Regarde dans tes spams. Sinon, va dans Ma liste, «&nbsp;Lots exportés&nbsp;», puis «&nbsp;Renvoyer le CSV&nbsp;». Tu peux aussi récupérer le fichier sans mail.</p></details>
   <details name="aide"><summary>Ma liste est-elle sauvegardée ?</summary><p>Oui, en ligne. Connecte-toi avec le même identifiant sur un autre téléphone, tu la retrouves.</p></details>
+  <details name="aide" id="nouveautes"><summary>Version 1.0 : quoi de neuf ?</summary><ul>
+    <li class="premium">Tes cartes sont reconnues par photo.</li>
+    <li>Bouton d’aide, avec l’origine des prix.</li>
+    <li>Mail plus court, CSV à ton nom.</li>
+    <li>Corrigé : l’app se met à jour toute seule.</li>
+    <li>Corrigé : photos perdues à la mise à jour.</li>
+  </ul></details>
   <button class="leger" id="aide-retour">Poser une autre question</button>
 </dialog>
 <dialog id="accord" aria-labelledby="accord-titre"><h2 id="accord-titre" tabindex="-1" autofocus></h2><p class="doux" id="accord-texte"></p><div><button class="plein danger" id="accord-oui"></button><button class="leger" id="accord-non">Annuler</button></div></dialog>
@@ -349,14 +357,27 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 
 <script src="cartes.js?v=377d1049"></script>
 <script>
-// Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T21:56:00.763Z";
-const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
-  const v = t.match(/const VERSION = "([^"]+)"/);
-  if (v && v[1] !== VERSION) location.reload();
-}).catch(() => {});
+// Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
+const VERSION = "2026-12-27T22:04:05.499Z";
+const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
+if (dejaTentee) history.replaceState(null, '', location.pathname);
+let verifiee = 0; // dernière vérification réussie ou en cours
+function rienEnCours() { // recharger ferait perdre des photos, une correction ou un retour en cours d'écriture
+  try { return !gardees && !(ouverte && (!scan || photos.length)) && !document.querySelector('dialog[open]') && !$('texte').value; } catch { return true; } // version cassée : elle doit pouvoir se remplacer
+}
+async function verifierMaj(essais = 3) {
+  if (document.hidden || Date.now() - verifiee < 30000) return;
+  verifiee = Date.now();
+  try {
+    const r = await fetch(location.pathname, { cache: 'reload', signal: AbortSignal.timeout(10000) }), v = (await r.text()).match(/const VERSION = "([^"]+)"/)?.[1];
+    if (!(v > VERSION) || v === dejaTentee) return;
+    if (rienEnCours()) location.replace(location.pathname + '?v=' + encodeURIComponent(v)); // adresse jamais vue : l'iPhone ne peut pas ressortir l'ancienne page
+    else verifiee = 0; // au prochain retour dans l'app
+  } catch { verifiee = 0; if (essais > 1) setTimeout(verifierMaj, 3000, essais - 1); } // au réveil, le réseau met parfois quelques secondes à revenir
+}
 verifierMaj();
-document.addEventListener('visibilitychange', () => document.hidden || verifierMaj());
+// L'iPhone n'envoie pas toujours le même signal au retour dans l'app
+document.addEventListener('visibilitychange', () => verifierMaj()); addEventListener('pageshow', () => verifierMaj()); addEventListener('focus', () => verifierMaj());
 // Partagé entre l'app (inliné dans index.html) et build.js
 const HEADER = ['Catégorie','Sous-catégorie','Titre','Description','Quantité','Type','Prix','Profil de livraison','Offres Acceptées','Matières dangereuses','État','Coût par article','SKU',...[1,2,3,4,5,6,7,8].map(i => 'Image URL ' + i)];
 
@@ -669,6 +690,7 @@ for (const d of document.querySelectorAll('dialog')) {
 }
 for (const b of document.querySelectorAll('.aide')) b.onclick = () => $('aide').showModal();
 $('aide-retour').onclick = () => { replier($('aide')); if (ongletActif !== 'retours') onglet('retours'); };
+if (!PREMIUM) document.querySelector('#nouveautes .premium').remove();
 if (PREMIUM) $('aide-comment').textContent = 'Photographie la face puis le dos : l’app reconnaît la carte, tu confirmes. Si elle se trompe, touche «\u00a0Chercher\u00a0», tes photos sont gardées. À la fin, exporte le CSV et importe-le sur Whatnot depuis un ordinateur. Le mail te montre où cliquer.';
 function demander(titre, texte, oui) {
   $('accord-titre').textContent = titre; $('accord-texte').textContent = texte; $('accord-oui').textContent = oui; $('accord').showModal();

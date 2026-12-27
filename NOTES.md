@@ -108,3 +108,8 @@ poser toutes les questions d'un coup, tout faire, une seule mise à jour publié
 ## Aide
 
 Bouton « ? » des trois onglets, feuille `#aide` de `template.html`. À relire si le calcul de la cote (`core.js`), les prix par défaut ou le parcours changent : ses réponses les décrivent.
+
+## Versions
+
+- À chaque publication qui change l'app : augmenter le numéro et réécrire la liste « quoi de neuf » dans `#nouveautes` (`template.html`), en mots de vendeur. Seule la dernière version est affichée ; l'historique est dans git.
+- La mise à jour ne dépend pas de ce numéro mais de la date de `build.js` (`VERSION`) : au retour dans l'app, une date plus récente en ligne recharge la page, sauf si quelque chose est en cours (`rienEnCours`).

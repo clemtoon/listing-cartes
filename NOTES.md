@@ -1,7 +1,8 @@
 # Whatupload : mémo
 
 Mini app web (une page, sans serveur) pour lister des cartes Pokémon FR et japonaises (toutes extensions) sur Whatnot depuis un iPhone.
-En ligne : https://clemtoon.github.io/whtanot_uploader/ (GitHub Pages, branche `main`).
+En ligne : https://clemtoon.github.io/listing-cartes/ (GitHub Pages, branche `main`).
+Copie de `whtanot_uploader` (app Wizard FR d’origine, toujours en ligne). Même adresse github.io, donc même mémoire du téléphone : la clé ImgBB et le lien du script mail sont partagés, la liste est à part (clé `cartes`).
 
 ## Fichiers
 
@@ -66,5 +67,5 @@ Pour mettre à jour sans changer l'URL : Déployer, Gérer les déploiements, Mo
 
 ## Backlog = Issues GitHub
 Clément note les changements voulus en issues (app GitHub sur iPhone). Sur « traite le backlog » :
-lire les issues ouvertes (`curl -s https://api.github.com/repos/clemtoon/whtanot_uploader/issues?state=open`, pas de `gh` sur le PC),
+lire les issues ouvertes (`curl -s https://api.github.com/repos/clemtoon/listing-cartes/issues?state=open`, pas de `gh` sur le PC),
 poser toutes les questions d'un coup, tout faire, une seule mise à jour publiée ; chaque commit dit `Closes #N` pour fermer l'issue au push.

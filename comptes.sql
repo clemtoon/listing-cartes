@@ -171,3 +171,34 @@ create policy "testeurs : créer ses lots" on public.lots for insert to authenti
   with check (qui = (select auth.uid()) and (select auth.jwt()) -> 'app_metadata' -> 'testeur' = 'true'::jsonb);
 create policy "testeurs : modifier ses lots" on public.lots for update to authenticated
   using (qui = (select auth.uid()) and (select auth.jwt()) -> 'app_metadata' -> 'testeur' = 'true'::jsonb) with check (qui = (select auth.uid()));
+
+-- Sauvegarde de chaque nuit : comptes, listes et retours, 14 jours. Répare une erreur ou un bug, pas la perte du projet entier (même base).
+-- shortcut: chaque copie est complète, à alléger si les listes dépassent quelques dizaines de Mo (base gratuite : 500 Mo)
+create table private.sauvegardes (quand timestamptz primary key default now(), donnees jsonb not null);
+alter table private.sauvegardes enable row level security;
+revoke all on private.sauvegardes from public, anon, authenticated;
+
+create function private.sauvegarder() returns void language sql set search_path = '' as $$
+  insert into private.sauvegardes (donnees) select jsonb_build_object(
+    'comptes', (select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email, 'encrypted_password', u.encrypted_password, 'raw_app_meta_data', u.raw_app_meta_data, 'created_at', u.created_at, 'mdp', m.mdp)), '[]')
+      from auth.users u left join private.mots_de_passe m on m.qui = u.id where u.raw_app_meta_data -> 'testeur' = 'true'::jsonb),
+    'lots', (select coalesce(jsonb_agg(l), '[]') from public.lots l),
+    'retours', (select coalesce(jsonb_agg(r), '[]') from public.retours r));
+  delete from private.sauvegardes where quand < now() - interval '14 days';
+$$;
+revoke all on function private.sauvegarder from public;
+select cron.schedule('easylist-sauvegarde', '15 3 * * *', 'select private.sauvegarder()');
+
+-- Rend à un vendeur ses listes telles qu'elles étaient : select private.restaurer('jean', '2026-12-28');
+-- Elles arrivent dans ses « Lots exportés », d'où il peut les reprendre. Rien de ce qu'il a aujourd'hui n'est touché.
+create function private.restaurer(identifiant text, jour date) returns int language plpgsql set search_path = '' as $$
+declare _n int;
+begin
+  insert into public.lots (id, qui, nom, cartes, exporte, version)
+    select gen_random_uuid(), u.id, left('Retrouvé : ' || coalesce(nullif(l ->> 'nom', ''), 'ma liste'), 80), l -> 'cartes', now(), 1
+    from auth.users u, (select donnees from private.sauvegardes where (quand at time zone 'Europe/Paris')::date = jour order by quand desc limit 1) s, jsonb_array_elements(s.donnees -> 'lots') l
+    where u.email = lower(identifiant) || '@testeur.invalid' and l ->> 'qui' = u.id::text and jsonb_array_length(l -> 'cartes') > 0;
+  get diagnostics _n = row_count;
+  return _n;
+end $$;
+revoke all on function private.restaurer from public;

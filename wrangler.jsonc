@@ -1,2 +1,2 @@
-// Mise en ligne sur Cloudflare à chaque envoi sur main. Seuls les fichiers autorisés dans .assetsignore sont publiés
-{ "name": "easylist", "compatibility_date": "2026-12-17", "workers_dev": true, "preview_urls": false, "assets": { "directory": "." } }
+// Mise en ligne sur Cloudflare à chaque envoi sur main, seulement si build.command passe (toutes les vérifications de build.js). Seuls les fichiers autorisés dans .assetsignore sont publiés
+{ "name": "easylist", "build": { "command": "node build.js verifier" }, "compatibility_date": "2026-12-17", "workers_dev": true, "preview_urls": false, "assets": { "directory": "." } }

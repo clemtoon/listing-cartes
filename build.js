@@ -108,6 +108,13 @@ const bloc = fs.readFileSync('session.js', 'utf8');
   });
 }
 
+// Mise à jour automatique du catalogue : une nouvelle extension passe, une panne de TCGdex non
+{
+  const { comparer } = require('./controle.js'), refuse = l => comparer(CARTES, l).refus.length, nouvelle = { ...CARTES[0], c: 'neuve', s: 'Neuve' };
+  assert.deepStrictEqual([refuse(CARTES), refuse([...CARTES, nouvelle]), comparer(CARTES, [...CARTES, nouvelle]).titre], [0, 0, '1 nouvelle carte']);
+  for (const [cas, l] of [['carte disparue', CARTES.slice(1)], ['noms changés', CARTES.map(c => c.l === 'ja' ? { ...c, n: c.j || '?' } : c)], ['images perdues', CARTES.map(c => c.l === 'ja' ? { ...c, img: '' } : c)], ['trop de cartes', [...CARTES, ...Array.from({ length: 3001 }, (_, i) => ({ ...nouvelle, i: 'n' + i }))]]]) assert(refuse(l), cas);
+}
+
 // Listes : deux téléphones d'un même compte, face à une fausse base qui applique les règles de comptes.sql
 const telephones = fs.readFileSync('lots.js', 'utf8');
 (async () => {
@@ -151,13 +158,16 @@ const telephones = fs.readFileSync('lots.js', 'utf8');
   const lecture = a2.synchroniser(); a2.ajouter('i'); await lecture; await a2.synchroniser(); assert.deepStrictEqual([a2.noms(), lignes.filter(l => !l.exporte).length], ['i', 1], 'ajout pendant une lecture');
 })().catch(e => { console.error(e); process.exit(1); });
 
-if (process.argv[2]) fs.writeFileSync(process.argv[2], mails[0].htmlBody); // node build.js mail.html : aperçu du mail
+// node build.js verifier : lancé par Cloudflare avant la mise en ligne (wrangler.jsonc). N'écrit rien, et refuse des pages qui ne viennent pas des sources du dépôt
+const verifier = process.argv[2] === 'verifier';
+if (process.argv[2] && !verifier) fs.writeFileSync(process.argv[2], mails[0].htmlBody); // node build.js mail.html : aperçu du mail
 
 // ?v= : l'iPhone recharge cartes.js quand il change
 const empreinte = f => f + '?v=' + require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8);
 const version = JSON.stringify(new Date().toISOString());
 // Deux pages, un seul code : beta.html (testeurs premium) avec la reconnaissance par photo
-for (const [page, premium] of [['index.html', false], ['beta.html', true]]) fs.writeFileSync(page, fs.readFileSync('template.html', 'utf8')
+for (const [page, premium] of [['index.html', false], ['beta.html', true]]) {
+  const contenu = fs.readFileSync('template.html', 'utf8')
   .replace('/*CORE*/', () => core)
   .replace('/*SESSION*/', () => bloc)
   .replace('/*LOTS*/', () => fs.readFileSync('lots.js', 'utf8'))
@@ -165,5 +175,9 @@ for (const [page, premium] of [['index.html', false], ['beta.html', true]]) fs.w
   .replace('/*PREMIUM*/false', premium)
   .replace('/*OUVRIER*/', empreinte('reconnaissance.js')).replace('/*EMPREINTES*/', empreinte('empreintes.bin'))
   .replace('src="cartes.js"', `src="${empreinte('cartes.js')}"`)
-  .replace("/*VERSION*/'dev'", () => version));
+  .replace("/*VERSION*/'dev'", () => version);
+  const sansDate = t => t.replace(/const VERSION = "[^"]+"/, '');
+  if (!verifier) fs.writeFileSync(page, contenu);
+  else assert(sansDate(fs.readFileSync(page, 'utf8')) === sansDate(contenu), page + ' : relancer node build.js avant de publier');
+}
 console.log('OK', fr.length, 'cartes FR,', ja.length, 'cartes JAP');

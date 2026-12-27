@@ -1,19 +1,26 @@
-# python3 empreintes.py <dossier de cache> : écrit empreintes.bin, à refaire après chaque catalogue.js. Demande numpy et Pillow.
-# Télécharge les petites images du catalogue (environ 8 min la première fois, puis seulement les nouvelles).
+# python3 empreintes.py [ancien cartes.js] : écrit empreintes.bin, à refaire après chaque catalogue.js. Demande numpy et Pillow.
+# Avec l'ancien catalogue, celui d'empreintes.bin, seules les nouvelles images sont téléchargées et les autres empreintes ne bougent pas.
+# Sans lui, tout est recalculé (environ 8 min). shortcut: les axes restent ceux du premier calcul, à refaire en entier si la reconnaissance baisse
 import io, json, os, subprocess, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 
-K, SENS = 128, 8  # composantes gardées, directions de contour
-cache = os.path.join(sys.argv[1], 'vignettes.npz')
-JS = "const fs=require('fs'),lire=f=>fs.readFileSync(f,'utf8');const [C,n]=new Function(lire('cartes.js')+lire('core.js')+lire('reconnaissance.js')+'const C=deplier(CATALOGUE);return [C,controler(C)]')();console.log(JSON.stringify([C.map(c=>c.img||''),n]))"
-urls, controle = json.loads(subprocess.run(['node', '-e', JS], capture_output=True, check=True, text=True).stdout)
+K, SENS, D = 128, 8, 704  # composantes gardées, directions de contour, mesures par image
+JS = "const fs=require('fs'),lire=f=>fs.readFileSync(f,'utf8');const [C,n]=new Function(lire(process.argv[1])+lire('core.js')+lire('reconnaissance.js')+'const C=deplier(CATALOGUE);return [C,controler(C)]')();console.log(JSON.stringify([C.map(c=>c.img||''),n]))"
+catalogue = lambda f: json.loads(subprocess.run(['node', '-e', JS, f], capture_output=True, check=True, text=True).stdout)
+urls, controle = catalogue('cartes.js')
 
-connues = {}
-if os.path.exists(cache):
-    z = np.load(cache)
-    connues = dict(zip(z['urls'].tolist(), z['vignettes']))
+connues, axes = {}, None  # image -> empreinte déjà calculée
+if len(sys.argv) > 1:
+    avant, controle_avant = catalogue(sys.argv[1])
+    with open('empreintes.bin', 'rb') as f:
+        n, k, c = np.frombuffer(f.read(12), '<u4')
+        assert (n, k, c) == (len(avant), K, controle_avant), "empreintes.bin ne va pas avec l'ancien catalogue : relancer sans argument"
+        moyenne, axes, echelles = (np.frombuffer(f.read(4 * m), '<f4') for m in (D, K * D, K))
+        axes = axes.reshape(K, D).T
+        # Une empreinte à zéro : image illisible la dernière fois, on réessaie
+        connues = {u: e for u, e in zip(avant, np.frombuffer(f.read(), np.int8).reshape(n, K)) if u and e.any()}
 
 def vignette(url):
     for essai in range(4):
@@ -27,8 +34,7 @@ def vignette(url):
     return url, None
 
 with ThreadPoolExecutor(32) as p:
-    connues.update((u, v) for u, v in p.map(vignette, sorted({u for u in urls if u and u not in connues})) if v is not None)
-np.savez(cache, urls=np.array(list(connues)), vignettes=np.stack(list(connues.values())))
+    nouvelles = {u: v for u, v in p.map(vignette, sorted({u for u in urls if u and u not in connues})) if v is not None}
 
 # Même calcul que contours() dans reconnaissance.js, où il est expliqué
 def contours(A):
@@ -45,20 +51,22 @@ def contours(A):
     v = np.sqrt(v / (np.sqrt(e)[..., None] + 20)).reshape(n, -1)
     return v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-6)
 
-ici = [i for i, u in enumerate(urls) if u in connues]
-V = np.concatenate([contours(np.stack([connues[urls[i]] for i in ici[k:k + 1000]])) for k in range(0, len(ici), 1000)])
-
-# Composantes principales ramenées au même poids : 128 octets par carte au lieu de 704 nombres, et moins de confusions entre cartes au même décor
-moyenne = V.mean(0)
-poids, axes = np.linalg.eigh(np.cov((V - moyenne).T))
-axes = (axes[:, ::-1][:, :K] / np.sqrt(poids[::-1][:K])).astype(np.float32)
-P = (V - moyenne) @ axes
-echelles = np.abs(P).max(0) / 127
-codes = np.zeros((len(urls), K), np.int8)
-codes[ici] = np.round(P / echelles)
+if axes is None:
+    # Composantes principales ramenées au même poids : 128 octets par carte au lieu de 704 nombres, et moins de confusions entre cartes au même décor
+    A = [nouvelles[u] for u in urls if u in nouvelles]
+    V = np.concatenate([contours(np.stack(A[k:k + 1000])) for k in range(0, len(A), 1000)])
+    moyenne = V.mean(0)
+    poids, axes = np.linalg.eigh(np.cov((V - moyenne).T))
+    axes = (axes[:, ::-1][:, :K] / np.sqrt(poids[::-1][:K])).astype(np.float32)
+    echelles = np.abs((V - moyenne) @ axes).max(0) / 127
+a_faire = list(nouvelles)
+for k in range(0, len(a_faire), 1000):
+    P = (contours(np.stack([nouvelles[u] for u in a_faire[k:k + 1000]])) - moyenne) @ axes / echelles
+    connues.update(zip(a_faire[k:k + 1000], np.clip(np.round(P), -127, 127).astype(np.int8)))
+codes = np.stack([connues.get(u, np.zeros(K, np.int8)) for u in urls])
 with open('empreintes.bin', 'wb') as f:
     f.write(np.array([len(urls), K, controle], '<u4').tobytes())
     for x in (moyenne, axes.T, echelles):
         f.write(x.astype('<f4').tobytes())
     f.write(codes.tobytes())
-print(f'{len(ici)} empreintes sur {len(urls)} cartes, {os.path.getsize("empreintes.bin") / 1e6:.1f} Mo')
+print(f'{len(nouvelles)} images lues, {int(codes.any(1).sum())} empreintes sur {len(urls)} cartes, {os.path.getsize("empreintes.bin") / 1e6:.1f} Mo')

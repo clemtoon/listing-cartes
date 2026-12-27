@@ -17,9 +17,11 @@ Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de pas
 | `reconnaissance.js` | Reconnaît une carte à ses contours, dans le téléphone. Utilisé pour l'instant par l'essai de `admin.html` seulement. |
 | `beta.html` | Produit par `build.js` depuis le même `template.html` que `index.html` : l'app des testeurs premium (`/beta`), qui avec la reconnaissance par photo. |
 | `aide-import.png` | Capture de l'inventaire Whatnot, nuage d'import entouré, montrée dans l'app et dans le mail. |
-| `empreintes.py` | Écrit `empreintes.bin` (4,7 Mo, 128 octets par carte). À relancer après `catalogue.js`, sinon `build.js` refuse. |
+| `empreintes.py` | Écrit `empreintes.bin` (4,7 Mo, 128 octets par carte). À relancer après `catalogue.js`, sinon `build.js` refuse. Avec l'ancien `cartes.js` en argument, ne calcule que les nouvelles cartes. |
 | `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |
-| `catalogue.js` | `node catalogue.js` (quelques minutes) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. À relancer à chaque nouvelle extension. |
+| `catalogue.js` | `node catalogue.js` (environ 10 min) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. Lancé par le robot, voir « Robots ». |
+| `controle.js` | Compare deux catalogues et refuse ce qui ressemble à une panne de TCGdex (cartes disparues, noms ou images perdus en masse). |
+| `tests/` | Parcours dans un vrai navigateur (`bash tests/tout.sh`, 30 s), attente de la mise en ligne, retour arrière. |
 | `cartes.js` | Généré : les 33 585 cartes, une extension par ligne (1,5 Mo, 325 Ko compressé). Chargé par l'app. |
 | `build.js` | `node build.js` : lance les vérifications sur tout le catalogue, écrit `index.html`. |
 | `index.html` | Généré, c'est la page publiée. Ne pas modifier à la main. |
@@ -44,11 +46,11 @@ Mise à jour : modifier `core.js` / `template.html`, `node build.js`, puis commi
 **Données cartes**
 - TCGdex (`https://api.tcgdex.net/v2/{fr,ja}/...`) : noms, numéros, holo (`variants.holo && !variants.normal`), rareté, images. Correction : « Élector » devient « Électhor ».
 - Exclus : Pokémon Pocket (série `tcgp`), extensions chinoises rangées dans le japonais (`CS…`), doublons vides (`SM1+`…).
-- Japonais : 61 extensions sans aucune carte chez TCGdex (presque tout BW et XY, une partie de S), rien sur l'époque Diamant & Perle → bouton « Carte absente ? La saisir ».
+- Japonais : 61 extensions sans aucune carte chez TCGdex (presque tout BW et XY, une partie de S), rien sur l'époque Diamant & Perle. En français, l'extension Arceus n'a que 9 cartes sur 99 → bouton « Carte absente ? La saisir ».
 - Images : TCGdex n'en a pas pour 15 % des cartes FR et 70 % des japonaises. Secours, dans l'ordre : TCGdex en anglais, espagnol ou allemand (cartes FR), Scrydex, puis TCGplayer (numéro de produit donné par TCGdex). Reste moins de 1 % sans image : surtout McDonald's 2018 et 2019 FR.
   `catalogue.js` teste chaque image avant de la garder : Scrydex renvoie un dos de carte au lieu d'une erreur (reconnu à son `etag`). Ces sites ne nous doivent rien : si leurs images disparaissent, relancer `catalogue.js`.
 - Nom français d'une carte japonaise : n° de Pokédex → nom FR le plus fréquent + mentions (ex, Méga, d'Alola, de N…). Les dresseurs restent en japonais.
-- Noms des extensions japonaises : table `SETS_JA` de `catalogue.js` (noms d'usage en anglais) ; le script s'arrête si une nouvelle extension y manque.
+- Noms des extensions japonaises : table `SETS_JA` de `catalogue.js` (noms d'usage en anglais) ; une extension absente de la table sort sous son nom japonais, et le robot laisse une issue « À TRADUIRE » ouverte.
 - Édition 1 vaut pour toute l'extension si plus de la moitié de ses cartes sont marquées ; Reverse est par carte.
 
 **iPhone / web app**
@@ -104,6 +106,15 @@ poser toutes les questions d'un coup, tout faire, une seule mise à jour publié
 - Le calcul tourne dans un worker (`reconnaissance.js`), sur le téléphone. Rien n'est envoyé pour reconnaître.
 - Le droit est `app_metadata.premium`, donné dans l'admin (`admin_premium`). Il ferme la page, pas les fichiers : le code et les empreintes sont publics.
 - Chaque ajout note le rang de la bonne carte à la fin de l'évènement (`[1]` à `[3]`, `[0]` : cherchée à la main). L'admin en tire « photo reconnue X fois sur Y ».
+
+## Robots (GitHub Actions) et sécurité
+
+- **Catalogue** (`catalogue.yml`), chaque nuit : s'il y a de nouvelles cartes chez TCGdex, il les ajoute, passe tous les contrôles, publie **sans attendre** (choix de Clément, pour les cartes seulement) et prévient par une issue. Le lundi il relit tout. Bloqué, il laisse l'ancien catalogue en ligne et une issue ouverte.
+- Il écrit sur `main` : avant de travailler, `git fetch` puis fusionner `origin/main` dans sa branche.
+- **Tests** (`tests.yml`) à chaque envoi. Publier l'app : pousser la branche, attendre qu'il soit vert, demander l'accord de Clément, pousser sur `main`, puis `node tests/en-ligne.js`.
+- Cloudflare lance `node build.js verifier` avant chaque mise en ligne (`wrangler.jsonc`) : en cas d'échec, l'ancienne version reste. Les parcours du navigateur n'y tournent pas.
+- **Retour arrière** (`retour.yml`), à la main dans Actions : remet la version d'avant le dernier envoi, avec la date du jour pour que les téléphones l'acceptent, et met le robot du catalogue en pause.
+- **Sauvegarde** : chaque nuit dans la base (`private.sauvegardes`, 14 jours) : comptes, listes, retours. Pour rendre ses listes à un vendeur : `select private.restaurer('jean', '2026-12-28');`. Pas de copie hors de Supabase, et les photos ne sont pas sauvegardées.
 
 ## Aide
 

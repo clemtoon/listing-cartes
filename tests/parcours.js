@@ -1,0 +1,66 @@
+// Le parcours du vendeur dans l'app classique : chercher, photographier, corriger les prix, exporter
+const { ok, dit, serveur, navigateur, telephone, lancer } = require('./outils.js');
+lancer(async () => {
+  const U = await serveur(), b = await navigateur(), p = await telephone(b, { compte: {} }), lots = [], photos = {};
+  let mails = 0;
+  // Fausse base, avec la règle de version de comptes.sql
+  await p.route('**/rest/v1/**', r => {
+    const q = r.request(), u = q.url(), d = q.postDataJSON(), id = u.match(/id=eq\.([^&]+)/)?.[1];
+    if (!u.includes('/lots')) return r.fulfill({ status: 200, headers: ok, json: u.includes('retours') && q.method() === 'GET' ? [{ texte: 'Le prix saute', traite: true, quand: '2026-12-20' }] : null });
+    if (q.method() === 'POST') { lots.push(d); return r.fulfill({ status: 201, headers: ok, body: '' }); }
+    let rep = lots.filter(l => id ? l.id === id : u.includes('not.is.null') ? l.exporte : !l.exporte);
+    if (q.method() === 'PATCH') { rep = rep.filter(l => l.version === +u.match(/version=eq\.(\d+)/)[1]); rep.forEach(l => Object.assign(l, d)); }
+    r.fulfill({ headers: ok, json: rep.map(l => ({ ...l, nb: l.cartes.length })) });
+  });
+  await p.route('**/storage/v1/**', async r => {
+    const k = r.request().url().split('/').pop();
+    if (r.request().method() === 'POST') { photos[k] = r.request().postDataBuffer(); return r.fulfill({ headers: ok, json: {} }); }
+    r.fulfill({ headers: ok, contentType: 'image/jpeg', body: photos[k] });
+  });
+  await p.route('**/script.google.com/**', r => { mails++; r.fulfill({ headers: ok, json: { ok: true } }); });
+  await p.goto(U); await p.waitForSelector('#q', { state: 'visible' }); await p.waitForTimeout(500);
+
+  const camera = () => p.waitForFunction(() => $('video').videoWidth);
+  const ajouter = async q => {
+    await p.fill('#q', q); await p.click('.choix >> nth=0'); await camera();
+    const n = await p.evaluate(() => liste.length);
+    await p.click('#declic'); await p.waitForTimeout(600); await p.click('#declic');
+    await p.waitForFunction(n => liste.length === n + 1 && !carte && $('fiche').hidden, n);
+  };
+  await p.click('#langues [data-l=ja]'); await p.waitForTimeout(700);
+  dit('pastille sous Japonais', await p.evaluate(() => Math.abs(parseFloat($('langues').style.getPropertyValue('--x')) - $('langues').children[1].offsetLeft) < 1));
+  await p.click('#langues [data-l=fr]');
+
+  await p.fill('#q', 'ectoplasma'); await p.click('.choix >> nth=1'); await camera(); await p.waitForTimeout(500);
+  await p.click('#fermer'); await p.waitForFunction(() => $('fiche').hidden);
+  dit('annuler garde la recherche', await p.inputValue('#q') === 'ectoplasma');
+  await p.click('.choix >> nth=0'); await p.waitForTimeout(60); await p.goBack(); await p.waitForTimeout(80); await p.evaluate(() => ouvrir(CARTES[0])); await p.waitForFunction(() => !$('fiche').hidden && !$('fiche').inert && !!flux);
+  dit('rouvrir pendant la fermeture', true);
+  await p.click('#fermer'); await p.waitForFunction(() => $('fiche').hidden && !flux);
+  await p.click('#effacer'); dit('croix efface la recherche', await p.isVisible('#accueil'));
+
+  await ajouter('ectoplasma fossile'); dit('ajout vide la recherche', await p.inputValue('#q') === '');
+  await ajouter('dracaufeu 006/165'); await ajouter('pikachu 025/165');
+  await p.click('#onglet-liste'); await p.waitForTimeout(700); await p.evaluate(() => taire()); await p.waitForTimeout(400);
+
+  const prix = () => p.locator('.ligne .prix input').first().inputValue().then(Number), plus = p.locator('.ligne .prix button').nth(1);
+  const avant = await prix(); await plus.click(); dit('+1 au toucher', await prix() === avant + 1);
+  const z = await plus.boundingBox(); await p.mouse.move(z.x + 20, z.y + 20); await p.mouse.down(); await p.waitForTimeout(1200); await p.mouse.up();
+  const v = await prix(); await p.waitForTimeout(400); dit('appui long, puis arrêt', v > avant + 3 && await prix() === v);
+  const juste = async nom => { await p.waitForTimeout(800); const [a, c] = await p.evaluate(() => [$('total').textContent, euros(liste.reduce((s, x) => s + +x.l[6], 0))]); dit(nom, a === c); };
+  await juste('total exact');
+
+  const ordre = () => p.evaluate(() => liste.map(x => x.id).join()), o = await ordre();
+  await p.click('.suppr >> nth=1'); await p.waitForFunction(() => liste.length === 2); await p.click('#msg button'); await p.waitForTimeout(600);
+  dit('annuler remet la carte à sa place', await ordre() === o);
+  await p.click('#taux [data-t="80"]'); await juste('total exact à 80 %');
+  await p.click('#vider'); await p.click('#accord-non'); await p.waitForFunction(() => !$('accord').open);
+  dit('annuler garde la liste', await p.evaluate(() => liste.length === 3));
+
+  await p.click('#export'); await p.waitForTimeout(500); await p.mouse.click(190, 60); await p.waitForFunction(() => !$('envoi').open); dit('toucher à côté ferme', true);
+  await p.click('#export'); await p.fill('#email', 'a@b.fr'); await p.click('#envoyer'); await p.waitForFunction(() => !liste.length && !$('envoi').open); await p.waitForSelector('#mes-lots li');
+  for (let k = 0; k < 20 && !lots.some(l => l.exporte); k++) await p.waitForTimeout(250); // le lot part en ligne juste après
+  dit('export', mails === 1 && lots.some(l => l.exporte && l.cartes.length === 3));
+  await p.click('#mes-lots button >> nth=1'); await p.waitForFunction(() => liste.length === 3); await p.click('#vider'); await p.click('#accord-oui'); await p.waitForFunction(() => !liste.length && !$('accord').open); dit('vider la liste', true);
+  await p.click('#onglet-retours'); await p.fill('#texte', 'super'); await p.click('#envoyer-retour'); await p.waitForFunction(() => $('msg').textContent.includes('noté')); dit('retour envoyé', true);
+});

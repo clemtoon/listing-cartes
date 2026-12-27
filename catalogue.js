@@ -1,5 +1,6 @@
-// node catalogue.js : télécharge toutes les cartes FR et JAP sur TCGdex (plusieurs minutes), écrit cartes.js
-// À relancer à chaque nouvelle extension, puis `node build.js` pour vérifier et publier.
+// node catalogue.js : télécharge toutes les cartes FR et JAP sur TCGdex (environ 5 min), écrit cartes.js
+// node catalogue.js si-besoin : s'arrête en 1 s, sans rien écrire, si TCGdex n'a ni nouvelle carte ni carte en moins
+// Lancé chaque nuit par .github/workflows/catalogue.yml, qui enchaîne empreintes, contrôles et publication.
 const fs = require('fs'), assert = require('assert');
 const { image } = new Function(fs.readFileSync('core.js', 'utf8') + 'return { image };')();
 
@@ -99,16 +100,37 @@ async function existe(url, essais = 4) {
 }
 
 async function langue(l) {
-  const sets = (await chacun(await get(l + '/sets'), s => get(`${l}/sets/${encodeURIComponent(s.id)}`))).filter(s => !exclue(s));
+  const toutes = await get(l + '/cards'), serie = c => c.id.slice(0, c.id.lastIndexOf('-')), sets = await get(l + '/sets'), connus = new Set(sets.map(s => s.id));
+  // Extension sans fiche dans cette langue alors que des cartes y sont (Arceus en français) : on prend sa fiche anglaise
+  const orphelines = l === 'fr' ? [...new Set(toutes.map(serie))].filter(id => !connus.has(id)) : [];
+  const fiches = [...await chacun(sets, s => get(`${l}/sets/${encodeURIComponent(s.id)}`)), ...await chacun(orphelines, id => get('en/sets/' + encodeURIComponent(id)))].filter(s => !exclue(s));
   // Le nombre de cartes vient de /cards : la fiche d'une extension peut en oublier
-  const ids = new Set(sets.map(s => s.id));
-  const cartes = (await get(l + '/cards')).filter(c => ids.has(c.id.slice(0, c.id.lastIndexOf('-'))));
+  const ids = new Set(fiches.map(s => s.id)), cartes = toutes.filter(c => ids.has(serie(c)));
   let n = 0;
   const details = await chacun(cartes, async c => { if (++n % 2000 === 0) console.log(l, n, '/', cartes.length); return get(`${l}/cards/${encodeURIComponent(c.id)}`); });
-  return { sets, details };
+  return { sets: fiches, details };
+}
+
+// Mêmes cartes chez TCGdex et dans cartes.js ? Deux requêtes par langue
+async function rienDeNeuf() {
+  const ici = new Set(new Function(fs.readFileSync('cartes.js', 'utf8') + 'return CATALOGUE;')().flatMap(s => s.cartes.map(c => s.l + ' ' + s.c + '-' + c[0])));
+  let vues = 0;
+  for (const l of ['fr', 'ja']) {
+    // Pokémon Pocket, numérique : la liste des cartes ne dit pas la série
+    const ecartees = new Set(l === 'fr' ? (await get('fr/series/tcgp')).sets.map(s => s.id) : []);
+    for (const c of await get(l + '/cards')) {
+      const k = c.id.lastIndexOf('-'), set = c.id.slice(0, k);
+      if (ecartees.has(set) || exclue({ id: set, serie: {} })) continue;
+      if (!ici.has(l + ' ' + set + '-' + decodeURIComponent(c.localId))) return console.log('nouvelle carte :', l, c.id, c.name), false;
+      vues++;
+    }
+  }
+  if (vues !== ici.size) console.log('cartes en moins chez TCGdex :', ici.size - vues);
+  return vues === ici.size;
 }
 
 (async () => {
+  if (process.argv[2] === 'si-besoin' && await rienDeNeuf()) return console.log('rien de neuf');
   const [fr, ja] = [await langue('fr'), await langue('ja')];
   const logosEn = new Map((await get('en/sets')).map(s => [s.id, s.logo])); // le logo FR manque pour certaines extensions
 
@@ -145,11 +167,12 @@ async function langue(l) {
   const dexJa = new Map(ja.details.filter(c => c.dexId?.length === 1).map(c => [racine(c), c.dexId]));
   const dex = c => c.dexId?.length ? c.dexId : c.category === 'Pokemon' && dexJa.get(racine(c)) || [];
 
-  const catalogue = [];
+  const catalogue = [], aTraduire = new Set();
   for (const [l, { sets, details }] of [['fr', fr], ['ja', ja]]) for (const s of sets.sort((a, b) => (a.releaseDate || '').localeCompare(b.releaseDate || ''))) {
     const cartes = details.filter(d => d.set.id === s.id);
-    const nom = l === 'fr' ? s.name.trim() : SETS_JA[s.id] && (CODE_IMPRIME.test(s.id) && !s.id.endsWith('-P') ? s.id + ' ' : '') + SETS_JA[s.id];
-    assert(nom, `nom à ajouter dans SETS_JA : ${s.id} ${s.name}`);
+    // Extension japonaise pas encore dans SETS_JA : publiée sous son nom japonais, en attendant
+    if (l === 'ja' && !SETS_JA[s.id]) aTraduire.add(`extension ${s.id} ${s.name} (SETS_JA)`);
+    const nom = l === 'fr' ? s.name.trim() : (CODE_IMPRIME.test(s.id) && !s.id.endsWith('-P') ? s.id + ' ' : '') + (SETS_JA[s.id] || s.name.trim());
     // TG12/TG30, GG01/GG70 : le total porte le même préfixe quand toute l'extension l'a. Promos : pas de total sur la carte
     const prefixes = new Set(cartes.map(c => c.localId.match(/^\D*/)[0]));
     // Édition 1 : vaut pour toute l'extension (TCGdex oublie des cartes, et marque à tort quelques cartes isolées)
@@ -162,8 +185,8 @@ async function langue(l) {
       ...(cartes.some(c => /^[iesd]$/.test(c.source)) && { img: s.dossier }), ...(cartes.some(c => c.source === 'x') && { x: s.scrydex }),
       cartes: cartes.map(d => {
         const v = d.variants || {}, i = decodeURIComponent(d.localId);
-        const rarete = l === 'ja' ? RARETES[d.rarity] : d.rarity === 'Sans Rareté' ? '' : d.rarity === 'Holo Rare' ? 'Rare Holo' : d.rarity;
-        if (l === 'ja' && d.rarity && d.rarity !== 'None') assert(rarete, 'rareté à traduire : ' + d.rarity);
+        const rarete = l === 'ja' ? RARETES[d.rarity] || (d.rarity === 'None' ? '' : d.rarity) : d.rarity === 'Sans Rareté' ? '' : d.rarity === 'Holo Rare' ? 'Rare Holo' : d.rarity;
+        if (l === 'ja' && d.rarity && d.rarity !== 'None' && !RARETES[d.rarity]) aTraduire.add(`rareté ${d.rarity} (RARETES)`);
         const options = (v.holo && !v.normal ? 'h' : '') + (v.reverse ? 'r' : '') + d.source;
         const nomJa = d.name.trim(), nomFr = l === 'ja' ? nomFrancais(nomJa, dex(d), noms) : CORRECTIONS[d.name] || d.name.trim();
         const ligne = [i, nomFr || nomJa, options, rarete || ''];
@@ -175,4 +198,5 @@ async function langue(l) {
   // Une extension par ligne : les différences restent lisibles dans git
   fs.writeFileSync('cartes.js', '// Généré par catalogue.js, ne pas modifier\nconst CATALOGUE = [\n' + catalogue.map(s => JSON.stringify(s)).join(',\n') + '\n];\n');
   console.log('OK', catalogue.length, 'extensions,', catalogue.reduce((n, s) => n + s.cartes.length, 0), 'cartes');
-})();
+  for (const x of aTraduire) console.log('À TRADUIRE :', x);
+})().catch(e => { console.error(e); process.exit(1); });

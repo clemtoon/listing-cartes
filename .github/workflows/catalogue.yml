@@ -1,0 +1,65 @@
+# Chaque nuit : s'il y a de nouvelles cartes chez TCGdex, les ajoute, vérifie tout et publie sans attendre.
+# Le lundi, tout est relu, même sans nouvelle carte : images arrivées après coup, noms corrigés.
+# Prévient par une issue : refermée d'office si tout va bien, laissée ouverte si la mise à jour a été bloquée (le site garde alors l'ancien catalogue).
+name: Catalogue
+on:
+  schedule: [{ cron: '37 2 * * *' }]
+  workflow_dispatch: { inputs: { complet: { description: 'Tout relire, même sans nouvelle carte', type: boolean, default: false } } }
+permissions: { contents: write, issues: write, actions: write }
+concurrency: publication
+env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+jobs:
+  catalogue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # GitHub arrête un travail programmé après 60 jours sans activité dans le dépôt
+      - run: gh api -X PUT "repos/$GH_REPO/actions/workflows/catalogue.yml/enable"
+      - name: Télécharger
+        id: cartes
+        env: { COMPLET: '${{ inputs.complet }}' }
+        run: |
+          set -o pipefail
+          cp cartes.js /tmp/ancien.js
+          [ "$COMPLET" = true ] || [ "$(date +%u)" = 1 ] || mode=si-besoin
+          node catalogue.js $mode | tee /tmp/catalogue.txt
+          git diff --quiet cartes.js || echo change=oui >> "$GITHUB_OUTPUT"
+      - name: Contrôler
+        if: steps.cartes.outputs.change
+        run: |
+          set -o pipefail
+          node controle.js /tmp/ancien.js | tee /tmp/resume.txt
+          pip install --quiet numpy pillow
+          python3 empreintes.py /tmp/ancien.js | tee /tmp/empreintes.txt
+          node build.js
+      - name: Tester l'app avec ce catalogue
+        if: steps.cartes.outputs.change
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
+          bash tests/tout.sh
+      - name: Publier
+        if: steps.cartes.outputs.change
+        run: |
+          git config user.name 'Robot catalogue'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add cartes.js empreintes.bin index.html beta.html
+          git commit -q -m "Catalogue : $(head -1 /tmp/resume.txt)" -m "$(tail -n +2 /tmp/resume.txt)"
+          git push -q origin HEAD:main
+          node tests/en-ligne.js
+      - name: Prévenir
+        if: steps.cartes.outputs.change
+        run: |
+          { echo "@${GITHUB_REPOSITORY_OWNER}, le catalogue est à jour et en ligne."; echo; tail -n +2 /tmp/resume.txt; echo; grep 'À TRADUIRE' /tmp/catalogue.txt || true; } > /tmp/message.md
+          url=$(gh issue create --title "Catalogue : $(head -1 /tmp/resume.txt)" --body-file /tmp/message.md)
+          grep -q 'À TRADUIRE' /tmp/catalogue.txt || gh issue close "$url"
+      - name: Prévenir d'un blocage
+        if: failure()
+        run: |
+          titre='Catalogue : mise à jour bloquée'
+          [ -n "$(gh issue list --state open --search "in:title \"$titre\"" --json number --jq '.[].number')" ] && exit 0
+          { echo "@${GITHUB_REPOSITORY_OWNER}, la mise à jour automatique du catalogue s'est arrêtée. Nouvel essai la nuit prochaine."; echo; cat /tmp/resume.txt 2>/dev/null || true; echo; echo "Détail : $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"; } > /tmp/message.md
+          gh issue create --title "$titre" --body-file /tmp/message.md

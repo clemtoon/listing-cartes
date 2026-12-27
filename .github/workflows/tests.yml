@@ -1,0 +1,15 @@
+# À chaque envoi : toutes les vérifications du code et les parcours dans un vrai navigateur. À attendre avant de publier sur main
+name: Tests
+on: { push: { branches-ignore: [gh-pages] }, workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node build.js verifier
+      - run: npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: bash tests/tout.sh

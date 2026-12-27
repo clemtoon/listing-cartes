@@ -1,0 +1,24 @@
+# Bouton de secours : remet en ligne la version d'avant le dernier envoi (ou une version précise). Actions, Retour arrière, Run workflow
+name: Retour arrière
+on: { workflow_dispatch: { inputs: { version: { description: 'Commit à remettre en ligne (vide : juste avant le dernier envoi)', default: '' } } } }
+permissions: { contents: write, issues: write, actions: write }
+concurrency: publication
+env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+jobs:
+  retour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env: { VERSION: '${{ inputs.version }}' }
+        run: |
+          v=$(git rev-parse --verify "${VERSION:-$(gh api "repos/$GH_REPO/activity?ref=refs/heads/main&per_page=1" --jq '.[0].before')}^{commit}")
+          bash tests/retour.sh "$v"
+          git push -q origin HEAD:main
+          node tests/en-ligne.js
+          # Sinon le robot remettrait dès la nuit prochaine un catalogue qu'on vient peut-être de retirer
+          gh workflow disable catalogue.yml
+          printf '%s\n' "@${GITHUB_REPOSITORY_OWNER}, le site est revenu à la version ${v:0:7}." "" "Le robot du catalogue est en pause : à relancer quand le problème est réglé (Actions, Catalogue, Enable workflow)." | gh issue create --title 'Retour arrière effectué' --body-file -

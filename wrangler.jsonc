@@ -1,0 +1,2 @@
+// Mise en ligne sur Cloudflare à chaque envoi sur main. Seuls les fichiers autorisés dans .assetsignore sont publiés
+{ "name": "easylist", "compatibility_date": "2026-12-17", "workers_dev": true, "preview_urls": false, "assets": { "directory": "." } }

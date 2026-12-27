@@ -1,7 +1,7 @@
 # Whatupload : mémo
 
 Mini app web pour lister des cartes Pokémon FR et japonaises (toutes extensions) sur Whatnot depuis un iPhone.
-En ligne : https://clemtoon.github.io/listing-cartes/ (GitHub Pages, branche `main`).
+En ligne : https://easylist.pokegrapplercorp.workers.dev (Cloudflare Workers, se met à jour à chaque envoi sur `main` ; `wrangler.jsonc`, et `.assetsignore` qui ne laisse passer que les 3 fichiers de l’app). Ancienne adresse, à couper : https://clemtoon.github.io/listing-cartes/ (GitHub Pages).
 Copie de `whtanot_uploader` (app Wizard FR d’origine, toujours en ligne). Même adresse github.io, donc même mémoire dans Safari : la liste est à part (clé `cartes`).
 Bêta fermée : identifiant et mot de passe donnés par Clément, demandés une fois par téléphone. Ensuite le vendeur ne règle rien : il saisit seulement son adresse mail au moment d’exporter.
 

@@ -101,9 +101,9 @@ async function existe(url, essais = 4) {
 
 async function langue(l) {
   const toutes = await get(l + '/cards'), serie = c => c.id.slice(0, c.id.lastIndexOf('-')), sets = await get(l + '/sets'), connus = new Set(sets.map(s => s.id));
-  // Extension sans fiche dans cette langue alors que des cartes y sont (Arceus en français) : on prend sa fiche anglaise
+  // Extension sans fiche dans cette langue alors que des cartes y sont (Arceus en français) : on prend sa fiche anglaise, sans le total : AR1 à AR9 n'en portent pas
   const orphelines = l === 'fr' ? [...new Set(toutes.map(serie))].filter(id => !connus.has(id)) : [];
-  const fiches = [...await chacun(sets, s => get(`${l}/sets/${encodeURIComponent(s.id)}`)), ...await chacun(orphelines, id => get('en/sets/' + encodeURIComponent(id)))].filter(s => !exclue(s));
+  const fiches = [...await chacun(sets, s => get(`${l}/sets/${encodeURIComponent(s.id)}`)), ...await chacun(orphelines, id => get('en/sets/' + encodeURIComponent(id)).then(s => ({ ...s, anglaise: true })))].filter(s => !exclue(s));
   // Le nombre de cartes vient de /cards : la fiche d'une extension peut en oublier
   const ids = new Set(fiches.map(s => s.id)), cartes = toutes.filter(c => ids.has(serie(c)));
   let n = 0;
@@ -181,7 +181,7 @@ async function rienDeNeuf() {
     const logo = s.logo || (l === 'fr' && logosEn.get(s.id));
     catalogue.push({
       l, c: s.id, s: nom, ...(l === 'ja' && { j: s.name }), ...(s.abbreviation?.official && l === 'fr' && { a: s.abbreviation.official }),
-      ...(!promo && { t: (prefixes.size === 1 ? [...prefixes][0] : '') + s.cardCount.official }), ...(ed1 && { e: 1 }), ...(logo && { o: logo }),
+      ...(!promo && !s.anglaise && { t: (prefixes.size === 1 ? [...prefixes][0] : '') + s.cardCount.official }), ...(ed1 && { e: 1 }), ...(logo && { o: logo }),
       ...(cartes.some(c => /^[iesd]$/.test(c.source)) && { img: s.dossier }), ...(cartes.some(c => c.source === 'x') && { x: s.scrydex }),
       cartes: cartes.map(d => {
         const v = d.variants || {}, i = decodeURIComponent(d.localId);

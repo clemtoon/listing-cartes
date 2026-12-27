@@ -125,11 +125,22 @@ summary { font-weight: 600; padding: 8px 0; cursor: pointer; }
 ol { margin: 0; padding-left: 22px; color: var(--doux); } ol li { margin: 6px 0; padding-left: 4px; } ol b { color: var(--encre); font-weight: 600; }
 .aide { background: var(--carte); border-radius: 18px; padding: 16px; margin-top: 24px; } .aide h2 { margin: 0 0 8px; font-size: 18px; }
 
+/* Sans compte connecté, seul l'écran de connexion est affiché */
+.dehors > :not(#connexion, #msg), body:not(.dehors) > #connexion { display: none !important; }
+#connexion form { display: grid; gap: 12px; padding-top: 18vh; } #connexion p { margin: -4px 0 8px; }
+
 #msg { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 32rem; margin: 0 auto; z-index: 3; background: #12141c; color: #fff; border: 1px solid #3a3f50; border-radius: 14px; padding: 13px 16px; box-shadow: 0 8px 28px rgba(0,0,0,.28); }
 #msg:empty { display: none; }
 </style>
 </head>
 <body>
+<main id="connexion"><form id="connexion-form">
+  <h1>Whatupload</h1>
+  <p class="doux">Version bêta, sur invitation. Entre l’identifiant et le mot de passe que tu as reçus.</p>
+  <input id="identifiant" placeholder="Identifiant" aria-label="Identifiant" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+  <input id="mdp" type="password" placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="current-password" required>
+  <button class="plein" id="connecter">Se connecter</button>
+</form></main>
 <main id="vue-ajout">
   <div class="tete">
     <h1>Ajouter</h1>
@@ -227,7 +238,49 @@ let langue = localStorage.getItem('langue') || 'fr';
 // « liste » appartient à l’ancienne app (même adresse github.io, donc même mémoire) : on la lit au premier lancement, on n’y écrit jamais
 let liste = JSON.parse(localStorage.getItem('cartes') || localStorage.getItem('liste') || '[]').map(reprendre); // { l: ligne CSV, c: carte, v: variante, cote: € | null (aucune) | absente (pas lue), main: prix changé à la main }
 
-// Script Google (serveur.gs) qui héberge les photos et envoie le mail
+// Comptes et photos : Supabase (comptes.sql). Clé publique par nature : les droits sont contrôlés par la base
+const SUPABASE = 'https://kgxxqzmpqseaukqybikt.supabase.co', CLE_PUBLIQUE = 'sb_publishable_MCrPiyRtaoLVGOaCpLfQWQ_2EeBnpuU';
+let session = JSON.parse(localStorage.getItem('session')); // { id, jeton, relance, fin, logo, livraison }
+function garder(s) {
+  session = s;
+  if (s) localStorage.setItem('session', JSON.stringify(s)); else localStorage.removeItem('session');
+  document.body.classList.toggle('dehors', !s);
+}
+garder(session);
+
+async function ouvrirSession(type, corps) {
+  const r = await fetch(`${SUPABASE}/auth/v1/token?grant_type=${type}`, { method: 'POST', headers: { apikey: CLE_PUBLIQUE, 'content-type': 'application/json' }, body: JSON.stringify(corps) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 429) throw new Error('trop d’essais, attends quelques minutes');
+  if (r.status >= 500) throw new Error('serveur indisponible (' + r.status + ')');
+  if (!r.ok) { // refus net : mauvais mot de passe, accès coupé ou session expirée
+    garder(null);
+    throw new Error(j.error_code === 'user_banned' ? 'cet accès a été coupé' : type === 'password' ? 'identifiant ou mot de passe incorrect' : 'reconnecte-toi');
+  }
+  const { logo, livraison } = j.user.app_metadata;
+  garder({ id: j.user.id, jeton: j.access_token, relance: j.refresh_token, fin: Date.now() + j.expires_in * 1000, logo, livraison });
+}
+
+// Le jeton dure 1 h. Un seul renouvellement à la fois : face et dos partent ensemble
+let renouvellement = null;
+async function jeton() {
+  if (!session) throw new Error('reconnecte-toi');
+  if (Date.now() > session.fin - 60000) await (renouvellement ??= ouvrirSession('refresh_token', { refresh_token: session.relance }).finally(() => { renouvellement = null; }));
+  return session.jeton;
+}
+
+$('connexion-form').onsubmit = async e => {
+  e.preventDefault();
+  const b = $('connecter');
+  b.disabled = true; b.textContent = 'Connexion…';
+  try {
+    await ouvrirSession('password', { email: $('identifiant').value.trim().toLowerCase() + '@testeur.invalid', password: $('mdp').value.trim() });
+    $('mdp').value = ''; $('msg').textContent = '';
+  } catch (err) { dire('Connexion impossible : ' + err.message + '.', 5000); }
+  b.disabled = false; b.textContent = 'Se connecter';
+};
+
+// Script Google (serveur.gs) qui envoie le mail
 const SERVEUR = 'https://script.google.com/macros/s/AKfycbxwlJ3m4_Rc0c-g-QWAb27wB8ZVny4GL0JY4YbSEMmHilylt9YDV1rYKzQXe5Hh-AeW/exec';
 async function serveur(corps) {
   if (!SERVEUR) throw new Error('le serveur de l’app n’est pas encore branché');
@@ -359,22 +412,20 @@ function reduire(source, l, h) {
   const toile = el('canvas', { width: l * k, height: h * k });
   const g = toile.getContext('2d');
   g.drawImage(source, 0, 0, toile.width, toile.height);
-  // Logo en bas à droite : 18 % du petit côté, marge 3 %
-  if (filigrane.naturalWidth) {
+  // Logo PKG, seulement pour les comptes qui l'ont : en bas à droite, 18 % du petit côté, marge 3 %
+  if (session?.logo && filigrane.naturalWidth) {
     const t = Math.min(toile.width, toile.height), d = t * 0.18, m = t * 0.03;
     g.drawImage(filigrane, toile.width - d - m, toile.height - d - m, d, d);
   }
   return new Promise(ok => toile.toBlob(ok, 'image/jpeg', 0.85));
 }
 
+// shortcut: 1 Go gratuit partagé avec whatstock (environ 3 000 photos), effacer les anciennes ou changer d'hébergeur avant l'ouverture au public
 async function envoyer(blob) {
-  const data = await new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ko(f.error); f.readAsDataURL(blob); });
-  // ImgBB refuse au hasard entre un quart et la moitié des photos venant de Google, puis les accepte : 6 essais avant de le dire
-  for (let essai = 1; ; essai++) {
-    try { return (await serveur({ photo: data.split(',')[1] })).url; }
-    catch (e) { if (essai === 6 || !/indisponible/.test(e.message)) throw e; }
-    await new Promise(ok => setTimeout(ok, 700 * essai));
-  }
+  const cle = await jeton(), chemin = `photos/${session.id}/${crypto.randomUUID()}.jpg`;
+  const r = await fetch(`${SUPABASE}/storage/v1/object/${chemin}`, { method: 'POST', headers: { apikey: CLE_PUBLIQUE, authorization: 'Bearer ' + cle, 'content-type': 'image/jpeg' }, body: blob });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'serveur indisponible (' + r.status + ')');
+  return `${SUPABASE}/storage/v1/object/public/${chemin}`;
 }
 
 function lancer(p) {
@@ -484,7 +535,7 @@ async function completerCotes() {
 function prochainExport() {
   const jour = new Date().toLocaleDateString('sv'), [dernier, n] = (localStorage.getItem('exports') || '').split(' ');
   const idx = (dernier === jour ? +n : 0) + 1;
-  return { nom: `whatnot_${jour}_${idx}.csv`, contenu: csv(liste.map(x => x.l)), fait: () => localStorage.setItem('exports', jour + ' ' + idx) };
+  return { nom: `whatnot_${jour}_${idx}.csv`, contenu: csv(liste.map(x => x.l.with(7, session.livraison || x.l[7]))), fait: () => localStorage.setItem('exports', jour + ' ' + idx) };
 }
 
 $('export').onclick = () => { $('email').value = localStorage.getItem('email') || ''; $('envoi').showModal(); };

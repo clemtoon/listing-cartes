@@ -47,10 +47,13 @@ const sku = (c, v) => `PKM-${c.l}-${c.c}-${{ ed1: 'ED1-', rev: 'REV-' }[v] || ''
 // SKU d'un exemplaire précis : la fin de son identifiant aléatoire le rend unique d'un lot et d'un vendeur à l'autre, et stable si on corrige la carte
 const skuUnique = x => `${sku(x.c, x.v)}-${x.id.slice(-10).toUpperCase()}`;
 
-function ligne(c, v, prix = tarif(c, v), photos = []) {
+// États de Cardmarket, du meilleur au pire. Facultatif : rien n'est affirmé si le vendeur ne l'a pas précisé
+const ETATS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
+
+function ligne(c, v, prix = tarif(c, v), photos = [], etat = '') {
   return ['Trading Card Games', 'Cartes Pokémon',
     `${c.n} ${numero(c)} - ${c.s}${{ ed1: ' - EDITION 1', rev: ' - REVERSE' }[v] || ''}${c.l === 'ja' ? ' - JAP' : ''}`,
-    `Carte Pokémon ${c.n}${c.j ? ` (${c.j})` : ''} n° ${numero(c)} de l’extension ${c.s}.\n${infos(c)}\nCarte à l’unité.\nÉtat vu en live & sur photos.`,
+    `Carte Pokémon ${c.n}${c.j ? ` (${c.j})` : ''} n° ${numero(c)} de l’extension ${c.s}.\n${infos(c)}\nCarte à l’unité.\nÉtat ${etat ? `: ${etat} (${ETATS[etat]}), ` : ''}vu en live & sur photos.`,
     1, 'Auction', prix, 'De 20 g à <100 g', 'TRUE', 'Not Hazmat', '', '', sku(c, v),
     ...[0,1,2,3,4,5,6,7].map(i => photos[i] || '')];
 }

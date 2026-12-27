@@ -36,6 +36,7 @@ assert.strictEqual(l[2], 'Ectoplasma 05/62 - Fossile - EDITION 1');
 assert.strictEqual(l[12], 'PKM-FR-BASE3-ED1-5');
 assert(l[3].includes('\nLangue : Français · Rareté : Rare Holo · Ensemble : Fossile\n'));
 assert.strictEqual(skuUnique({ id: '3f9ac21e-77b0-4c1d-9e55-a04d5be819c6', c: ecto[0], v: 'ed1' }), 'PKM-FR-BASE3-ED1-5-4D5BE819C6');
+assert(l[3].endsWith('\nÉtat vu en live & sur photos.') && ligne(ecto[0], '', 1, [], 'NM')[3].endsWith('\nÉtat : NM (Near Mint), vu en live & sur photos.'));
 assert(!ligne({ ...ecto[1], r: '' }, '')[3].includes('Rareté'));
 const j = ligne(carte('SV2a', '006'), '');
 assert.strictEqual(j[2], 'Dracaufeu ex 006/165 - SV2a Pokémon Card 151 - JAP');

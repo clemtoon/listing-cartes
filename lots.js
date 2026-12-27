@@ -1,7 +1,7 @@
 // La liste de cartes, gardée sur le téléphone puis sauvegardée en ligne (table lots de comptes.sql). Inliné dans index.html, testé par build.js.
 // Règle : en cas de doute entre deux téléphones, on garde les cartes des deux. shortcut: une carte supprimée sur l'un peut donc revenir par l'autre
 const neuf = () => ({ id: crypto.randomUUID(), version: 0, modifs: 0 }); // version connue en ligne (0 : jamais envoyé), changements pas encore envoyés
-let liste = [], lot = neuf(), archives = []; // carte de la liste : { id, l: ligne CSV, c: carte, v: variante, cote: € | null (aucune) | absente (pas lue), main: prix changé à la main }
+let liste = [], lot = neuf(), archives = []; // carte de la liste : { id, l: ligne CSV, c: carte, v: variante, etat: code Cardmarket ou vide, cote: € | null (aucune) | absente (pas lue), main: prix changé à la main }
 let quandListeChange = () => {}, quandSauvegarde = () => {}; // branchés par l'interface
 
 const ids = cartes => new Set(cartes.map(x => x.id));

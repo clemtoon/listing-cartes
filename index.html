@@ -134,6 +134,11 @@ video { width: 100%; height: 100%; object-fit: contain; display: block; }
 #vignettes img { width: 100%; height: 100%; object-fit: cover; display: block; position: absolute; inset: 0; }
 #vignettes b { position: absolute; inset: auto 0 0; font-size: 13px; line-height: 21px; background: #000b; }
 #vignettes .echec { border-color: var(--rouge); }
+/* États, aux couleurs proches de celles de Cardmarket */
+.etat-carte { display: inline-block; border-radius: 6px; padding: 1px 6px; font-size: 13px; font-weight: 800; color: #fff; text-decoration: none; }
+.MT { background: #0d7490; } .NM { background: #1c7a42; } .EX { background: #5a7318; } .GD { background: #946100; } .LP { background: #b34f00; } .PL { background: #c2375c; } .PO { background: #9c1629; }
+#etats { display: flex; align-items: center; gap: 5px; font-size: 14px; color: var(--doux); } #etats button { flex: 1; min-height: 44px; padding: 0; font-size: 14px; border-radius: 9px; }
+#etats:has([aria-pressed="true"]) button { opacity: .35; } #etats [aria-pressed="true"] { opacity: 1 !important; box-shadow: 0 0 0 2px var(--fond), 0 0 0 4px #fff; }
 .montant { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
 .montant p { margin: 0; font-size: 14px; color: var(--doux); font-variant-numeric: tabular-nums; } .montant p b { color: var(--encre); font-size: 18px; }
 .actions { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
@@ -241,6 +246,7 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
   </div>
   <div class="vue"><video id="video" autoplay muted playsinline></video><div id="vignettes"></div></div>
   <div class="segments" id="versions" role="group" aria-label="Version de la carte"><button data-v="">Normale</button><button data-v="ed1">Édition 1</button><button data-v="rev">Reverse</button></div>
+  <div id="etats" role="group" aria-label="État de la carte, facultatif"><span>État</span></div>
   <div class="montant"><p id="cote" aria-live="polite"></p><div class="prix" id="prix-fiche"></div></div>
   <div class="actions">
     <button id="importer" class="leger">Importer</button>
@@ -269,7 +275,7 @@ dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { 
 <script src="cartes.js?v=377d1049"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T20:39:58.952Z";
+const VERSION = "2026-12-27T20:42:11.512Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
@@ -325,10 +331,13 @@ const sku = (c, v) => `PKM-${c.l}-${c.c}-${{ ed1: 'ED1-', rev: 'REV-' }[v] || ''
 // SKU d'un exemplaire précis : la fin de son identifiant aléatoire le rend unique d'un lot et d'un vendeur à l'autre, et stable si on corrige la carte
 const skuUnique = x => `${sku(x.c, x.v)}-${x.id.slice(-10).toUpperCase()}`;
 
-function ligne(c, v, prix = tarif(c, v), photos = []) {
+// États de Cardmarket, du meilleur au pire. Facultatif : rien n'est affirmé si le vendeur ne l'a pas précisé
+const ETATS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
+
+function ligne(c, v, prix = tarif(c, v), photos = [], etat = '') {
   return ['Trading Card Games', 'Cartes Pokémon',
     `${c.n} ${numero(c)} - ${c.s}${{ ed1: ' - EDITION 1', rev: ' - REVERSE' }[v] || ''}${c.l === 'ja' ? ' - JAP' : ''}`,
-    `Carte Pokémon ${c.n}${c.j ? ` (${c.j})` : ''} n° ${numero(c)} de l’extension ${c.s}.\n${infos(c)}\nCarte à l’unité.\nÉtat vu en live & sur photos.`,
+    `Carte Pokémon ${c.n}${c.j ? ` (${c.j})` : ''} n° ${numero(c)} de l’extension ${c.s}.\n${infos(c)}\nCarte à l’unité.\nÉtat ${etat ? `: ${etat} (${ETATS[etat]}), ` : ''}vu en live & sur photos.`,
     1, 'Auction', prix, 'De 20 g à <100 g', 'TRUE', 'Not Hazmat', '', '', sku(c, v),
     ...[0,1,2,3,4,5,6,7].map(i => photos[i] || '')];
 }
@@ -376,7 +385,7 @@ function chercher(cartes, q) {
 const CARTES = deplier(CATALOGUE);
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
-let carte = null, photos = [], flux = null, variante = '', occupe = false;
+let carte = null, photos = [], flux = null, variante = '', etat = '', occupe = false;
 let modifiee = null, place = null; // carte de la liste en cours de correction ; emplacement de la photo retirée, à refaire
 let fiche = null, attente = null, manuel = false; // fiche TCGdex de la carte ouverte, sa promesse, prix changé à la main
 let taux = +(localStorage.getItem('taux') ?? 100); // prix de départ en % de la cote
@@ -424,7 +433,7 @@ async function base(methode, chemin, corps) {
 // La liste de cartes, gardée sur le téléphone puis sauvegardée en ligne (table lots de comptes.sql). Inliné dans index.html, testé par build.js.
 // Règle : en cas de doute entre deux téléphones, on garde les cartes des deux. shortcut: une carte supprimée sur l'un peut donc revenir par l'autre
 const neuf = () => ({ id: crypto.randomUUID(), version: 0, modifs: 0 }); // version connue en ligne (0 : jamais envoyé), changements pas encore envoyés
-let liste = [], lot = neuf(), archives = []; // carte de la liste : { id, l: ligne CSV, c: carte, v: variante, cote: € | null (aucune) | absente (pas lue), main: prix changé à la main }
+let liste = [], lot = neuf(), archives = []; // carte de la liste : { id, l: ligne CSV, c: carte, v: variante, etat: code Cardmarket ou vide, cote: € | null (aucune) | absente (pas lue), main: prix changé à la main }
 let quandListeChange = () => {}, quandSauvegarde = () => {}; // branchés par l'interface
 
 const ids = cartes => new Set(cartes.map(x => x.id));
@@ -641,6 +650,7 @@ function titrer() {
     b.hidden = b.dataset.v === 'ed1' ? !carte.e : b.dataset.v === 'rev' && !carte.v;
     b.setAttribute('aria-pressed', variante === b.dataset.v);
   }
+  for (const b of $('etats').querySelectorAll('button')) b.setAttribute('aria-pressed', etat === b.textContent);
   // fiche : null = en cours de lecture, 'erreur' = pas de réseau
   const cote = fiche && fiche !== 'erreur' ? lireCote(fiche, variante) : modifiee?.v === variante ? modifiee.cote ?? null : null;
   $('cote').replaceChildren(...!fiche ? ['Lecture de la cote…'] : fiche === 'erreur' ? ['Cote indisponible.', el('br'), 'Elle sera relue dans Ma liste.']
@@ -653,6 +663,7 @@ function ouvrir(c, x = null) { // x : carte de la liste à corriger
   carte = c; modifiee = x; place = null; fiche = null; manuel = !!x?.main;
   photos = (x?.l.slice(13).filter(Boolean) || []).map(url => ({ url, apercu: url, envoi: Promise.resolve() }));
   $('ajouter').textContent = x ? 'Enregistrer' : 'Ajouter';
+  etat = x?.etat || ''; // jamais repris de la carte précédente : mieux vaut aucun état qu’un faux
   if (x) { variante = x.v; poserPrix(x.l[6]); }
   else if (variante === 'rev' || !c.e) variante = ''; // Édition 1 reste cochée d’une carte à l’autre
   titrer(); vignettes();
@@ -670,6 +681,7 @@ function fermer() {
 }
 onpopstate = fermer;
 $('fermer').onclick = () => history.back();
+$('etats').append(...Object.entries(ETATS).map(([code, nom]) => el('button', { className: 'etat-carte ' + code, textContent: code, title: nom, ariaLabel: nom, onclick: () => { etat = etat === code ? '' : code; titrer(); } })));
 for (const b of $('versions').children) b.onclick = () => { variante = b.dataset.v; titrer(); };
 
 async function camera() {
@@ -759,8 +771,8 @@ $('ajouter').onclick = async () => {
   if (!(prix >= 1)) { $('msg').textContent = 'Indique un prix.'; return; }
 
   // Ordre de prise de vue : la face (1re photo) va dans Image URL 1
-  const v = variante, l = ligne(c, v, prix, lotPhotos.map(p => p.url));
-  const nouvelle = { id: x?.id || crypto.randomUUID(), l, c, v, main: manuel, ...(fiche !== 'erreur' ? { cote: lireCote(fiche, v) } : x?.v === v && { cote: x.cote }) };
+  const v = variante, l = ligne(c, v, prix, lotPhotos.map(p => p.url), etat);
+  const nouvelle = { id: x?.id || crypto.randomUUID(), l, c, v, etat, main: manuel, ...(fiche !== 'erreur' ? { cote: lireCote(fiche, v) } : x?.v === v && { cote: x.cote }) };
   const i = liste.findIndex(y => y.id === nouvelle.id); // cherchée par id : la liste a pu être relue en ligne
   if (i < 0) liste.push(nouvelle); else liste[i] = nouvelle;
   sauver(); if (!x) noter('carte', l[2]);
@@ -792,7 +804,7 @@ quandListeChange = () => {
       : el('span', { className: 'cote sans', textContent: cote === null || c.m ? 'Pas de cote' : 'Cote non lue' });
     return el('li', { className: 'ligne' },
       el('button', { className: 'mini', tabIndex: -1, ariaHidden: 'true', onclick: () => ouvrir(c, x) }, ...(l[13] ? [el('img', { src: l[13], alt: '' })] : [])),
-      el('button', { className: 'nom', ariaLabel: 'Modifier ' + l[2], onclick: () => ouvrir(c, x) }, el('b', {}, c.n), el('span', { className: 'doux petit', textContent: [c.s, numero(c), { ed1: 'Édition 1', rev: 'Reverse' }[v], c.l === 'ja' && 'Japonais', !l[13] && 'sans photo'].filter(Boolean).join(' · ') + ' · ' }), el('u', { className: 'petit', textContent: 'Modifier' })),
+      el('button', { className: 'nom', ariaLabel: 'Modifier ' + l[2], onclick: () => ouvrir(c, x) }, el('b', {}, c.n, ...(x.etat ? [' ', el('span', { className: 'etat-carte ' + x.etat, textContent: x.etat, title: ETATS[x.etat] })] : [])), el('span', { className: 'doux petit', textContent: [c.s, numero(c), { ed1: 'Édition 1', rev: 'Reverse' }[v], c.l === 'ja' && 'Japonais', !l[13] && 'sans photo'].filter(Boolean).join(' · ') + ' · ' }), el('u', { className: 'petit', textContent: 'Modifier' })),
       suppr,
       el('div', { className: 'bas-ligne' }, ref, el('div', { className: 'prix' }, ...champPrix(l[6], p => { l[6] = p; x.main = true; enregistrer(); }))));
   }).reverse());

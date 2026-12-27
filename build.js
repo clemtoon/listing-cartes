@@ -21,6 +21,11 @@ assert.deepStrictEqual([['hi', '4'], ['e', '4'], ['hrx', '004'], ['x', '0'], ['r
 const ecto = chercher(fr, 'ectoplasma fos');
 assert.deepStrictEqual(ecto.map(c => [c.i, c.h]), [['5', true], ['20', false]]);
 assert(chercher(fr, 'ELECTHOR').length >= 2);
+// Promos : le numéro tel que Cardmarket ou la carte l'écrit
+for (const q of ['Maraiste (SVP 156)', 'svp156', 'SVP FR 156', 'SVPFR156', 'maraiste #156', 'maraiste n°156']) assert(trouve(fr, q).includes('svp 156'), q);
+for (const [q, id] of [['swsh 277', 'swshp SWSH277'], ['xy 126', 'xyp XY126']]) assert(trouve(fr, q).includes(id), q);
+assert(trouve(ja, '156/SV-P').includes('SV-P 156'));
+for (const c of [...fr, ...ja].filter(c => !c.t && c.i !== '?')) assert(chercher([c], `${c.n} (${c.c} ${c.i})`).length, 'promo introuvable : ' + c.n + ' ' + c.c + ' ' + c.i);
 assert.deepStrictEqual(trouve(ja, 'sv2a 6'), ['SV2a 006']);
 assert.deepStrictEqual(trouve(ja, 'dracaufeu 006/165'), ['SV2a 006']);
 assert.deepStrictEqual(trouve(ja, 'リザードンex sv2a 6'), ['SV2a 006']);
@@ -151,7 +156,7 @@ if (process.argv[2]) fs.writeFileSync(process.argv[2], mails[0].htmlBody); // no
 // ?v= : l'iPhone recharge cartes.js quand il change
 const empreinte = f => f + '?v=' + require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8);
 const version = JSON.stringify(new Date().toISOString());
-// Deux pages, un seul code : beta.html (testeurs premium) s'ouvre sur la reconnaissance par photo
+// Deux pages, un seul code : beta.html (testeurs premium) avec la reconnaissance par photo
 for (const [page, premium] of [['index.html', false], ['beta.html', true]]) fs.writeFileSync(page, fs.readFileSync('template.html', 'utf8')
   .replace('/*CORE*/', () => core)
   .replace('/*SESSION*/', () => bloc)

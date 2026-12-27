@@ -343,12 +343,9 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <details name="aide"><summary>Pourquoi vérifier les prix ?</summary><p>On ne reçoit qu’un prix par carte, toutes langues, tous états et toutes éditions confondus. Une 1re&nbsp;Édition ou une carte abîmée peut valoir bien plus, ou bien moins. Sans cote, l’app met 3, 5 ou 15&nbsp;€ par défaut. Pour tes cartes chères, compare avec les annonces sur <a href="https://www.cardmarket.com/fr/Pokemon" target="_blank" rel="noopener">Cardmarket</a>.</p></details>
   <details name="aide"><summary>Je n’ai pas reçu le mail</summary><p>Regarde dans tes spams. Sinon, va dans Ma liste, «&nbsp;Lots exportés&nbsp;», puis «&nbsp;Renvoyer le CSV&nbsp;». Tu peux aussi récupérer le fichier sans mail.</p></details>
   <details name="aide"><summary>Ma liste est-elle sauvegardée ?</summary><p>Oui, en ligne. Connecte-toi avec le même identifiant sur un autre téléphone, tu la retrouves.</p></details>
-  <details name="aide" id="nouveautes"><summary>Version 1.0 : quoi de neuf ?</summary><ul>
-    <li class="premium">Tes cartes sont reconnues par photo.</li>
-    <li>Bouton d’aide, avec l’origine des prix.</li>
-    <li>Mail plus court, CSV à ton nom.</li>
-    <li>Corrigé : l’app se met à jour toute seule.</li>
-    <li>Corrigé : photos perdues à la mise à jour.</li>
+  <details name="aide" id="nouveautes"><summary>Version 1.1 : quoi de neuf ?</summary><ul>
+    <li class="premium">L’appareil photo ne s’ouvre plus tout seul.</li>
+    <li>Corrigé : les promos se trouvent avec leur numéro, comme «&nbsp;SVP&nbsp;156&nbsp;».</li>
   </ul></details>
   <button class="leger" id="aide-retour">Poser une autre question</button>
 </dialog>
@@ -358,7 +355,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes.js?v=377d1049"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-27T22:04:05.499Z";
+const VERSION = "2026-12-27T22:16:08.398Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours
@@ -457,24 +454,28 @@ const csv = lignes => '﻿' + [HEADER, ...lignes].map(l => l.map(v => {
 }).join(',')).join('\n') + '\n';
 
 const plat = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const mots = s => plat(s).split(/[\s\-'’]+/).filter(Boolean);
+const mots = s => plat(s).split(/[\s\-'’()[\]#,;:]+/).filter(Boolean);
+// Comme c'est écrit sur la carte : « SVP FR 156 », « 156/SV-P », « n°156 » → code et numéro
+const saisie = q => plat(q).replace(/fr(?=\s*\d)/g, ' ').replace(/\/(?=\w+-p\b)/g, ' ').replace(/\bn\s*[°º]\s*/g, ' ');
 const sansZeros = s => s.replace(/(^|\D)0+(?=\d)/g, '$1');
 
 // Mots cherchables d'une carte, préparés à la première recherche
 const INDEX = new WeakMap();
 const indexer = c => INDEX.get(c) || INDEX.set(c, {
   nom: plat(c.n), mots: mots([c.n, c.s, c.c, c.a, c.j, c.sj].filter(Boolean).join(' ')),
-  num: sansZeros(plat(c.i)), complet: sansZeros(plat(c.i + '/' + (c.t || ''))),
+  num: sansZeros(plat(c.i)), chiffres: c.t ? '' : sansZeros(plat(c.i).replace(/^\D+/, '')), // promo SWSH277 : « swsh 277 » aussi
+  colles: [c.c, c.a].filter(Boolean).map(k => sansZeros(plat(k + c.i))), // svp156
+  complet: sansZeros(plat(c.i + '/' + (c.t || ''))),
 }).get(c);
 
 // Chaque mot doit être le début d'un mot (nom, extension, code) ou le numéro de la carte (6, 006, 006/165, TG12)
 function chercher(cartes, q) {
-  const cherches = mots(q);
+  const cherches = mots(saisie(q));
   if (!cherches.length) return [];
   const score = c => indexer(c).nom.startsWith(cherches[0]) ? 0 : 1;
   return cartes.filter(c => {
     const x = indexer(c);
-    return cherches.every(m => x.num === sansZeros(m) || (m.includes('/') ? x.complet === sansZeros(m) : x.mots.some(t => /^\d+$/.test(m) ? t === m : t.startsWith(m))));
+    return cherches.every(m => x.num === sansZeros(m) || x.chiffres === sansZeros(m) || x.colles.includes(sansZeros(m)) || (m.includes('/') ? x.complet === sansZeros(m) : x.mots.some(t => /^\d+$/.test(m) ? t === m : t.startsWith(m))));
   }).sort((a, b) => score(a) - score(b) || (indexer(a).nom < indexer(b).nom ? -1 : indexer(a).nom > indexer(b).nom ? 1 : 0));
 }
 
@@ -617,7 +618,7 @@ async function synchroniser() {
 }
 
 
-const PREMIUM = false; // beta.html : la même app, qui s'ouvre sur la reconnaissance par photo
+const PREMIUM = false; // beta.html : la même app, qui avec la reconnaissance par photo
 let ouverte = false, scan = false; // fiche affichée ; en train de reconnaître une carte
 let propositions = null, rang, gardees = null; // cartes ressemblantes (null : recherche en cours) ; place de la bonne parmi elles, 0 si cherchée à la main ; photos en attente de leur carte
 $('connexion-form').onsubmit = async e => {
@@ -745,7 +746,7 @@ function onglet(nom) {
   if (nom === 'liste') { completerCotes(); mesLots(); }
   if (nom === 'retours') mesRetours();
 }
-for (const v of ['ajout', 'liste', 'retours']) $('onglet-' + v).onclick = () => { onglet(v); if (PREMIUM && v === 'ajout' && !gardees) scanner(); };
+for (const v of ['ajout', 'liste', 'retours']) $('onglet-' + v).onclick = () => onglet(v);
 $('commencer').onclick = () => $('onglet-ajout').click();
 
 /* --- Retours --- */
@@ -830,7 +831,6 @@ async function demarrer() {
   if (!session) return;
   if (!session.premium) { session.fin = 0; await jeton().catch(() => {}); } // le droit vient peut-être d'être donné
   document.body.classList.toggle('reserve', !!session && !session.premium);
-  if (session?.premium) scanner();
 }
 function scanner() {
   scan = true; carte = modifiee = place = fiche = recto = gardees = null; photos = []; propositions = null; etat = ''; manuel = false; tour++;

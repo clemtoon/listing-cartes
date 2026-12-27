@@ -15,7 +15,7 @@ Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de pas
 | `session.js` | Connexion et accès à la base. Inliné dans l'app, chargé tel quel par `admin.html`. |
 | `lots.js` | Liste en cours, sauvegarde en ligne et lots exportés. Inliné dans l'app, testé dans `build.js` avec deux téléphones simulés. |
 | `reconnaissance.js` | Reconnaît une carte à ses contours, dans le téléphone. Utilisé pour l'instant par l'essai de `admin.html` seulement. |
-| `beta.html` | Produit par `build.js` depuis le même `template.html` que `index.html` : l'app des testeurs premium (`/beta`), qui s'ouvre sur la reconnaissance par photo. |
+| `beta.html` | Produit par `build.js` depuis le même `template.html` que `index.html` : l'app des testeurs premium (`/beta`), qui avec la reconnaissance par photo. |
 | `aide-import.png` | Capture de l'inventaire Whatnot, nuage d'import entouré, montrée dans l'app et dans le mail. |
 | `empreintes.py` | Écrit `empreintes.bin` (4,7 Mo, 128 octets par carte). À relancer après `catalogue.js`, sinon `build.js` refuse. |
 | `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |

@@ -77,23 +77,27 @@ const csv = lignes => '﻿' + [HEADER, ...lignes].map(l => l.map(v => {
 }).join(',')).join('\n') + '\n';
 
 const plat = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const mots = s => plat(s).split(/[\s\-'’]+/).filter(Boolean);
+const mots = s => plat(s).split(/[\s\-'’()[\]#,;:]+/).filter(Boolean);
+// Comme c'est écrit sur la carte : « SVP FR 156 », « 156/SV-P », « n°156 » → code et numéro
+const saisie = q => plat(q).replace(/fr(?=\s*\d)/g, ' ').replace(/\/(?=\w+-p\b)/g, ' ').replace(/\bn\s*[°º]\s*/g, ' ');
 const sansZeros = s => s.replace(/(^|\D)0+(?=\d)/g, '$1');
 
 // Mots cherchables d'une carte, préparés à la première recherche
 const INDEX = new WeakMap();
 const indexer = c => INDEX.get(c) || INDEX.set(c, {
   nom: plat(c.n), mots: mots([c.n, c.s, c.c, c.a, c.j, c.sj].filter(Boolean).join(' ')),
-  num: sansZeros(plat(c.i)), complet: sansZeros(plat(c.i + '/' + (c.t || ''))),
+  num: sansZeros(plat(c.i)), chiffres: c.t ? '' : sansZeros(plat(c.i).replace(/^\D+/, '')), // promo SWSH277 : « swsh 277 » aussi
+  colles: [c.c, c.a].filter(Boolean).map(k => sansZeros(plat(k + c.i))), // svp156
+  complet: sansZeros(plat(c.i + '/' + (c.t || ''))),
 }).get(c);
 
 // Chaque mot doit être le début d'un mot (nom, extension, code) ou le numéro de la carte (6, 006, 006/165, TG12)
 function chercher(cartes, q) {
-  const cherches = mots(q);
+  const cherches = mots(saisie(q));
   if (!cherches.length) return [];
   const score = c => indexer(c).nom.startsWith(cherches[0]) ? 0 : 1;
   return cartes.filter(c => {
     const x = indexer(c);
-    return cherches.every(m => x.num === sansZeros(m) || (m.includes('/') ? x.complet === sansZeros(m) : x.mots.some(t => /^\d+$/.test(m) ? t === m : t.startsWith(m))));
+    return cherches.every(m => x.num === sansZeros(m) || x.chiffres === sansZeros(m) || x.colles.includes(sansZeros(m)) || (m.includes('/') ? x.complet === sansZeros(m) : x.mots.some(t => /^\d+$/.test(m) ? t === m : t.startsWith(m))));
   }).sort((a, b) => score(a) - score(b) || (indexer(a).nom < indexer(b).nom ? -1 : indexer(a).nom > indexer(b).nom ? 1 : 0));
 }

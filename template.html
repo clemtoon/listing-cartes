@@ -343,12 +343,9 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <details name="aide"><summary>Pourquoi vérifier les prix ?</summary><p>On ne reçoit qu’un prix par carte, toutes langues, tous états et toutes éditions confondus. Une 1re&nbsp;Édition ou une carte abîmée peut valoir bien plus, ou bien moins. Sans cote, l’app met 3, 5 ou 15&nbsp;€ par défaut. Pour tes cartes chères, compare avec les annonces sur <a href="https://www.cardmarket.com/fr/Pokemon" target="_blank" rel="noopener">Cardmarket</a>.</p></details>
   <details name="aide"><summary>Je n’ai pas reçu le mail</summary><p>Regarde dans tes spams. Sinon, va dans Ma liste, «&nbsp;Lots exportés&nbsp;», puis «&nbsp;Renvoyer le CSV&nbsp;». Tu peux aussi récupérer le fichier sans mail.</p></details>
   <details name="aide"><summary>Ma liste est-elle sauvegardée ?</summary><p>Oui, en ligne. Connecte-toi avec le même identifiant sur un autre téléphone, tu la retrouves.</p></details>
-  <details name="aide" id="nouveautes"><summary>Version 1.0 : quoi de neuf ?</summary><ul>
-    <li class="premium">Tes cartes sont reconnues par photo.</li>
-    <li>Bouton d’aide, avec l’origine des prix.</li>
-    <li>Mail plus court, CSV à ton nom.</li>
-    <li>Corrigé : l’app se met à jour toute seule.</li>
-    <li>Corrigé : photos perdues à la mise à jour.</li>
+  <details name="aide" id="nouveautes"><summary>Version 1.1 : quoi de neuf ?</summary><ul>
+    <li class="premium">L’appareil photo ne s’ouvre plus tout seul.</li>
+    <li>Corrigé : les promos se trouvent avec leur numéro, comme «&nbsp;SVP&nbsp;156&nbsp;».</li>
   </ul></details>
   <button class="leger" id="aide-retour">Poser une autre question</button>
 </dialog>
@@ -391,7 +388,7 @@ let langue = localStorage.getItem('langue') || 'fr';
 /*SESSION*/
 /*LOTS*/
 /*RECO*/
-const PREMIUM = /*PREMIUM*/false; // beta.html : la même app, qui s'ouvre sur la reconnaissance par photo
+const PREMIUM = /*PREMIUM*/false; // beta.html : la même app, qui avec la reconnaissance par photo
 let ouverte = false, scan = false; // fiche affichée ; en train de reconnaître une carte
 let propositions = null, rang, gardees = null; // cartes ressemblantes (null : recherche en cours) ; place de la bonne parmi elles, 0 si cherchée à la main ; photos en attente de leur carte
 $('connexion-form').onsubmit = async e => {
@@ -519,7 +516,7 @@ function onglet(nom) {
   if (nom === 'liste') { completerCotes(); mesLots(); }
   if (nom === 'retours') mesRetours();
 }
-for (const v of ['ajout', 'liste', 'retours']) $('onglet-' + v).onclick = () => { onglet(v); if (PREMIUM && v === 'ajout' && !gardees) scanner(); };
+for (const v of ['ajout', 'liste', 'retours']) $('onglet-' + v).onclick = () => onglet(v);
 $('commencer').onclick = () => $('onglet-ajout').click();
 
 /* --- Retours --- */
@@ -604,7 +601,6 @@ async function demarrer() {
   if (!session) return;
   if (!session.premium) { session.fin = 0; await jeton().catch(() => {}); } // le droit vient peut-être d'être donné
   document.body.classList.toggle('reserve', !!session && !session.premium);
-  if (session?.premium) scanner();
 }
 function scanner() {
   scan = true; carte = modifiee = place = fiche = recto = gardees = null; photos = []; propositions = null; etat = ''; manuel = false; tour++;

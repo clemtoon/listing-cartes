@@ -121,6 +121,9 @@ dialog { border: 0; border-radius: 24px; background: var(--carte); color: var(--
 dialog::backdrop { background: rgba(8,9,14,.55); }
 dialog form { display: grid; gap: 12px; } dialog h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; } dialog p { margin: -6px 0 4px; }
 dialog input { background: var(--fond); }
+summary { font-weight: 600; padding: 8px 0; cursor: pointer; }
+ol { margin: 0; padding-left: 22px; color: var(--doux); } ol li { margin: 6px 0; padding-left: 4px; } ol b { color: var(--encre); font-weight: 600; }
+.aide { background: var(--carte); border-radius: 18px; padding: 16px; margin-top: 24px; } .aide h2 { margin: 0 0 8px; font-size: 18px; }
 
 #msg { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 32rem; margin: 0 auto; z-index: 3; background: #12141c; color: #fff; border: 1px solid #3a3f50; border-radius: 14px; padding: 13px 16px; box-shadow: 0 8px 28px rgba(0,0,0,.28); }
 #msg:empty { display: none; }
@@ -136,7 +139,13 @@ dialog input { background: var(--fond); }
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
     <input id="q" type="search" placeholder="Nom, extension ou numéro" autocomplete="off" autocorrect="off" aria-label="Chercher une carte" enterkeyhint="go">
   </div>
-  <div id="accueil"><p class="doux" style="margin:0">Cherche avec ce qui est écrit sur la carte. Par exemple :</p><div class="exemples" id="exemples"></div></div>
+  <div id="accueil"><p class="doux" style="margin:0">Cherche avec ce qui est écrit sur la carte. Par exemple :</p><div class="exemples" id="exemples"></div>
+    <section class="aide"><h2>Comment ça marche</h2><ol>
+      <li><b>Cherche ta carte</b> et ouvre-la.</li>
+      <li><b>Prends 2 photos</b>, la face puis le dos. Elle s’ajoute toute seule à ta liste, avec un prix conseillé.</li>
+      <li><b>Relis les prix</b> dans Ma liste, puis reçois le fichier CSV par mail.</li>
+      <li><b>Importe le CSV dans Whatnot</b> depuis un ordinateur : toutes tes cartes sont créées d’un coup.</li>
+    </ol></section></div>
   <ul id="res"></ul>
   <p id="plus" class="doux petit" hidden>Il y a d’autres résultats : ajoute l’extension ou le numéro, comme 006/165.</p>
   <button id="absente" class="leger" hidden>Carte absente ? La saisir</button>
@@ -187,6 +196,12 @@ dialog input { background: var(--fond); }
   <p class="doux">On t’envoie le fichier à importer dans Whatnot.</p>
   <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="ton@email.fr" aria-label="Ton adresse mail" required maxlength="254">
   <button class="plein" id="envoyer">Envoyer</button>
+  <details><summary>Que faire du fichier CSV ?</summary><ol>
+    <li>Sur un ordinateur, connecte-toi à whatnot.com (l’import n’existe pas dans l’app Whatnot).</li>
+    <li>Dans le Seller Hub, ouvre l’inventaire et choisis l’import depuis un CSV.</li>
+    <li>Sélectionne le fichier reçu par mail et valide.</li>
+    <li>Tes cartes arrivent en brouillons : vérifie-les, puis publie-les.</li>
+  </ol></details>
   <button type="button" class="lien" id="telecharger">Récupérer le fichier sans mail</button>
 </form></dialog>
 <p id="msg" role="alert" style="margin-block:0"></p>
@@ -194,7 +209,7 @@ dialog input { background: var(--fond); }
 <script src="cartes.js?v=4b3dc82b"></script>
 <script>
 // Mise à jour auto : l’iPhone garde l’ancienne page en cache ; si le serveur a une version plus récente, on recharge
-const VERSION = "2026-12-27T17:53:37.573Z";
+const VERSION = "2026-12-27T18:05:06.496Z";
 const verifierMaj = () => fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
   const v = t.match(/const VERSION = "([^"]+)"/);
   if (v && v[1] !== VERSION) location.reload();
@@ -567,7 +582,7 @@ $('envoi-form').onsubmit = async e => {
   b.disabled = true; b.textContent = 'Envoi…';
   try {
     await serveur({ email, nom, csv: contenu });
-    fait(); $('envoi').close(); dire('CSV envoyé à ' + email, 5000);
+    fait(); $('envoi').close(); dire('CSV envoyé à ' + email + '. Regarde aussi dans tes spams.', 7000);
   } catch (err) {
     $('envoi').close(); // le message passerait sous la fenêtre
     dire('Mail non envoyé : ' + err.message + '. Tu peux récupérer le fichier sans mail.', 7000);

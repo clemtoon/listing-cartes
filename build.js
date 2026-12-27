@@ -59,16 +59,18 @@ const { doPost } = new Function('MailApp', 'CacheService', 'PropertiesService', 
 const poster = d => doPost({ postData: { contents: JSON.stringify(d) } });
 const envoi = { email: 'Vendeur@exemple.fr ', nom: 'whatnot_2026-12-27_1.csv', csv: csv([ligne(ecto[0], 'ed1', 15, ['https://i.ibb.co/a/b.jpg'])]) };
 assert.deepStrictEqual(poster(envoi), { ok: true });
-assert(mails[0].to === 'vendeur@exemple.fr' && mails[0].attachments[0].contenu === envoi.csv && mails[0].htmlBody.includes('Ectoplasma 05/62') && mails[0].htmlBody.includes('i.ibb.co/a/b.jpg'));
+assert(mails[0].to === 'vendeur@exemple.fr' && mails[0].body.includes('4. Tes cartes') && mails[0].htmlBody.includes('Sur un ordinateur') && mails[0].attachments[0].contenu === envoi.csv && mails[0].htmlBody.includes('Ectoplasma 05/62') && mails[0].htmlBody.includes('i.ibb.co/a/b.jpg'));
 for (const x of [{ email: 'a@b.fr,c@d.fr' }, { email: '' }, { csv: 'bonjour' }, { nom: 'virus.exe' }, { csv: csv([]) }]) assert(poster({ ...envoi, ...x }).erreur, JSON.stringify(x));
-poster({ ...envoi, email: 'x@y.fr', csv: csv([ligne({ ...ecto[0], n: 'Gagne http://arnaque.com <b>' }, '', 1, ['https://arnaque.com/x.jpg'])]) });
-assert(!/arnaque|<b>/.test(mails[1].htmlBody), 'texte étranger dans le mail');
+poster({ ...envoi, email: 'x@y.fr', csv: csv([ligne({ ...ecto[0], n: 'Gagne http://arnaque.com <i>' }, '', 1, ['https://arnaque.com/x.jpg'])]) });
+assert(!/arnaque|<i>/.test(mails[1].htmlBody), 'texte étranger dans le mail');
 for (let k = 0; k < 4; k++) poster(envoi);
 assert(/trop d’envois/.test(poster(envoi).erreur));
 assert.deepStrictEqual(poster({ photo: '/9j/AAAA' }), { url: 'https://i.ibb.co/a/b.jpg' });
 assert(poster({ photo: 'PHN2Zz4=' }).erreur);
 imgbb = { getResponseCode: () => 400, getContentText: () => '{"status_code":400,"error":{"message":"Rate limit reached.","code":100}}' };
 assert.strictEqual(poster({ photo: '/9j/AAAA' }).erreur, 'hébergeur de photos indisponible (400 Rate limit reached.)'); // « indisponible » : l'app réessaie sur ce mot
+
+if (process.argv[2]) fs.writeFileSync(process.argv[2], mails[0].htmlBody); // node build.js mail.html : aperçu du mail
 
 // ?v= : l'iPhone recharge cartes.js quand il change
 const empreinte = require('crypto').createHash('sha256').update(catalogue).digest('hex').slice(0, 8);

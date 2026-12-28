@@ -1,5 +1,5 @@
-// node chinoises.js : cartes chinoises simplifiées de CardTrader (https://api.cardtrader.com, clé dans CARDTRADER) → cartes-zh.js et cotes-zh.json, en 1 min
-// PAS PUBLIÉ : ces deux fichiers et empreintes-zh.bin restent hors du dépôt, qui est public, tant que CardTrader n'a pas donné son accord écrit. Sans eux, build.js fait l'app sans le bouton CN.
+// node chinoises.js : cartes chinoises simplifiées de CardTrader, avec son accord (https://api.cardtrader.com, clé dans CARDTRADER) → cartes-zh.js et cotes-zh.json, en 30 s
+// node chinoises.js si-besoin : ne touche à cartes-zh.js que s'il y a de nouvelles cartes ; les prix sont toujours refaits. Lancé chaque nuit par .github/workflows/catalogue.yml
 const fs = require('fs'), assert = require('assert');
 const { traducteur } = require('./tcgplayer.js');
 
@@ -80,8 +80,11 @@ if (require.main === module) (async () => {
     await attendre(300); // 200 requêtes en 10 s permises, on reste loin en dessous
   } }));
   const { catalogue, cotes, ecartees } = ranger(brut, traduire), nb = catalogue.reduce((n, s) => n + s.cartes.length, 0), prix = Object.keys(cotes).length;
-  assert(nb > 12000 && prix > nb * .7, `${nb} cartes, ${prix} prix : réponse incomplète de CardTrader`);
-  fs.writeFileSync('cartes-zh.js', '// Généré par chinoises.js, ne pas modifier\nconst CATALOGUE_ZH = [\n' + catalogue.map(s => JSON.stringify(s)).join(',\n') + '\n];\n');
+  // Des fiches en double disparaissent parfois, c'est normal ; plus d'une sur cent, c'est une panne : on garde l'ancien catalogue
+  const cles = l => l.flatMap(s => s.cartes.map(c => s.c + ' ' + c[0])), images = l => l.flatMap(s => s.cartes).filter(c => c[4]).length;
+  const avant = new Function(fs.readFileSync('cartes-zh.js', 'utf8') + 'return CATALOGUE_ZH;')(), ici = new Set(cles(avant));
+  assert(nb > ici.size * .99 && images(catalogue) > images(avant) * .98 && prix > nb * .7, `${nb} cartes, ${images(catalogue)} images, ${prix} prix : réponse incomplète de CardTrader`);
+  if (process.argv[2] !== 'si-besoin' || cles(catalogue).some(k => !ici.has(k))) fs.writeFileSync('cartes-zh.js', '// Généré par chinoises.js, ne pas modifier\nconst CATALOGUE_ZH = [\n' + catalogue.map(s => JSON.stringify(s)).join(',\n') + '\n];\n');
   fs.writeFileSync('cotes-zh.json', JSON.stringify(cotes).replace(/\],/g, '],\n') + '\n');
   console.log(`OK ${catalogue.length} extensions, ${nb} cartes, ${prix} prix, ${ecartees.length} fiches écartées`);
 })().catch(e => { console.error(e); process.exit(1); });

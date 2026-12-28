@@ -1,6 +1,6 @@
 # Chaque nuit : s'il y a de nouvelles cartes chez TCGdex, les ajoute, vérifie tout et publie sans attendre.
 # Le lundi, tout est relu, même sans nouvelle carte : images arrivées après coup, noms corrigés.
-# Puis les prix de TCGplayer (cotes.json, cotes-us.json), pour les cartes dont TCGdex n'a pas le prix.
+# Puis les prix de TCGplayer (cotes.json, cotes-us.json), pour les cartes dont TCGdex n'a pas le prix, et ceux de CardTrader (cotes-zh.json).
 # Prévient par une issue : refermée d'office si tout va bien, laissée ouverte si la mise à jour a été bloquée (le site garde alors l'ancien catalogue).
 name: Catalogue
 on:
@@ -32,13 +32,14 @@ jobs:
       - run: gh api -X PUT "repos/$GH_REPO/actions/workflows/catalogue.yml/enable"
       - name: Télécharger
         id: cartes
-        env: { COMPLET: '${{ inputs.complet }}' }
+        env: { COMPLET: '${{ inputs.complet }}', CARDTRADER: '${{ secrets.CARDTRADER }}' }
         run: |
           set -o pipefail
-          mkdir /tmp/ancien && cp cartes.js cartes-en.js /tmp/ancien
+          mkdir /tmp/ancien && cp cartes.js cartes-en.js cartes-zh.js /tmp/ancien
           [ "$COMPLET" = true ] || [ "$(date +%u)" = 1 ] || mode=si-besoin
           node catalogue.js $mode | tee /tmp/catalogue.txt
-          git diff --quiet cartes.js cartes-en.js cartes-ja-en.js || echo change=oui >> "$GITHUB_OUTPUT"
+          node chinoises.js $mode || echo 'CardTrader sans réponse : chinoises inchangées cette nuit' # voir « Prix chinois arrêtés »
+          git diff --quiet cartes*.js || echo change=oui >> "$GITHUB_OUTPUT"
       - name: Contrôler
         if: steps.cartes.outputs.change
         run: |
@@ -68,18 +69,22 @@ jobs:
           { echo "@${GITHUB_REPOSITORY_OWNER}, le catalogue est à jour et en ligne."; echo; tail -n +2 /tmp/resume.txt; echo; grep 'À TRADUIRE' /tmp/catalogue.txt || true; } > /tmp/message.md
           url=$(gh issue create --title "Catalogue : $(head -1 /tmp/resume.txt)" --body-file /tmp/message.md)
           grep -q 'À TRADUIRE' /tmp/catalogue.txt || gh issue close "$url"
-      - name: Prix américains
+      - name: Prix du jour
         if: '!steps.cartes.outputs.change'
         run: |
           # tcgcsv.com est tenu par une seule personne : une nuit sans réponse n'est pas une panne, quatre jours si
-          node tcgplayer.js || { [ $(( $(date +%s) - $(gh api "repos/$GH_REPO/commits?path=cotes.json&per_page=1" --jq '.[0].commit.committer.date | fromdate') )) -lt 345600 ]; exit; }
-          git diff --quiet cotes.json cotes-us.json && exit 0
+          node tcgplayer.js || [ $(( $(date +%s) - $(gh api "repos/$GH_REPO/commits?path=cotes.json&per_page=1" --jq '.[0].commit.committer.date | fromdate') )) -lt 345600 ]
+          git diff --quiet cotes*.json && exit 0
           node build.js verifier
           git config user.name 'Robot catalogue'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -q -m 'Prix américains du jour' cotes.json cotes-us.json
+          git commit -q -m 'Prix du jour' cotes*.json
           git push -q origin HEAD:main
           node tests/en-ligne.js
+      - name: Prix chinois arrêtés
+        run: |
+          [ $(( $(date +%s) - $(gh api "repos/$GH_REPO/commits?path=cotes-zh.json&per_page=1" --jq '.[0].commit.committer.date | fromdate') )) -lt 345600 ] && exit 0
+          echo '- CardTrader ne répond plus depuis 4 jours. Clé CARDTRADER expirée ? Le reste du catalogue est à jour.' >> /tmp/resume.txt; exit 1
       - name: Refermer l'alerte d'un blocage passé
         run: |
           gh issue list --state open --search 'in:title "Catalogue : mise à jour bloquée"' --json number --jq '.[].number' | xargs -r -n1 gh issue close --comment 'Réglé au passage suivant.'

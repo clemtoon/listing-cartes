@@ -366,7 +366,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <details name="aide"><summary>Why should I check prices?</summary><p>We get one price per version, whatever the condition: a damaged card can be worth much less, a perfect one more. With no market price, the app uses $3, $5 or $15, or asks you for the price when the card could be expensive. For your valuable cards, compare with listings on <a href="https://www.tcgplayer.com/search/pokemon/product" target="_blank" rel="noopener">TCGplayer</a>.</p></details>
   <details name="aide"><summary>I didn’t get the email</summary><p>Check your spam folder. Otherwise, go to My list, “Exported batches”, then “Resend CSV”. You can also get the file without email.</p></details>
   <details name="aide"><summary>Is my list saved?</summary><p>Yes, online. Log in with the same username on another phone and you’ll find it there.</p></details>
-  <details name="aide" id="nouveautes"><summary>Version 1.6: what’s new?</summary><ul>
+  <details name="aide" id="nouveautes"><summary>Version 1.7: what’s new?</summary><ul>
     <li>Flags to pick the card language: EN or JP.</li>
     <li>EasyList is now in English, with 21,000 English cards, nearly 20,000 Japanese cards and prices in dollars.</li>
   </ul></details>
@@ -378,7 +378,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes-en.js?v=f1f84e3b"></script><script src="cartes-ja-en.js?v=cc329c14"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-28T20:20:08.396Z";
+const VERSION = "2026-12-28T20:33:36.664Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours
@@ -864,7 +864,7 @@ $('retour').onsubmit = async e => {
 const MAX = 60, EXEMPLES = { fr: [['base3', '5'], ['sv03.5', '006'], ['sv03.5', '025']], en: [['base3', '5'], ['sv03.5', '006'], ['sv03.5', '025']], ja: [['SV2a', '025'], ['SV2a', '006'], ['SV4a', '331']], zh: [['151C', '025'], ['151C', '006'], ['CSV8', '251']] }; // cartes en éventail à l'accueil
 let parLangue = [], prete = Promise.resolve(); // prete : cartes de la langue choisie chargées
 // Les cartes anglaises et chinoises ne sont chargées dans l'app française que si on les demande, pour ne pas l'alourdir
-const A_CHARGER = US ? {} : { en: { src: 'cartes-en.js?v=f1f84e3b', lire: () => [CATALOGUE_EN, deplier(CATALOGUE_EN)] } };
+const A_CHARGER = US ? {} : { en: { src: 'cartes-en.js?v=f1f84e3b', lire: () => [CATALOGUE_EN, deplier(CATALOGUE_EN)] }, zh: { src: 'cartes-zh.js?v=fe6536ee', lire: () => [CATALOGUE_ZH, CATALOGUE_ZH.flatMap(deplierZh)] } };
 const chargerCartes = l => new Promise((ok, ko) => document.head.append(el('script', { src: A_CHARGER[l].src, onload: ok, onerror: () => ko(new Error()) }))).then(() => {
   if (!A_CHARGER[l]) return; // demandées deux fois de suite
   const [extensions, cartes] = A_CHARGER[l].lire(); delete A_CHARGER[l];

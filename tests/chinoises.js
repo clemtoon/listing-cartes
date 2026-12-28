@@ -1,6 +1,5 @@
-// Les cartes chinoises : bouton CN, chargées à la demande, prix des annonces, reconnues en photo. Rien à tester tant que cartes-zh.js n'est pas là (voir chinoises.js)
-const { dit, serveur, filmer, navigateur, telephone, lancer, lire } = require('./outils.js'), fs = require('fs'), path = require('path');
-if (!fs.existsSync(path.join(__dirname, '../cartes-zh.js'))) { console.log('ok   pas de cartes chinoises dans cette version'); process.exit(); }
+// Les cartes chinoises : bouton CN, chargées à la demande, prix des annonces, reconnues en photo.
+const { dit, serveur, filmer, navigateur, telephone, lancer, lire } = require('./outils.js');
 lancer(async () => {
   const U = await serveur(), carte = new Function(lire('cartes-zh.js') + '' + lire('core.js') + 'return CATALOGUE_ZH.flatMap(deplierZh);')().find(c => c.c === '151C' && c.i === '006');
   const b = await navigateur(await filmer(carte.img.replace('/preview_', '/show_'))), p = await telephone(b), demandes = [];

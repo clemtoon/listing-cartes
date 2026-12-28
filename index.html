@@ -242,6 +242,9 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 :is(#langues, #scan-langues) [aria-pressed="true"] canvas { opacity: 1; filter: drop-shadow(0 1px 1.5px #0006); }
 :is(#langues, #scan-langues) [aria-pressed="true"] span { color: #fff; -webkit-text-stroke: 4px #1a1626; paint-order: stroke fill; text-shadow: none; }
 @media (max-width: 359px) { :is(#langues, #scan-langues) { gap: 5px; } :is(#langues, #scan-langues) button { width: 46px; font-size: 13px; } }
+/* À quatre, plus petits, pour laisser sa place au nom de l'app */
+:is(#langues, #scan-langues) { gap: 6px; } :is(#langues, #scan-langues) button { width: 45px; font-size: 14px; } :is(#langues, #scan-langues) canvas { inset: 3px 0; height: 40px; }
+@media (max-width: 359px) { :is(#langues, #scan-langues) { gap: 3px; padding: 0 2px; } :is(#langues, #scan-langues) button { width: 37px; font-size: 13px; } :is(#langues, #scan-langues) canvas { inset: 5px 0; height: 36px; } }
 </style>
 </head>
 <body>
@@ -258,7 +261,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <main id="vue-ajout">
   <header class="champ">
     <div class="haut"><span class="marque">EasyList</span>
-      <div class="segments" id="langues" role="group" aria-label="Langue des cartes"><button data-l="fr" aria-label="FR, français"><span>FR</span></button><button data-l="ja" aria-label="JP, japonais"><span>JP</span></button><button data-l="en" aria-label="EN, anglais"><span>EN</span></button></div><button class="rond aide" aria-label="Aide">?</button></div>
+      <div class="segments" id="langues" role="group" aria-label="Langue des cartes"><button data-l="fr" aria-label="FR, français"><span>FR</span></button><button data-l="ja" aria-label="JP, japonais"><span>JP</span></button><button data-l="en" aria-label="EN, anglais"><span>EN</span></button><button data-l="zh" aria-label="CN, chinois"><span>CN</span></button></div><button class="rond aide" aria-label="Aide">?</button></div>
     <h1 id="question">Quelle carte&nbsp;?</h1>
     <div class="recherche">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
@@ -328,7 +331,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <div class="entete">
     <button id="fermer" class="rond" aria-label="Annuler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <div><b id="titre"></b><span class="doux petit" id="sous-titre"></span></div>
-    <div class="segments" id="scan-langues" role="group" aria-label="Langue de la carte"><button data-l="fr" aria-label="FR, français"><span>FR</span></button><button data-l="ja" aria-label="JP, japonais"><span>JP</span></button><button data-l="en" aria-label="EN, anglais"><span>EN</span></button></div>
+    <div class="segments" id="scan-langues" role="group" aria-label="Langue de la carte"><button data-l="fr" aria-label="FR, français"><span>FR</span></button><button data-l="ja" aria-label="JP, japonais"><span>JP</span></button><button data-l="en" aria-label="EN, anglais"><span>EN</span></button><button data-l="zh" aria-label="CN, chinois"><span>CN</span></button></div>
     <button class="leger" id="vers-liste"></button>
   </div>
   <div class="vue"><video id="video" autoplay muted playsinline></video><div id="cadre"></div><p id="consigne" role="status"></p><div id="propositions"></div><div id="vignettes"></div></div>
@@ -361,13 +364,13 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <h2 id="aide-titre" tabindex="-1" autofocus>Aide</h2>
   <details name="aide"><summary>Pourquoi EasyList ?</summary><p>Pour ne plus remplir tes annonces Whatnot une par une. Tu photographies tes cartes, l’app écrit le titre, la description et le prix de départ, et Whatnot importe tout d’un coup.</p></details>
   <details name="aide"><summary>Comment ça marche ?</summary><p id="aide-comment">Cherche ta carte, photographie la face puis le dos : elle part dans ta liste. À la fin, exporte le CSV et importe-le sur Whatnot depuis un ordinateur. Le mail te montre où cliquer.</p></details>
-  <details name="aide"><summary>D’où viennent les prix ?</summary><p>De Cardmarket, par la base publique TCGdex. La cote est la valeur du milieu entre la tendance, la moyenne sur 7 jours et celle sur 30 jours. Ton prix de départ est un pourcentage de cette cote, à régler dans Ma liste.</p><p>Pour certaines cartes japonaises, l’app affiche «&nbsp;Prix US&nbsp;» : c’est le prix du site américain TCGplayer, converti en euros et mis à jour chaque nuit.</p></details>
+  <details name="aide"><summary>D’où viennent les prix ?</summary><p>De Cardmarket, par la base publique TCGdex. La cote est la valeur du milieu entre la tendance, la moyenne sur 7 jours et celle sur 30 jours. Ton prix de départ est un pourcentage de cette cote, à régler dans Ma liste.</p><p>Pour certaines cartes japonaises, l’app affiche «&nbsp;Prix US&nbsp;» : c’est le prix du site américain TCGplayer, converti en euros et mis à jour chaque nuit.</p><p>Pour les cartes chinoises, «&nbsp;Annonces&nbsp;» est la valeur du milieu des 5 annonces les moins chères sur CardTrader, en Near Mint : un prix demandé, pas une vente. Les images de ces cartes viennent aussi de <a href="https://www.cardtrader.com" target="_blank" rel="noopener">CardTrader</a>.</p></details>
   <details name="aide"><summary>Pourquoi vérifier les prix ?</summary><p>On ne reçoit qu’un prix par carte, toutes langues, tous états et toutes éditions confondus. Une 1re&nbsp;Édition ou une carte abîmée peut valoir bien plus, ou bien moins. Sans cote, l’app met 3, 5 ou 15&nbsp;€ par défaut. Pour tes cartes chères, compare avec les annonces sur <a href="https://www.cardmarket.com/fr/Pokemon" target="_blank" rel="noopener">Cardmarket</a>.</p></details>
   <details name="aide"><summary>Je n’ai pas reçu le mail</summary><p>Regarde dans tes spams. Sinon, va dans Ma liste, «&nbsp;Lots exportés&nbsp;», puis «&nbsp;Renvoyer le CSV&nbsp;». Tu peux aussi récupérer le fichier sans mail.</p></details>
   <details name="aide"><summary>Ma liste est-elle sauvegardée ?</summary><p>Oui, en ligne. Connecte-toi avec le même identifiant sur un autre téléphone, tu la retrouves.</p></details>
-  <details name="aide" id="nouveautes"><summary>Version 1.6 : quoi de neuf ?</summary><ul>
-    <li>Des drapeaux pour choisir la langue des cartes : FR, JP ou EN.</li>
-    <li>21&nbsp;000 cartes anglaises : touche «&nbsp;EN&nbsp;» à côté de la recherche.</li>
+  <details name="aide" id="nouveautes"><summary>Version 1.7 : quoi de neuf ?</summary><ul>
+    <li>12&nbsp;900 cartes chinoises (Gem Packs, Collect 151…) : touche «&nbsp;CN&nbsp;» à côté de la recherche. Leur prix vient des annonces de CardTrader.</li>
+    <li>Des drapeaux pour choisir la langue des cartes.</li>
   </ul></details>
   <button class="leger" id="aide-retour">Poser une autre question</button>
 </dialog>
@@ -377,7 +380,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes.js?v=4d2e1914"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-28T20:20:08.396Z";
+const VERSION = "2026-12-28T20:33:36.664Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours
@@ -864,7 +867,7 @@ $('retour').onsubmit = async e => {
 const MAX = 60, EXEMPLES = { fr: [['base3', '5'], ['sv03.5', '006'], ['sv03.5', '025']], en: [['base3', '5'], ['sv03.5', '006'], ['sv03.5', '025']], ja: [['SV2a', '025'], ['SV2a', '006'], ['SV4a', '331']], zh: [['151C', '025'], ['151C', '006'], ['CSV8', '251']] }; // cartes en éventail à l'accueil
 let parLangue = [], prete = Promise.resolve(); // prete : cartes de la langue choisie chargées
 // Les cartes anglaises et chinoises ne sont chargées dans l'app française que si on les demande, pour ne pas l'alourdir
-const A_CHARGER = US ? {} : { en: { src: 'cartes-en.js?v=f1f84e3b', lire: () => [CATALOGUE_EN, deplier(CATALOGUE_EN)] } };
+const A_CHARGER = US ? {} : { en: { src: 'cartes-en.js?v=f1f84e3b', lire: () => [CATALOGUE_EN, deplier(CATALOGUE_EN)] }, zh: { src: 'cartes-zh.js?v=fe6536ee', lire: () => [CATALOGUE_ZH, CATALOGUE_ZH.flatMap(deplierZh)] } };
 const chargerCartes = l => new Promise((ok, ko) => document.head.append(el('script', { src: A_CHARGER[l].src, onload: ok, onerror: () => ko(new Error()) }))).then(() => {
   if (!A_CHARGER[l]) return; // demandées deux fois de suite
   const [extensions, cartes] = A_CHARGER[l].lire(); delete A_CHARGER[l];
@@ -921,7 +924,7 @@ $('q').onkeydown = e => { if (e.key === 'Enter') $('res').querySelector('.choix'
 
 /* --- Reconnaissance (beta.html) --- */
 const SUR = .06; // écart de ressemblance avec la 2e carte à partir duquel la 1re est presque toujours la bonne
-const ouvrier = PREMIUM ? new Worker('reconnaissance.js?v=949b5fdd') : null, EMPREINTES = {"fr":["empreintes.bin?v=989b5886",0,20233],"ja":["empreintes.bin?v=989b5886",20233,40133],"en":["empreintes-en.bin?v=d18444bf",0,21439]}; // langue : [fichier, première carte, fin]. ouvrier : reconnaissance.js, hors de l'écran
+const ouvrier = PREMIUM ? new Worker('reconnaissance.js?v=949b5fdd') : null, EMPREINTES = {"fr":["empreintes.bin?v=989b5886",0,20233],"ja":["empreintes.bin?v=989b5886",20233,40133],"en":["empreintes-en.bin?v=d18444bf",0,21439],"zh":["empreintes-zh.bin?v=b05ade48",0,12896]}; // langue : [fichier, première carte, fin]. ouvrier : reconnaissance.js, hors de l'écran
 let recto = null, tour = 0; // cadrages de la face, pour recommencer si on change de langue
 
 async function demarrer() {

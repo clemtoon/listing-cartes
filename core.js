@@ -1,8 +1,11 @@
 // Partagé entre l'app (inliné dans index.html) et build.js
-const HEADER = ['Catégorie','Sous-catégorie','Titre','Description','Quantité','Type','Prix','Profil de livraison','Offres Acceptées','Matières dangereuses','État','Coût par article','SKU',...[1,2,3,4,5,6,7,8].map(i => 'Image URL ' + i)];
+const US = /*US*/false; // us.html, us-beta.html : Whatnot États-Unis, en anglais et en dollars
+// Colonnes et valeurs des modèles officiels de Whatnot, à la lettre près
+const HEADER = US ? ['Category','Sub Category','Title','Description','Quantity','Type','Price','Shipping Profile','Offerable','Hazmat','Condition','Cost Per Item','SKU',...[1,2,3,4,5,6,7,8].map(i => 'Image URL ' + i)]
+  : ['Catégorie','Sous-catégorie','Titre','Description','Quantité','Type','Prix','Profil de livraison','Offres Acceptées','Matières dangereuses','État','Coût par article','SKU',...[1,2,3,4,5,6,7,8].map(i => 'Image URL ' + i)];
 
 // carte : { l: langue, c: code extension, s: extension, i: numéro, t: total, n: nom, j: nom japonais, h: holo, r: rareté, e: existe en Édition 1, v: existe en reverse, img, o: logo }
-const LANGUES = { fr: 'Français', ja: 'Japonais' };
+const LANGUES = US ? { en: 'English', ja: 'Japanese' } : { fr: 'Français', ja: 'Japonais', en: 'Anglais' };
 
 // Adresse de la petite image, selon les options de la carte : i = TCGdex dans sa langue ; e, s, d = TCGdex en anglais, espagnol, allemand ; x = Scrydex ; un nombre = produit TCGplayer
 function image(o, i, img, x) {
@@ -16,9 +19,9 @@ function image(o, i, img, x) {
 const deplier = catalogue => catalogue.flatMap(({ cartes, img, x: scrydex, a, j: sj, ...x }) => cartes.map(([i, n, o, r, j]) =>
   ({ ...x, i, n, r, j, a, sj, h: o.includes('h'), v: o.includes('r'), ...(o.includes('u') && { u: 1 }), img: image(o, i, img, scrydex) })));
 
-// 05/62, TG12/TG30 ; pas de total pour les promos ni pour les sous-séries (RC5, H12)
+// 05/62 (5/62 aux États-Unis), TG12/TG30 ; pas de total pour les promos ni pour les sous-séries (RC5, H12)
 const numero = c => {
-  const i = /^\d$/.test(c.i) ? '0' + c.i : c.i, serie = i.match(/^\D*/)[0];
+  const i = !US && /^\d$/.test(c.i) ? '0' + c.i : c.i, serie = i.match(/^\D*/)[0];
   return c.t && String(c.t).startsWith(serie) ? i + '/' + (serie ? c.t : String(c.t).padStart(i.length, '0')) : i; // 001/048, comme imprimé
 };
 
@@ -27,38 +30,49 @@ const urlFiche = c => `https://api.tcgdex.net/v2/${c.l}/cards/${encodeURICompone
 
 // Cote Cardmarket : médiane de la tendance et des moyennes 7 et 30 jours, pour ne pas suivre une vente isolée ; null si aucune.
 // Toutes langues, états et éditions confondus. On n'utilise pas la cote « 1re Édition » du Set de Base : c'est l'anglaise sans ombre, 10 fois plus chère.
+// États-Unis : prix du marché TCGplayer en dollars, sinon l'annonce la moins chère ; l'Édition 1 et le reverse y ont leur propre prix
+const PRIX_US = { '': ['normal', 'unlimited', 'holofoil', 'unlimited-holofoil'], ed1: ['1st-edition', '1st-edition-holofoil'], rev: ['reverse-holofoil'] };
 function lireCote(fiche, v) {
+  if (US) { const p = fiche.pricing?.tcgplayer || {}, x = PRIX_US[v].map(k => p[k]).find(x => x?.marketPrice || x?.lowPrice); return x ? x.marketPrice || x.lowPrice : null; }
   const p = fiche.pricing?.cardmarket || {}, s = v === 'rev' ? '-holo' : ''; // « -holo » = reverse chez Cardmarket
   const prix = ['trend', 'avg7', 'avg30'].map(k => p[k + s]).filter(x => x > 0).sort((a, b) => a - b);
   return prix.length ? prix[(prix.length - 1) >> 1] : null;
 }
 
-// Même forme que la fiche TCGdex, à partir de cotes.json (tcgplayer.js) : [prix en euros, prix de la version miroir]
-const ficheUS = (c, cotes) => { const [trend, miroir] = cotes[`${c.c}-${c.i}`] || []; return { pricing: { cardmarket: { trend, 'trend-holo': miroir } } }; };
+// Même forme que la fiche TCGdex, à partir de cotes.json ou cotes-us.json (tcgplayer.js) : [prix, prix de la version miroir]
+const ficheTcg = (c, cotes) => {
+  const [prix, miroir] = cotes[`${c.l === 'en' ? 'en:' : ''}${c.c}-${c.i}`] || [];
+  return { pricing: US ? { tcgplayer: { normal: { marketPrice: prix }, 'reverse-holofoil': { marketPrice: miroir }, ...(c.l === 'ja' && { '1st-edition': { marketPrice: prix } }) } } : { cardmarket: { trend: prix, 'trend-holo': miroir } } };
+};
 
-// Prix de départ conseillé : taux en % de la cote, en euros entiers, 1 € minimum
+// Prix de départ conseillé : taux en % de la cote, sans centimes, 1 € (ou 1 $) minimum
 const suggerer = (cote, taux) => Math.max(1, Math.round(cote * taux / 100));
 
 // Prix par défaut quand la carte n'a pas de cote. v : '' (normale), 'ed1' ou 'rev'
 const tarif = (c, v) => c.h ? 15 : v === 'ed1' ? 5 : 3;
 
 // Rareté TCGdex ; omise si inconnue
-const infos = c => ['Langue : ' + LANGUES[c.l], c.r && 'Rareté : ' + (c.h && c.r === 'Rare' ? 'Rare Holo' : c.r), 'Ensemble : ' + c.s].filter(Boolean).join(' · ');
+const infos = c => { const r = c.h && c.r === 'Rare' ? 'Rare Holo' : c.r;
+  return (US ? ['Language: ' + LANGUES[c.l], r && 'Rarity: ' + r, 'Set: ' + c.s] : ['Langue : ' + LANGUES[c.l], r && 'Rareté : ' + r, 'Ensemble : ' + c.s]).filter(Boolean).join(' · '); };
 
 const sku = (c, v) => `PKM-${c.l}-${c.c}-${{ ed1: 'ED1-', rev: 'REV-' }[v] || ''}${c.i}`.toUpperCase();
 
 // SKU d'un exemplaire précis : la fin de son identifiant aléatoire le rend unique d'un lot et d'un vendeur à l'autre, et stable si on corrige la carte
 const skuUnique = x => `${sku(x.c, x.v)}-${x.id.slice(-10).toUpperCase()}`;
 
-// États de Cardmarket, du meilleur au pire. Facultatif : rien n'est affirmé si le vendeur ne l'a pas précisé
-const ETATS = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
+// États de Cardmarket, du meilleur au pire (États-Unis : ceux de Whatnot). Facultatif : rien n'est affirmé si le vendeur ne l'a pas précisé
+const ETATS = US ? { NM: 'Near Mint', LP: 'Light Played', MP: 'Moderately Played', HP: 'Heavily Played', DMG: 'Damaged' } : { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
 
 function ligne(c, v, prix = tarif(c, v), photos = [], etat = '') {
+  const huit = [0,1,2,3,4,5,6,7].map(i => photos[i] || '');
+  if (US) return ['Trading Card Games', 'Pokémon Cards',
+    `${c.n} ${numero(c)} - ${c.s}${{ ed1: ' - 1st Edition', rev: ' - Reverse Holo' }[v] || ''}${c.l === 'ja' ? ' - Japanese' : ''}`,
+    `Pokémon card ${c.n}${c.j ? ` (${c.j})` : ''} ${numero(c)} from ${c.s}.\n${infos(c)}\nSingle card.\n${etat ? `Condition: ${ETATS[etat]}, s` : 'S'}ee photos and live show.`,
+    1, 'Auction', prix, '0-1 oz', 'TRUE', 'Not Hazmat', ETATS[etat] || '', '', sku(c, v), ...huit];
   return ['Trading Card Games', 'Cartes Pokémon',
-    `${c.n} ${numero(c)} - ${c.s}${{ ed1: ' - EDITION 1', rev: ' - REVERSE' }[v] || ''}${c.l === 'ja' ? ' - JAP' : ''}`,
+    `${c.n} ${numero(c)} - ${c.s}${{ ed1: ' - EDITION 1', rev: ' - REVERSE' }[v] || ''}${{ ja: ' - JAP', en: ' - ANG' }[c.l] || ''}`,
     `Carte Pokémon ${c.n}${c.j ? ` (${c.j})` : ''} n° ${numero(c)} de l’extension ${c.s}.\n${infos(c)}\nCarte à l’unité.\nÉtat ${etat ? `: ${etat} (${ETATS[etat]}), ` : ''}vu en live & sur photos.`,
-    1, 'Auction', prix, 'De 20 g à <100 g', 'TRUE', 'Not Hazmat', '', '', sku(c, v),
-    ...[0,1,2,3,4,5,6,7].map(i => photos[i] || '')];
+    1, 'Auction', prix, 'De 20 g à <100 g', 'TRUE', 'Not Hazmat', '', '', sku(c, v), ...huit];
 }
 
 // Carte absente du catalogue, saisie à la main (m : pas de fiche TCGdex, donc pas de cote)

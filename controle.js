@@ -1,8 +1,8 @@
-// node controle.js <ancien cartes.js> : dit ce qui a changé dans le catalogue, et refuse (sortie 1) ce qui ressemble à une panne de TCGdex plutôt qu'à une mise à jour.
+// node controle.js <dossier de l'ancien catalogue> : dit ce qui a changé dans le catalogue, et refuse (sortie 1) ce qui ressemble à une panne de TCGdex plutôt qu'à une mise à jour.
 // Dernier rempart avant la publication automatique (.github/workflows/catalogue.yml) ; le contenu lui-même est vérifié par build.js.
 const fs = require('fs');
 const deplier = new Function(fs.readFileSync('core.js', 'utf8') + 'return deplier;')();
-const lire = f => deplier(new Function(fs.readFileSync(f, 'utf8') + 'return CATALOGUE;')());
+const lire = d => ['cartes.js', 'cartes-en.js'].filter(f => fs.existsSync(`${d}/${f}`)).flatMap(f => deplier(new Function(fs.readFileSync(`${d}/${f}`, 'utf8') + `return ${f === 'cartes.js' ? 'CATALOGUE' : 'CATALOGUE_EN'};`)()));
 
 function comparer(avant, apres) {
   const cle = c => `${c.l} ${c.c} ${c.i}`, A = new Map(avant.map(c => [cle(c), c])), B = new Map(apres.map(c => [cle(c), c]));
@@ -15,7 +15,7 @@ function comparer(avant, apres) {
     renommees.length > avant.length / 100 && `${renommees.length} cartes ou extensions renommées : ${cite(renommees, c => `${c.n} → ${B.get(cle(c)).n}`)}`,
     sansImage.length > avant.length / 200 && `${sansImage.length} cartes ont perdu leur image : ${cite(sansImage, cle)}`,
   ].filter(Boolean);
-  const parExtension = Object.entries(Object.groupBy(ajouts, c => `${c.s} (${c.l === 'fr' ? 'français' : 'japonais'})`)).map(([s, l]) => `- ${s} : ${l.length} carte${l.length > 1 ? 's' : ''}`);
+  const parExtension = Object.entries(Object.groupBy(ajouts, c => `${c.s} (${{ fr: 'français', ja: 'japonais', en: 'anglais' }[c.l]})`)).map(([s, l]) => `- ${s} : ${l.length} carte${l.length > 1 ? 's' : ''}`);
   const modifiees = communes.filter(c => JSON.stringify(c) !== JSON.stringify(B.get(cle(c)))).length;
   return { refus, titre: ajouts.length ? `${ajouts.length} nouvelle${ajouts.length > 1 ? 's' : ''} carte${ajouts.length > 1 ? 's' : ''}` : `${modifiees} fiche${modifiees > 1 ? 's' : ''} corrigée${modifiees > 1 ? 's' : ''}`,
     texte: [...parExtension, modifiees && `- ${modifiees} fiche(s) corrigée(s), nom ou image`].filter(Boolean).join('\n') };
@@ -23,7 +23,7 @@ function comparer(avant, apres) {
 module.exports = { comparer };
 
 if (require.main === module) {
-  const { refus, titre, texte } = comparer(lire(process.argv[2]), lire('cartes.js'));
+  const { refus, titre, texte } = comparer(lire(process.argv[2]), lire('.'));
   console.log(refus.length ? 'Mise à jour refusée :\n' + refus.map(r => '- ' + r).join('\n') : titre + '\n' + texte);
   process.exitCode = refus.length ? 1 : 0;
 }

@@ -1,5 +1,5 @@
-# python3 empreintes.py [ancien cartes.js] : écrit empreintes.bin, à refaire après chaque catalogue.js. Demande numpy et Pillow.
-# Avec l'ancien catalogue, celui d'empreintes.bin, seules les nouvelles images sont téléchargées et les autres empreintes ne bougent pas.
+# python3 empreintes.py [dossier] : écrit empreintes.bin (cartes.js) et empreintes-en.bin (cartes-en.js), à refaire après chaque catalogue.js. Demande numpy et Pillow.
+# Avec le dossier de l'ancien catalogue (ses cartes.js et cartes-en.js), celui des empreintes actuelles, seules les nouvelles images sont téléchargées et les autres empreintes ne bougent pas.
 # Sans lui, tout est recalculé (environ 8 min). shortcut: les axes restent ceux du premier calcul, à refaire en entier si la reconnaissance baisse
 import io, json, os, subprocess, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -7,20 +7,25 @@ import numpy as np
 from PIL import Image
 
 K, SENS, D = 128, 8, 704  # composantes gardées, directions de contour, mesures par image
-JS = "const fs=require('fs'),lire=f=>fs.readFileSync(f,'utf8');const [C,n]=new Function(lire(process.argv[1])+lire('core.js')+lire('reconnaissance.js')+'const C=deplier(CATALOGUE);return [C,controler(C)]')();console.log(JSON.stringify([C.map(c=>c.img||''),n]))"
+JS = "const fs=require('fs'),lire=f=>fs.readFileSync(f,'utf8');const [C,n]=new Function(lire(process.argv[1])+lire('core.js')+lire('reconnaissance.js')+'const C=deplier(typeof CATALOGUE===`undefined`?CATALOGUE_EN:CATALOGUE);return [C,controler(C)]')();console.log(JSON.stringify([C.map(c=>c.img||''),n]))"
 catalogue = lambda f: json.loads(subprocess.run(['node', '-e', JS, f], capture_output=True, check=True, text=True).stdout)
-urls, controle = catalogue('cartes.js')
+PAIRES = [('cartes.js', 'empreintes.bin'), ('cartes-en.js', 'empreintes-en.bin')]
+listes = [catalogue(f) for f, _ in PAIRES]
+urls = [u for l, _ in listes for u in l]
 
 connues, axes = {}, None  # image -> empreinte déjà calculée
 if len(sys.argv) > 1:
-    avant, controle_avant = catalogue(sys.argv[1])
-    with open('empreintes.bin', 'rb') as f:
-        n, k, c = np.frombuffer(f.read(12), '<u4')
-        assert (n, k, c) == (len(avant), K, controle_avant), "empreintes.bin ne va pas avec l'ancien catalogue : relancer sans argument"
-        moyenne, axes, echelles = (np.frombuffer(f.read(4 * m), '<f4') for m in (D, K * D, K))
-        axes = axes.reshape(K, D).T
-        # Une empreinte à zéro : image illisible la dernière fois, on réessaie
-        connues = {u: e for u, e in zip(avant, np.frombuffer(f.read(), np.int8).reshape(n, K)) if u and e.any()}
+    for fichier, bin in PAIRES:
+        if not os.path.exists(f'{sys.argv[1]}/{fichier}'):
+            continue
+        avant, controle_avant = catalogue(f'{sys.argv[1]}/{fichier}')
+        with open(bin, 'rb') as f:
+            n, k, c = np.frombuffer(f.read(12), '<u4')
+            assert (n, k, c) == (len(avant), K, controle_avant), bin + " ne va pas avec l'ancien catalogue : relancer sans argument"
+            moyenne, axes, echelles = (np.frombuffer(f.read(4 * m), '<f4') for m in (D, K * D, K))  # les mêmes dans les deux fichiers
+            axes = axes.reshape(K, D).T
+            # Une empreinte à zéro : image illisible la dernière fois, on réessaie
+            connues.update({u: e for u, e in zip(avant, np.frombuffer(f.read(), np.int8).reshape(n, K)) if u and e.any()})
 
 def vignette(url):
     for essai in range(4):
@@ -63,10 +68,12 @@ a_faire = list(nouvelles)
 for k in range(0, len(a_faire), 1000):
     P = (contours(np.stack([nouvelles[u] for u in a_faire[k:k + 1000]])) - moyenne) @ axes / echelles
     connues.update(zip(a_faire[k:k + 1000], np.clip(np.round(P), -127, 127).astype(np.int8)))
-codes = np.stack([connues.get(u, np.zeros(K, np.int8)) for u in urls])
-with open('empreintes.bin', 'wb') as f:
-    f.write(np.array([len(urls), K, controle], '<u4').tobytes())
-    for x in (moyenne, axes.T, echelles):
-        f.write(x.astype('<f4').tobytes())
-    f.write(codes.tobytes())
-print(f'{len(nouvelles)} images lues, {int(codes.any(1).sum())} empreintes sur {len(urls)} cartes, {os.path.getsize("empreintes.bin") / 1e6:.1f} Mo')
+for (l, controle), (_, bin) in zip(listes, PAIRES):
+    codes = np.stack([connues.get(u, np.zeros(K, np.int8)) for u in l])
+    with open(bin, 'wb') as f:
+        f.write(np.array([len(l), K, controle], '<u4').tobytes())
+        for x in (moyenne, axes.T, echelles):
+            f.write(x.astype('<f4').tobytes())
+        f.write(codes.tobytes())
+    print(f'{bin} : {int(codes.any(1).sum())} empreintes sur {len(l)} cartes, {os.path.getsize(bin) / 1e6:.1f} Mo')
+print(f'{len(nouvelles)} images lues')

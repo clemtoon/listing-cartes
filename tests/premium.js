@@ -1,15 +1,16 @@
-// La bêta premium : page réservée, puis une carte française et une japonaise reconnues en photo et ajoutées
+// La bêta premium : page réservée, puis une carte française, une japonaise et une anglaise (app américaine) reconnues en photo et ajoutées
 const { dit, serveur, filmer, navigateur, telephone, lancer, lire } = require('./outils.js');
-const CARTES = new Function(lire('cartes.js') + '' + lire('core.js') + 'return deplier(CATALOGUE);')();
+const CARTES = new Function(lire('cartes.js') + '' + lire('cartes-en.js') + lire('core.js') + 'return deplier([...CATALOGUE, ...CATALOGUE_EN]);')();
 lancer(async () => {
   const U = await serveur();
-  await Promise.all([['fr', 'base3', '5'], ['ja', 'SV2a', '006']].map(async ([l, c, i]) => {
+  await Promise.all([['fr', 'base3', '5'], ['ja', 'SV2a', '006'], ['en', 'sv03.5', '199']].map(async ([l, c, i]) => {
     const x = CARTES.find(x => x.l === l && x.c === c && x.i === i), b = await navigateur(await filmer(x.img.replace('/low.webp', '/high.webp').replace(/small$/, 'large')));
     if (l === 'fr') {
       const n = await telephone(b, { compte: {} }); await n.goto(U + '/beta'); await n.waitForSelector('#reserve', { state: 'visible' }); dit('non premium : page réservée', await n.isHidden('#q'));
       await n.goto(U + '/'); await n.waitForSelector('#q', { state: 'visible' }); dit('app classique : pas de bouton photo', await n.isHidden('#scanner'));
     }
-    const p = await telephone(b); await p.goto(U + '/beta'); await p.waitForSelector('#scanner', { state: 'visible' }); await p.waitForTimeout(500);
+    const p = await telephone(b, l === 'en' ? { compte: { premium: true, marche: 'us' } } : {}); await p.goto(U + '/beta'); // l'américain est envoyé sur /us-beta
+    await p.waitForSelector('#scanner', { state: 'visible' }); await p.waitForTimeout(500);
     dit(l + ' : caméra éteinte au lancement', await p.evaluate(() => !flux));
     await p.click('#scanner'); await p.waitForFunction(() => $('video').videoWidth);
     if (l === 'ja') await p.click('#scan-langues [data-l=ja]');

@@ -75,15 +75,14 @@ function reconnaitre(E, pixels, L, H, garder, combien = 3) {
 
 // Chargé comme « worker » par beta.html : le calcul ne bloque pas l'écran. images : plusieurs cadrages d'une même photo ; de, a : cartes de la langue choisie
 if (typeof importScripts === 'function') {
-  let pret;
+  const fichiers = {}; // un par langue ou paire de langues, gardé une fois lu
   onmessage = async ({ data: { tour, empreintes, images, de, a } }) => {
     try {
-      pret ??= fetch(empreintes).then(r => { if (!r.ok) throw new Error('empreintes non chargées'); return r.arrayBuffer(); }).then(lireEmpreintes);
-      const E = await pret;
+      const E = await (fichiers[empreintes] ??= fetch(empreintes).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(lireEmpreintes));
       if (!images) return;
       const notes = new Map();
       for (const x of images) for (const [n, i] of reconnaitre(E, x, 320, 440, i => i >= de && i < a)) notes.set(i, Math.max(n, notes.get(i) || 0));
       postMessage({ tour, trouvees: [...notes].map(([i, n]) => [n, i]).sort((x, y) => y[0] - x[0]).slice(0, 3) });
-    } catch (e) { pret = null; if (images) postMessage({ tour, erreur: e.message }); }
+    } catch (e) { delete fichiers[empreintes]; if (images) postMessage({ tour, erreur: e.message }); }
   };
 }

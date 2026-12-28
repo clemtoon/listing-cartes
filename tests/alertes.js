@@ -9,7 +9,7 @@ const SITE = 'https://easylist.pokegrapplercorp.workers.dev/' + (process.env.ESS
 const demander = async (url, options) => { const r = await fetch(url, { signal: AbortSignal.timeout(30000), ...options }); return { url, code: r.status, texte: await r.text() }; };
 const verifier = (vrai, r) => { if (!vrai) throw new Error(`${new URL(r.url).host}${new URL(r.url).pathname.slice(0, 40)} répond ${r.code}`); };
 const SERVICES = {
-  'le site': async () => { for (const [page, contenu] of [['', 'const VERSION'], ['beta', 'const VERSION'], ['admin', 'testeurs'], ['cartes.js', 'CATALOGUE']]) { const r = await demander(SITE + page); verifier(r.code === 200 && r.texte.includes(contenu), r); } },
+  'le site': async () => { for (const [page, contenu] of [['', 'const VERSION'], ['beta', 'const VERSION'], ['us', 'const VERSION'], ['us-beta', 'const VERSION'], ['admin', 'testeurs'], ['cartes.js', 'CATALOGUE'], ['cartes-en.js', 'CATALOGUE_EN']]) { const r = await demander(SITE + page); verifier(r.code === 200 && r.texte.includes(contenu), r); } },
   'la connexion et les listes': async () => {
     const apikey = CLE, r = await demander(SUPABASE + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey, 'content-type': 'application/json' }, body: '{"email":"surveillance@testeur.invalid","password":"mauvais"}' });
     verifier(r.texte.includes('invalid_credentials') || r.code === 429, r);
@@ -21,6 +21,7 @@ const SERVICES = {
     r.forEach(x => verifier(x.code === 200, x));
     const fiches = r.map(x => JSON.parse(x.texte));
     if (!fiches.some(f => lireCote(f, '') > 0)) throw new Error('TCGdex ne donne plus de prix');
+    if (!fiches.some(f => Object.values(f.pricing?.tcgplayer || {}).some(x => x?.marketPrice > 0))) throw new Error('TCGdex ne donne plus de prix en dollars');
     const jours = Math.min(...fiches.map(f => (Date.now() - new Date(f.pricing?.cardmarket?.updated)) / 864e5 || 0));
     if (jours > 5) throw new Error(`prix Cardmarket arrêtés depuis ${Math.floor(jours)} jours chez TCGdex`);
   },

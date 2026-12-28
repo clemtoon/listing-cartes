@@ -22,7 +22,7 @@ habiller();
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.4 Onest, -apple-system, system-ui, sans-serif; }
-button, input { font: inherit; color: inherit; } button { cursor: pointer; border: 0; background: none; } button:disabled { opacity: .5; }
+button, input, select { font: inherit; color: inherit; } button { cursor: pointer; border: 0; background: none; } button:disabled { opacity: .5; }
 :focus-visible { outline: 3px solid #ffe27a; outline-offset: 2px; box-shadow: 0 0 0 2px var(--encre); }
 h1, h2, dd { font-family: Unbounded, Onest, system-ui, sans-serif; font-weight: 700; letter-spacing: -.045em; line-height: 1.05; margin: 0; }
 h1 { font-size: 26px; } h2 { font-size: 20px; } ul { list-style: none; margin: 0; padding: 0; }
@@ -33,7 +33,7 @@ dt { color: var(--doux-ciel); font-size: 14px; } dd { font-size: 42px; } dd smal
 section { padding: 28px var(--bord) 4px; }
 .doux { color: var(--doux); } .petit { font-size: 14px; }
 .plein, .leger { font-weight: 700; border-radius: 99px; padding: 0 16px; min-height: 46px; } .plein { background: var(--accent); color: var(--sur); } .leger { background: var(--creux); } .champ .leger { background: var(--voile); } .danger { color: var(--rouge); }
-input { background: var(--fond); border: 1.5px solid var(--trait); border-radius: 12px; padding: 0 14px; min-height: 48px; width: 100%; font-size: 16px; } input::placeholder { color: var(--doux); opacity: 1; }
+input, select { background: var(--fond); border: 1.5px solid var(--trait); border-radius: 12px; padding: 0 14px; min-height: 48px; width: 100%; font-size: 16px; } input::placeholder { color: var(--doux); opacity: 1; }
 #creer { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 14px; }
 #choix-premium { display: flex; align-items: center; gap: 10px; min-height: 48px; } #choix-premium input { width: 22px; min-height: 22px; accent-color: var(--lien); }
 #acces { background: var(--creux); border-radius: 14px; padding: 16px; margin-top: 14px; } #acces pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 8px 0 14px; }
@@ -74,7 +74,7 @@ input { background: var(--fond); border: 1.5px solid var(--trait); border-radius
 </header>
 <section><h2>Inviter</h2>
   <form id="creer"><input id="nouveau" placeholder="Identifiant, comme jean" aria-label="Identifiant du testeur" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" required pattern="[A-Za-z0-9_\-]{2,30}" title="2 à 30 lettres sans accent, chiffres, - ou _">
-    <input id="livraison" placeholder="Profil de livraison (facultatif)" aria-label="Profil de livraison Whatnot, facultatif" autocomplete="off"><label id="choix-premium"><input id="premium" type="checkbox"> Premium : reconnaissance par photo</label><button class="plein">Créer l’accès</button></form>
+    <input id="livraison" placeholder="Profil de livraison (facultatif)" aria-label="Profil de livraison Whatnot, facultatif" autocomplete="off"><select id="marche" aria-label="Pays du testeur"><option value="">France, en euros</option><option value="us">États-Unis, en anglais et en dollars</option></select><label id="choix-premium"><input id="premium" type="checkbox"> Premium : reconnaissance par photo</label><button class="plein">Créer l’accès</button></form>
   <div id="acces" role="status" hidden><b id="acces-titre"></b><pre id="message"></pre><button class="plein" id="copier">Copier le message</button></div>
 </section>
 <section><h2>Testeurs</h2><ul id="testeurs"></ul></section>
@@ -114,10 +114,11 @@ function depuis(d) {
 // Lance une action, montre l'erreur s'il y en a une, puis relit tout
 const agir = async (bouton, f) => { bouton.disabled = true; try { await f(); await charger(); } catch (e) { dire(e.message); } bouton.disabled = false; };
 
-const invitation = (nom, mdp, premium) => `Salut ! Voici ton accès à la bêta ${premium ? 'premium ' : ''}d’EasyList, pour lister tes cartes Pokémon sur Whatnot depuis ton téléphone${premium ? '. Tu photographies la carte, l’app la reconnaît' : ''} :\n\n${new URL(premium ? 'beta' : '.', location.href)}\nIdentifiant : ${nom}\nMot de passe : ${mdp}\n\nOuvre le lien dans Safari ou Chrome, puis ajoute-le à ton écran d’accueil. Un souci ou une idée ? Écris-moi dans l’onglet Retours de l’app.`;
-function inviter(nom, mdp, premium) {
+const page = (premium, marche) => new URL(marche === 'us' ? premium ? 'us-beta' : 'us' : premium ? 'beta' : '.', location.href);
+const invitation = (nom, mdp, premium, marche) => marche === 'us' ? `Hi! Here’s your access to the EasyList ${premium ? 'premium ' : ''}beta, to list your Pokémon cards on Whatnot from your phone${premium ? '. You photograph the card, the app identifies it' : ''}:\n\n${page(premium, marche)}\nUsername: ${nom}\nPassword: ${mdp}\n\nOpen the link in Safari or Chrome, then add it to your home screen. A problem or an idea? Write to me in the Feedback tab of the app.` : `Salut ! Voici ton accès à la bêta ${premium ? 'premium ' : ''}d’EasyList, pour lister tes cartes Pokémon sur Whatnot depuis ton téléphone${premium ? '. Tu photographies la carte, l’app la reconnaît' : ''} :\n\n${page(premium, marche)}\nIdentifiant : ${nom}\nMot de passe : ${mdp}\n\nOuvre le lien dans Safari ou Chrome, puis ajoute-le à ton écran d’accueil. Un souci ou une idée ? Écris-moi dans l’onglet Retours de l’app.`;
+function inviter(nom, mdp, premium, marche) {
   $('acces-titre').textContent = `Accès de ${nom} prêt.`;
-  $('message').textContent = invitation(nom, mdp, premium);
+  $('message').textContent = invitation(nom, mdp, premium, marche);
   $('acces').hidden = false; $('acces').scrollIntoView({ block: 'center' });
 }
 const copier = texte => navigator.clipboard.writeText(texte).then(() => dire('Message copié', 2500), () => dire('Copie refusée : sélectionne le texte à la main'));
@@ -146,13 +147,13 @@ async function charger() {
       b.onpointerleave = () => { $('bulle').hidden = true; };
       return b;
     }));
-    const mdp = el('button', { className: 'leger', textContent: 'Nouveau mot de passe', onclick: () => confirm(`Nouveau mot de passe pour ${x.nom} ? L’ancien ne marchera plus et ses téléphones seront déconnectés.`) && agir(mdp, async () => inviter(x.nom, await base('POST', 'rpc/admin_mdp', { testeur: x.id }), x.premium)) });
+    const mdp = el('button', { className: 'leger', textContent: 'Nouveau mot de passe', onclick: () => confirm(`Nouveau mot de passe pour ${x.nom} ? L’ancien ne marchera plus et ses téléphones seront déconnectés.`) && agir(mdp, async () => inviter(x.nom, await base('POST', 'rpc/admin_mdp', { testeur: x.id }), x.premium, x.marche)) });
     const acces = el('button', { className: 'leger' + (x.coupe ? '' : ' danger'), textContent: x.coupe ? 'Rendre l’accès' : 'Suspendre', onclick: () => (x.coupe || confirm(`Suspendre l’accès de ${x.nom} ? Ses données sont gardées et tu pourras le rendre.`)) && agir(acces, () => base('POST', 'rpc/admin_acces', { testeur: x.id, ouvert: x.coupe })) });
     const supprimer = el('button', { className: 'leger danger', textContent: 'Supprimer', onclick: () => confirm(`Supprimer ${x.nom} définitivement ? Son compte, ses listes, son suivi et ses retours seront effacés.`) && agir(supprimer, () => base('POST', 'rpc/admin_supprimer', { testeur: x.id })) });
-    const renvoyer = el('button', { className: 'leger', textContent: 'Copier l’invitation', hidden: !x.mdp, onclick: () => copier(invitation(x.nom, x.mdp, x.premium)) });
-    const premium = el('button', { className: 'leger', textContent: x.premium ? 'Retirer le premium' : 'Passer en premium', onclick: () => agir(premium, async () => { await base('POST', 'rpc/admin_premium', { testeur: x.id, oui: !x.premium }); if (!x.premium && x.mdp) inviter(x.nom, x.mdp, true); }) });
+    const renvoyer = el('button', { className: 'leger', textContent: 'Copier l’invitation', hidden: !x.mdp, onclick: () => copier(invitation(x.nom, x.mdp, x.premium, x.marche)) });
+    const premium = el('button', { className: 'leger', textContent: x.premium ? 'Retirer le premium' : 'Passer en premium', onclick: () => agir(premium, async () => { await base('POST', 'rpc/admin_premium', { testeur: x.id, oui: !x.premium }); if (!x.premium && x.mdp) inviter(x.nom, x.mdp, true, x.marche); }) });
     return el('li', { className: x.coupe ? 'coupe' : '' },
-      el('div', {}, el('b', { textContent: x.nom }), el('span', { className: 'petit doux', textContent: [x.admin && 'Administrateur', x.premium && 'Premium', x.coupe && 'Accès suspendu', depuis(x.vu)].filter(Boolean).join(' · ') }), el('br'),
+      el('div', {}, el('b', { textContent: x.nom }), el('span', { className: 'petit doux', textContent: [x.admin && 'Administrateur', x.marche === 'us' && 'États-Unis', x.premium && 'Premium', x.coupe && 'Accès suspendu', depuis(x.vu)].filter(Boolean).join(' · ') }), el('br'),
         el('span', { className: 'petit', textContent: `${pluriel(x.cartes, 'carte')}, ${pluriel(x.exports, 'export')}` + (x.photos ? ` · photo reconnue ${x.reconnues} fois sur ${x.photos}` : '') }), x.livraison ? el('span', { className: 'petit doux', textContent: ` · ${x.livraison}` }) : ''),
       el('div', {}, jours, el('span', { className: 'petit doux', textContent: 'Cartes par jour, 14 jours' })),
       x.admin ? '' : el('p', { className: 'mdp' }, 'Mot de passe : ', el('code', { textContent: x.mdp || 'inconnu, crée-en un nouveau' })),
@@ -169,9 +170,9 @@ async function charger() {
   $('erreurs').replaceChildren(...t.erreurs.length ? t.erreurs.map(x => el('li', { className: 'petit' }, el('b', { textContent: x.qui }), ` · ${quand(x.quand)} · ${x.detail}`)) : [el('li', { className: 'doux', textContent: 'Aucune erreur.' })]);
 }
 
-$('creer').onsubmit = e => { e.preventDefault(); agir(e.submitter, async () => { const nom = $('nouveau').value.trim().toLowerCase(); const mdp = await base('POST', 'rpc/admin_creer', { identifiant: nom, livraison: $('livraison').value }), premium = $('premium').checked;
+$('creer').onsubmit = e => { e.preventDefault(); agir(e.submitter, async () => { const nom = $('nouveau').value.trim().toLowerCase(); const mdp = await base('POST', 'rpc/admin_creer', { identifiant: nom, livraison: $('livraison').value, marche: $('marche').value }), premium = $('premium').checked;
   if (premium) await base('POST', 'rpc/admin_premium', { testeur: (await base('POST', 'rpc/admin_tableau', {})).testeurs.find(x => x.nom === nom).id, oui: true });
-  inviter(nom, mdp, premium); $('nouveau').value = $('livraison').value = ''; }); };
+  inviter(nom, mdp, premium, $('marche').value); $('nouveau').value = $('livraison').value = ''; }); };
 $('actualiser').onclick = () => agir($('actualiser'), () => {});
 $('connexion-form').onsubmit = async e => {
   e.preventDefault(); $('connecter').disabled = true;

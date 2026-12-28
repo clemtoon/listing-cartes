@@ -1,6 +1,6 @@
 # EasyList : mémo
 
-Mini app web pour lister des cartes Pokémon FR et japonaises (toutes extensions) sur Whatnot depuis un iPhone.
+Mini app web pour lister des cartes Pokémon françaises, japonaises et anglaises sur Whatnot depuis un iPhone. Deux versions : France (`/`, `/beta`, en euros) et États-Unis (`/us`, `/us-beta`, en anglais et en dollars).
 En ligne : https://easylist.pokegrapplercorp.workers.dev (Cloudflare Workers, se met à jour à chaque envoi sur `main` ; `wrangler.jsonc`, et `.assetsignore` qui ne laisse passer que les fichiers listés : y ajouter tout nouveau fichier du site). Ancienne adresse, à couper : https://clemtoon.github.io/listing-cartes/ (GitHub Pages).
 Copie de `whtanot_uploader` (app Wizard FR d’origine, toujours en ligne). Sur l’ancienne adresse github.io, les deux apps partagent la mémoire de Safari : la clé `liste` appartient à l’ancienne, ne pas y écrire.
 Espace admin : même adresse + `/admin`, avec le compte administrateur `clement`.
@@ -11,19 +11,22 @@ Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de pas
 | Fichier | Rôle |
 |---|---|
 | `core.js` | Format d'une ligne CSV Whatnot, numéro, SKU, prix auto, recherche. Partagé app + build. |
-| `template.html` | L'app (UI, caméra, envoi photos, export). `/*CORE*/`, `/*SESSION*/` et `/*LOTS*/` sont remplacés au build. |
+| `template.html` | L'app (UI, caméra, envoi photos, export). `/*CORE*/`, `/*SESSION*/` et `/*LOTS*/` sont remplacés au build. Les textes sont écrits en double, `⟦français|English⟧` : `build.js` garde l'un ou l'autre, et refuse un accent français dans l'app américaine. Dans `core.js` et `session.js`, c'est `US ? … : …`. |
 | `session.js` | Connexion et accès à la base. Inliné dans l'app, chargé tel quel par `admin.html`. |
 | `lots.js` | Liste en cours, sauvegarde en ligne et lots exportés. Inliné dans l'app, testé dans `build.js` avec deux téléphones simulés. |
 | `reconnaissance.js` | Reconnaît une carte à ses contours, dans le téléphone. Utilisé pour l'instant par l'essai de `admin.html` seulement. |
+| `us.html`, `us-beta.html` | Produits par `build.js` : l'app américaine. Le pays d'un compte (`marche: 'us'`, choisi dans l'admin) décide de l'app ; se connecter sur la mauvaise renvoie sur la bonne. |
 | `beta.html` | Produit par `build.js` depuis le même `template.html` que `index.html` : l'app des testeurs premium (`/beta`), qui avec la reconnaissance par photo. |
 | `aide-import.png` | Capture de l'inventaire Whatnot, nuage d'import entouré, montrée dans l'app et dans le mail. |
-| `empreintes.py` | Écrit `empreintes.bin` (4,7 Mo, 128 octets par carte). À relancer après `catalogue.js`, sinon `build.js` refuse. Avec l'ancien `cartes.js` en argument, ne calcule que les nouvelles cartes. |
+| `empreintes.py` | Écrit `empreintes.bin` (françaises et japonaises) et `empreintes-en.bin` (anglaises), 128 octets par carte. À relancer après `catalogue.js`, sinon `build.js` refuse. Avec le dossier de l'ancien catalogue en argument, ne calcule que les nouvelles cartes. |
 | `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |
-| `catalogue.js` | `node catalogue.js` (1 à 2 min) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`. Lancé par le robot, voir « Robots ». |
-| `tcgplayer.js` | Cartes japonaises que TCGdex n'a pas (62 extensions, promos avant 2023) : TCGplayer, par tcgcsv.com. Lancé seul, écrit `cotes.json`, leur prix en euros. Ces cartes portent `u: 1` ; TCGdex reprend la main numéro par numéro dès qu'il les a. |
+| `catalogue.js` | `node catalogue.js` (1 à 2 min) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`, `cartes-en.js` et `cartes-ja-en.js`. Lancé par le robot, voir « Robots ». |
+| `tcgplayer.js` | Cartes japonaises que TCGdex n'a pas (62 extensions, promos avant 2023) : TCGplayer, par tcgcsv.com. Donne aussi leur nom anglais aux autres japonaises. Lancé seul, écrit `cotes.json` (euros) et `cotes-us.json` (dollars : toutes les japonaises, et les anglaises sans prix chez TCGdex). Ces cartes portent `u: 1` ; TCGdex reprend la main numéro par numéro dès qu'il les a. |
 | `controle.js` | Compare deux catalogues et refuse ce qui ressemble à une panne de TCGdex (cartes disparues, noms ou images perdus en masse). |
 | `tests/` | Parcours dans un vrai navigateur (`bash tests/tout.sh`, 30 s), attente de la mise en ligne, retour arrière. |
-| `cartes.js` | Généré : les 33 585 cartes, une extension par ligne (1,5 Mo, 325 Ko compressé). Chargé par l'app. |
+| `cartes.js` | Généré : cartes françaises et japonaises, une extension par ligne. Chargé par l'app française. |
+| `cartes-en.js` | Généré : cartes anglaises. Chargé par l'app américaine, et par la française seulement si on touche « Anglais ». |
+| `cartes-ja-en.js` | Généré : les japonaises de `cartes.js`, dans le même ordre, avec leur nom anglais. App américaine seulement. |
 | `build.js` | `node build.js` : lance les vérifications sur tout le catalogue, écrit `index.html`. |
 | `index.html` | Généré, c'est la page publiée. Ne pas modifier à la main. |
 | `comptes.sql` | Comptes, photos, suivi d’utilisation, retours et fonctions de l’admin (Supabase, projet `whatstock`). Déjà appliqué : sert de référence. |
@@ -39,6 +42,7 @@ Mise à jour : modifier `core.js` / `template.html`, `node build.js`, puis commi
 **Whatnot**
 - CSV France : 21 colonnes fixes (voir `HEADER` dans `core.js`), identiques au modèle officiel « France et Belgique ».
   Pas de colonnes Rareté / Langue / Ensemble / N° : le CSV ne gère les attributs que pour les pièces. On les met dans la description.
+- CSV États-Unis : mêmes 21 colonnes, en anglais. Valeurs acceptées (onglet Values du modèle officiel, lien sur help.whatnot.com « Bulk import products from a CSV file ») : `Trading Card Games`, `Pokémon Cards`, `0-1 oz`, et pour l'état `Near Mint`, `Light Played`, `Moderately Played`, `Heavily Played`, `Damaged`. Le modèle français accepte ces mêmes états en anglais ; on ne les y écrit pas encore. Import jamais essayé avec un vrai compte américain.
 - Le profil « De 20 g à <100 g » contient des **espaces insécables** (U+00A0) : à garder tels quels.
 - Les retours à la ligne dans la description passent dans un champ CSV entre guillemets.
 - Image URL 1 = photo affichée en premier. On envoie face puis dos, dans l'ordre de prise de vue.

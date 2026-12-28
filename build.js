@@ -1,13 +1,15 @@
-// node build.js : vérifie core.js sur tout le catalogue (cartes.js), puis écrit index.html
+// node build.js : vérifie core.js sur tout le catalogue, puis écrit les quatre pages : index.html, beta.html, us.html, us-beta.html
 const fs = require('fs'), assert = require('assert');
-const core = fs.readFileSync('core.js', 'utf8'), catalogue = fs.readFileSync('cartes.js', 'utf8');
-const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique, ficheUS } =
-  new Function(catalogue + core + 'return { CARTES: deplier(CATALOGUE), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique, ficheUS };')();
-const fr = CARTES.filter(c => c.l === 'fr'), ja = CARTES.filter(c => c.l === 'ja');
+const core = fs.readFileSync('core.js', 'utf8'), catalogue = fs.readFileSync('cartes.js', 'utf8'), anglais = fs.readFileSync('cartes-en.js', 'utf8'), japonais = fs.readFileSync('cartes-ja-en.js', 'utf8');
+const enUS = t => t.replace('/*US*/false', 'true');
+const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique, ficheTcg } =
+  new Function(catalogue + anglais + core + 'return { CARTES: deplier([...CATALOGUE, ...CATALOGUE_EN]), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique, ficheTcg };')();
+const fr = CARTES.filter(c => c.l === 'fr'), ja = CARTES.filter(c => c.l === 'ja'), en = CARTES.filter(c => c.l === 'en');
+const us = new Function(anglais + japonais + enUS(core) + 'return { CARTES: deplier([...CATALOGUE_EN, ...CATALOGUE_JA]), HEADER, ETATS, ligne, csv, chercher, numero, sku, urlFiche, lireCote, ficheTcg };')();
 const trouve = (cartes, q) => chercher(cartes, q).map(c => c.c + ' ' + c.i);
 
 // Catalogue
-assert(fr.length > 20000 && ja.length > 13000, `catalogue incomplet : ${fr.length} FR, ${ja.length} JAP`);
+assert(fr.length > 20000 && ja.length > 13000 && en.length > 21000, `catalogue incomplet : ${fr.length} FR, ${ja.length} JAP, ${en.length} EN`);
 assert(CARTES.every(c => c.n && c.i && c.s));
 assert.strictEqual(new Set(CARTES.map(c => sku(c, ''))).size, CARTES.length, 'deux cartes ont le même SKU');
 for (const c of CARTES) for (const v of ['', 'ed1', 'rev']) { const l = ligne(c, v); assert(l.length === HEADER.length && !/undefined|null|NaN/.test(l.join()), l.join()); }
@@ -75,12 +77,15 @@ poster({ ...envoi, email: 'x@y.fr', csv: csv([ligne({ ...ecto[0], n: 'Gagne http
 assert(!/arnaque|<i>/.test(mails[1].htmlBody), 'texte étranger dans le mail');
 assert(poster({ ...envoi, email: 'z@y.fr', nom: 'whatnot_2026-12-27_1.csv' }).ok, 'app pas encore à jour');
 poster({ ...envoi, email: 'w@y.fr', csv: csv(Array(300).fill(ligne(ecto[0], '', 15))) });
+assert(poster({ email: 'joe@test.com', nom: 'joe_export_1227_1.csv', csv: us.csv([us.ligne(us.CARTES[0], '', 15)]) }).ok);
+assert(mails[4].subject === 'Your card is ready for Whatnot' && mails[4].htmlBody.includes('$15') && !/carte|fichier|é(?!mon)/.test(mails[4].htmlBody + mails[4].body), 'mail américain');
+assert.strictEqual(poster({ email: 'x', csv: us.csv([]) }).erreur, 'invalid email address');
 assert(mails[3].subject.startsWith('300 cartes prêtes') && mails[3].htmlBody.length < 5000, 'le mail reste court quel que soit le nombre de cartes');
 for (let k = 0; k < 4; k++) poster(envoi);
 assert(/trop d’envois/.test(poster(envoi).erreur));
 
 // Session : un seul renouvellement pour deux photos simultanées ; un refus déconnecte, une panne non
-const bloc = fs.readFileSync('session.js', 'utf8');
+const bloc = 'const US = false;' + fs.readFileSync('session.js', 'utf8');
 (async () => {
   let appels = 0, statut = 200;
   const memoire = { session: JSON.stringify({ id: 'u', jeton: 'vieux', relance: 'r', fin: 0 }) };
@@ -95,13 +100,15 @@ const bloc = fs.readFileSync('session.js', 'utf8');
 // Reconnaissance : empreintes accordées au catalogue, et carte décalée retrouvée parmi deux dessins inventés
 {
   const { lireEmpreintes, controler, contours, reconnaitre } = new Function(fs.readFileSync('reconnaissance.js', 'utf8') + 'return { lireEmpreintes, controler, contours, reconnaitre };')();
-  const b = fs.readFileSync('empreintes.bin'), E = lireEmpreintes(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
-  assert(E.n === CARTES.length && E.controle === controler(CARTES), 'catalogue changé : relancer python3 empreintes.py <dossier de cache>');
+  for (const [f, cartes] of [['empreintes.bin', [...fr, ...ja]], ['empreintes-en.bin', en]]) {
+    const b = fs.readFileSync(f), E = lireEmpreintes(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+    assert(E.n === cartes.length && E.controle === controler(cartes), f + ' : catalogue changé, relancer python3 empreintes.py');
+  }
   const dessins = [(x, y) => Math.hypot(x - 30, y - 30) < 18 ? 220 : 60, (x, y) => (x + y) % 40 < 20 ? 220 : 60], d = 704;
   const codes = new Int8Array(2 * d), axes = Float32Array.from({ length: d * d }, (_, i) => +(i % (d + 1) === 0));
   dessins.forEach((f, i) => contours(Float32Array.from({ length: 64 * 88 }, (_, o) => f(o % 64, o / 64 | 0))).forEach((v, j) => { codes[i * d + j] = Math.round(v * 127); }));
   const essai = { n: 2, k: d, moyenne: new Float32Array(d), axes, echelles: new Float32Array(d).fill(1), codes, normes: [1, 1] };
-  assert(CARTES.every((c, i) => !i || c.l === CARTES[i - 1].l || c.l === 'ja'), 'une langue, un bloc : beta.html compare de la première à la dernière carte de la langue');
+  assert(CARTES.map(c => c.l).join('') === 'fr'.repeat(fr.length) + 'ja'.repeat(ja.length) + 'en'.repeat(en.length), 'une langue, un bloc : beta.html compare de la première à la dernière carte de la langue');
   dessins.forEach((f, i) => { // photo 4 fois plus grande, marge comprise, carte décalée de 10 points
     const px = new Uint8Array(320 * 440 * 4).map((_, o) => { const p = o >> 2; return f(((p % 320) - 42) / 4, ((p / 320 | 0) - 54) / 4); });
     assert.deepStrictEqual([reconnaitre(essai, px, 320, 440, () => true)[0][1], reconnaitre(essai, px, 320, 440, j => j !== i).map(x => x[1])], [i, [1 - i]]);
@@ -120,10 +127,31 @@ const bloc = fs.readFileSync('session.js', 'utf8');
   const { fusionner } = require('./tcgplayer.js'), p = (productId, name, n = '002/069') => ({ productId, name, imageCount: 1, extendedData: [{ name: 'Number', value: n }, { name: 'Rarity', value: 'Common' }] }), x = (productId, marketPrice, subTypeName) => ({ productId, marketPrice, subTypeName });
   assert.deepStrictEqual(fusionner([p(1, 'Umbreon V (Mirror Holofoil) - 002/069'), p(2, 'Umbreon V - 002/069'), p(3, 'M Manectric ex- 024/088', '024/088'), { productId: 4, name: 'Booster', extendedData: [] }], [x(1, 9, 'Holofoil'), x(2, 8, '1st Edition'), x(2, 3, 'Unlimited'), { ...x(3, null, '1st Edition Holofoil'), lowPrice: 5 }])
     .map(c => [c.i, c.total, c.n, c.produit, c.prix, c.miroir, c.holo, c.ed1]), [['002', '069', 'Umbreon V', 2, 3, 9, false, true], ['024', '088', 'M Manectric ex', 3, 5, undefined, true, true]]);
-  const cotes = JSON.parse(fs.readFileSync('cotes.json')), us = CARTES.filter(c => c.u), avecPrix = us.filter(c => lireCote(ficheUS(c, cotes), '') > 0);
-  assert(us.length > 6000 && avecPrix.length > us.length / 2, `${avecPrix.length} prix pour ${us.length} cartes prises chez TCGplayer`);
-  assert.deepStrictEqual([lireCote(ficheUS({ c: 'a', i: '1' }, { 'a-1': [2, 5] }), ''), lireCote(ficheUS({ c: 'a', i: '1' }, { 'a-1': [2, 5] }), 'rev'), lireCote(ficheUS({ c: 'a', i: '2' }, {}), '')], [2, 5, null]);
+  const cotes = JSON.parse(fs.readFileSync('cotes.json')), prises = CARTES.filter(c => c.u), avecPrix = prises.filter(c => lireCote(ficheTcg(c, cotes), '') > 0);
+  assert(prises.length > 6000 && avecPrix.length > prises.length / 2, `${avecPrix.length} prix pour ${prises.length} cartes prises chez TCGplayer`);
+  assert.deepStrictEqual([lireCote(ficheTcg({ c: 'a', i: '1' }, { 'a-1': [2, 5] }), ''), lireCote(ficheTcg({ c: 'a', i: '1' }, { 'a-1': [2, 5] }), 'rev'), lireCote(ficheTcg({ c: 'a', i: '2' }, {}), '')], [2, 5, null]);
   assert(chercher(ja, 'noctali eevee heroes').length > 3 && chercher(ja, 'noctali 095/069').length === 1, 'recherche dans Eevee Heroes');
+}
+
+// App américaine : mêmes cartes japonaises dans le même ordre (empreintes.bin), lignes au modèle « United States » de Whatnot, prix en dollars
+{
+  const jaUS = us.CARTES.filter(c => c.l === 'ja'), par = (c, i, l = 'en') => us.CARTES.find(x => x.l === l && x.c === c && x.i === i);
+  assert(jaUS.length === ja.length && jaUS.every((c, i) => c.c === ja[i].c && c.i === ja[i].i && c.img === ja[i].img), 'cartes-ja-en.js ne suit pas cartes.js : relancer catalogue.js');
+  assert(jaUS.filter(c => /[\u3040-\u30ff\u4e00-\u9fff]/.test(c.n)).length < jaUS.length / 25, 'trop de noms japonais non traduits');
+  assert.strictEqual(new Set(us.CARTES.map(c => us.sku(c, ''))).size, us.CARTES.length, 'deux cartes ont le même SKU');
+  for (const c of us.CARTES) for (const v of ['', 'ed1', 'rev']) { const l = us.ligne(c, v, 3, [], 'LP'); assert(l.length === 21 && !/undefined|null|NaN|Langue|Rareté|Carte /.test(l.join()), l.join()); }
+  assert.strictEqual(us.HEADER.slice(0, 13).join(), 'Category,Sub Category,Title,Description,Quantity,Type,Price,Shipping Profile,Offerable,Hazmat,Condition,Cost Per Item,SKU');
+  const l = us.ligne(par('base3', '5'), 'ed1', 725, [], 'LP');
+  assert.deepStrictEqual([l[0], l[1], l[2], l[7], l[10]], ['Trading Card Games', 'Pokémon Cards', 'Gengar 5/62 - Fossil - 1st Edition', '0-1 oz', 'Light Played']);
+  assert(Object.values(us.ETATS).every(e => ['Near Mint', 'Light Played', 'Moderately Played', 'Heavily Played', 'Damaged'].includes(e)), 'états acceptés par Whatnot');
+  assert.strictEqual(us.ligne(par('SV2a', '006', 'ja'), '')[2], 'Charizard ex 006/165 - SV2a Pokémon Card 151 - Japanese');
+  assert.strictEqual(us.ligne(par('S6a', '095', 'ja'), '')[2], 'Umbreon VMAX 095/069 - S6a Eevee Heroes - Japanese');
+  assert.deepStrictEqual(us.chercher(us.CARTES.filter(c => c.l === 'en'), 'charizard 199/165').map(c => c.c), ['sv03.5']);
+  const f = { pricing: { cardmarket: { trend: 9 }, tcgplayer: { unit: 'USD', 'unlimited-holofoil': { marketPrice: 218.33 }, '1st-edition-holofoil': { marketPrice: null, lowPrice: 400 } } } };
+  assert.deepStrictEqual(['', 'ed1', 'rev'].map(v => us.lireCote(f, v)), [218.33, 400, null]);
+  const cotes = JSON.parse(fs.readFileSync('cotes-us.json')), avecPrix = jaUS.filter(c => us.lireCote(us.ficheTcg(c, cotes), '') > 0).length;
+  assert(avecPrix > jaUS.length * .7, `${avecPrix} prix en dollars pour ${jaUS.length} cartes japonaises`);
+  assert(us.lireCote(us.ficheTcg(par('xyp', 'XY05'), cotes), '') > 0, 'prix des promos anglaises');
 }
 
 // Listes : deux téléphones d'un même compte, face à une fausse base qui applique les règles de comptes.sql
@@ -176,19 +204,25 @@ if (process.argv[2] && !verifier) fs.writeFileSync(process.argv[2], mails[0].htm
 // ?v= : l'iPhone recharge cartes.js quand il change
 const empreinte = f => f + '?v=' + require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8);
 const version = JSON.stringify(new Date().toISOString());
-// Deux pages, un seul code : beta.html (testeurs premium) avec la reconnaissance par photo
-for (const [page, premium] of [['index.html', false], ['beta.html', true]]) {
-  const contenu = fs.readFileSync('template.html', 'utf8')
-  .replace('/*CORE*/', () => core)
-  .replace('/*SESSION*/', () => bloc)
+// Quatre pages, un seul code : reconnaissance par photo ou non (testeurs premium), France ou États-Unis. Dans template.html, ⟦texte français|English text⟧
+for (const [page, premium, amerique] of [['index.html', false, false], ['beta.html', true, false], ['us.html', false, true], ['us-beta.html', true, true]]) {
+  const pays = t => amerique ? enUS(t) : t, n = [fr, ja, en].map(l => l.length);
+  const reperes = { ...(!amerique && { fr: [empreinte('empreintes.bin'), 0, n[0]] }), ja: [empreinte('empreintes.bin'), n[0], n[0] + n[1]], en: [empreinte('empreintes-en.bin'), 0, n[2]] };
+  const texte = fs.readFileSync('template.html', 'utf8').replace(/⟦([^|⟧]*)\|([^⟧]*)⟧/g, (_, francais, english) => amerique ? english : francais);
+  const contenu = texte
+  .replace('/*CORE*/', () => pays(core))
+  .replace('/*SESSION*/', () => fs.readFileSync('session.js', 'utf8'))
   .replace('/*LOTS*/', () => fs.readFileSync('lots.js', 'utf8'))
   .replace('/*RECO*/', () => premium ? fs.readFileSync('reconnaissance.js', 'utf8') : '')
   .replace('/*PREMIUM*/false', premium)
-  .replace('/*OUVRIER*/', empreinte('reconnaissance.js')).replace('/*EMPREINTES*/', empreinte('empreintes.bin'))
-  .replace('src="cartes.js"', `src="${empreinte('cartes.js')}"`)
+  .replace('/*OUVRIER*/', empreinte('reconnaissance.js')).replace('/*EMPREINTES*/{}', () => JSON.stringify(reperes))
+  .replace(/(src(?:=|: )["'])(cartes[\w-]*\.js)/g, (_, avant, f) => avant + empreinte(f))
   .replace("/*VERSION*/'dev'", () => version);
+  assert(!/[⟦⟧]/.test(texte), page + ' : traduction mal fermée');
+  // Aucun mot français ne doit rester dans l'app américaine. Les commentaires restent en français
+  if (amerique) { const reste = texte.replace(/<style>[\s\S]*?<\/style>/, '').replace(/(^|\s)\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter(l => /[àâçèêëîïôùûœ]|é(?!mon)|\b(carte absente|ta liste|ton|les)\b/i.test(l)); assert(!reste.length, page + ', texte français : ' + reste.join('\n').slice(0, 1500)); }
   const sansDate = t => t.replace(/const VERSION = "[^"]+"/, '');
   if (!verifier) fs.writeFileSync(page, contenu);
   else assert(sansDate(fs.readFileSync(page, 'utf8')) === sansDate(contenu), page + ' : relancer node build.js avant de publier');
 }
-console.log('OK', fr.length, 'cartes FR,', ja.length, 'cartes JAP');
+console.log('OK', fr.length, 'cartes FR,', ja.length, 'cartes JAP,', en.length, 'cartes EN');

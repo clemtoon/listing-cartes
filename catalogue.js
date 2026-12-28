@@ -1,9 +1,10 @@
-// node catalogue.js : télécharge toutes les cartes FR et JAP sur TCGdex (1 à 2 min), écrit cartes.js
+// node catalogue.js : télécharge toutes les cartes sur TCGdex (2 min). Écrit cartes.js (françaises et japonaises), cartes-en.js (anglaises)
+// et cartes-ja-en.js (les mêmes japonaises, avec leur nom anglais, pour l'app américaine)
 // node catalogue.js si-besoin : s'arrête en 1 s, sans rien écrire, si TCGdex n'a ni nouvelle carte ni carte en moins
 // Lancé chaque nuit par .github/workflows/catalogue.yml, qui enchaîne empreintes, contrôles et publication.
 const fs = require('fs'), assert = require('assert');
 const { image } = new Function(fs.readFileSync('core.js', 'utf8') + 'return { image };')();
-const { PROMOS, groupe, extension } = require('./tcgplayer.js');
+const { PROMOS, groupe, extension, cleNom, chercheur } = require('./tcgplayer.js');
 
 const API = 'https://api.tcgdex.net/v2/';
 const get = async (u, essais = 5) => {
@@ -37,6 +38,9 @@ const RARETES = { Common: 'Commune', Uncommon: 'Peu Commune', Rare: 'Rare', 'Hol
   // Chez TCGplayer
   'Double Rare': 'Double rare', 'Hyper Rare': 'Hyper rare', 'Super Rare': 'Super Rare', 'Super Rare Holo': 'Super Rare', 'Shiny Rare': 'Shiny rare', 'Shiny Secret Rare': 'Shiny ultra rare',
   'Rare Holo LEGEND': 'LÉGENDE', 'Amazing Rare': 'Magnifique', Kagayaku: 'Radieux Rare', 'Prism Rare': 'Rare Prisme' };
+
+// « Holo Rare » se dit « Rare Holo » aux États-Unis, et chaque mot prend une majuscule
+const rareteEn = r => !r || r === 'None' ? '' : r.replace(/^Holo Rare/, 'Rare Holo').replace(/\b[a-z]/g, x => x.toUpperCase());
 
 // Noms d'usage (anglais) des extensions japonaises
 const SETS_JA = {
@@ -72,25 +76,27 @@ const SETS_JA = {
 };
 const CODE_IMPRIME = /^(BW|XY|CP|SM|S\d|SV|M)/; // le code figure sur la carte : on le met dans le nom de l'extension
 
-// Nom français d'une carte japonaise : Pokémon (par n° de Pokédex) + mentions reconnues dans le nom japonais
+// Nom français ou anglais d'une carte japonaise : Pokémon (par n° de Pokédex) + mentions reconnues dans le nom japonais
 const SUFFIXE = /[\s-]*(ex|GX|VMAX|VSTAR|V-UNION|V|BREAK|LV\.X)$/i;
-const MENTIONS = [[/^アローラ/, ' d’Alola'], [/^ガラル/, ' de Galar'], [/^ヒスイ/, ' de Hisui'], [/^パルデア/, ' de Paldea'], [/^わるい/, ' Obscur'], [/^ひかる/, ' Brillant'], [/^かがやく/, ' Radieux'],
-  [/^ロケット団の/, ' de la Team Rocket'], [/^Nの/, ' de N'], [/^シロナの/, ' de Cynthia'], [/^ホップの/, ' de Nabil'], [/^リーリエの/, ' de Lilie'], [/^ヒビキの/, ' de Luth'], [/^ナンジャモの/, ' de Mashynn'], [/^マリィの/, ' de Rosemary'],
-  [/^カスミの/, ' d’Ondine'], [/^タケシの/, ' de Pierre'], [/^エリカの/, ' d’Erika'], [/^ナツメの/, ' de Morgane'], [/^マチスの/, ' du Major Bob'], [/^キョウの/, ' de Koga'], [/^カツラの/, ' d’Auguste'], [/^サカキの/, ' de Giovanni'],
-  [/デルタ種/, ' δ Espèces Delta']];
-function nomFrancais(ja, dex, noms) {
+const MENTIONS = [[/^アローラ/, ' d’Alola', 'Alolan '], [/^ガラル/, ' de Galar', 'Galarian '], [/^ヒスイ/, ' de Hisui', 'Hisuian '], [/^パルデア/, ' de Paldea', 'Paldean '], [/^わるい/, ' Obscur', 'Dark '], [/^ひかる/, ' Brillant', 'Shining '], [/^かがやく/, ' Radieux', 'Radiant '],
+  [/^ロケット団の/, ' de la Team Rocket', 'Team Rocket’s '], [/^Nの/, ' de N', 'N’s '], [/^シロナの/, ' de Cynthia', 'Cynthia’s '], [/^ホップの/, ' de Nabil', 'Hop’s '], [/^リーリエの/, ' de Lilie', 'Lillie’s '], [/^ヒビキの/, ' de Luth', 'Ethan’s '], [/^ナンジャモの/, ' de Mashynn', 'Iono’s '], [/^マリィの/, ' de Rosemary', 'Marnie’s '],
+  [/^カスミの/, ' d’Ondine', 'Misty’s '], [/^タケシの/, ' de Pierre', 'Brock’s '], [/^エリカの/, ' d’Erika', 'Erika’s '], [/^ナツメの/, ' de Morgane', 'Sabrina’s '], [/^マチスの/, ' du Major Bob', 'Lt. Surge’s '], [/^キョウの/, ' de Koga', 'Koga’s '], [/^カツラの/, ' d’Auguste', 'Blaine’s '], [/^サカキの/, ' de Giovanni', 'Giovanni’s '],
+  [/デルタ種/, ' δ Espèces Delta', '', ' δ']];
+function nomTraduit(ja, dex, noms, anglais) {
   const base = dex.map(d => noms.get(d));
   if (!base.length || base.some(b => !b)) return null;
   const mega = /^(メガ(?!ニウム|ヤンマ)|M(?=[^\x00-\x7f]))/.test(ja);
   const nu = ja.replace(/（.*?）/, ''), suffixe = nu.match(SUFFIXE)?.[1] || '';
   const xy = mega && nu.replace(SUFFIXE, '').match(/[XY]$/)?.[0];
-  const mention = dex.length > 1 ? '' : MENTIONS.filter(([r]) => r.test(ja)).map(m => m[1]).join('');
-  return (mega ? 'Méga-' : '') + base.join(' & ') + (xy ? ' ' + xy : '') + (suffixe && ' ' + suffixe.replace(/^Ex$/, 'ex')) + mention;
+  const mentions = dex.length > 1 ? [] : MENTIONS.filter(([r]) => r.test(ja));
+  const nom = base.join(' & ') + (xy ? ' ' + xy : ''), fin = suffixe && ' ' + suffixe.replace(/^Ex$/, 'ex');
+  if (anglais) return mentions.map(m => m[2]).join('') + (mega ? /EX$/.test(suffixe) ? 'M ' : 'Mega ' : '') + nom + fin + mentions.map(m => m[3] || '').join('');
+  return (mega ? 'Méga-' : '') + nom + fin + mentions.map(m => m[1]).join('');
 }
 
 // Images de secours quand TCGdex n'en a pas dans la langue de la carte. Code Scrydex d'une extension : le nôtre, sauf ces cas
 const SCRYDEX = { L1a: 'l1hg', L1b: 'l1ss', PMCG1: 'base1', PMCG2: 'base2', PMCG3: 'base3', PMCG4: 'base4', PMCG5: 'gym1', PMCG6: 'gym2', 'SV-P': 'svp', 'M-P': 'mp' };
-const scrydex = (l, c) => l === 'fr' ? c.replace('.', '') : (SCRYDEX[c] || c.replace(/^E(?=\d)/, 'ecard').replace(/^S(?=\d)/, 'swsh')).toLowerCase() + '_ja';
+const scrydex = (l, c) => l === 'en' ? c.replace('.', /^(sm|swsh4)/.test(c) ? '' : 'pt') : l === 'fr' ? c.replace('.', '') : (SCRYDEX[c] || c.replace(/^E(?=\d)/, 'ecard').replace(/^S(?=\d)/, 'swsh')).toLowerCase() + '_ja';
 const INVERSEES = ['PMCG3-027', 'PMCG3-028']; // Ramoloss et Flagadoss, échangés chez Scrydex
 const DOS = /cfg13PmuXBh|cfl2loWl84E/; // Scrydex répond un dos de carte, et non une erreur, quand il n'a pas l'image
 async function existe(url, essais = 4) {
@@ -119,7 +125,6 @@ async function langue(l) {
 }
 
 // Nom anglais → français, par les cartes qui existent dans les deux langues ; sinon l'anglais reste
-const cleNom = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9♀♂δ]+/g, ' ').trim();
 const TRADUCTIONS = { 'nidoran f': 'Nidoran♀', 'nidoran m': 'Nidoran♂', nidoranm: 'Nidoran♂', nidoranf: 'Nidoran♀', 'basic fairy energy': 'Énergie Fée de base' };
 const SUFFIXES = { 'lv x': 'Niv.X', star: '☆' };
 function traducteur(en, fr) {
@@ -145,24 +150,38 @@ async function completer({ sets, details }, traduire) {
     if (!dejaU.has(s.id) && la.size && la.size >= (s.cardCount.official || 0) / 2) continue;
     const g = await groupe(s.id);
     if (!g) continue;
-    const cartes = await extension(g), totaux = Object.entries(Object.groupBy(cartes, c => c.total)).sort((a, b) => b[1].length - a[1].length);
+    const cartes = (await extension(g)).filter(c => c.total && /^\d+$/.test(c.i)), totaux = Object.entries(Object.groupBy(cartes, c => c.total)).sort((a, b) => b[1].length - a[1].length);
     if (/^\d+$/.test(totaux[0]?.[0])) s.total = totaux[0][0]; // tel qu'imprimé : 069
-    for (const c of cartes) if (!la.has(+c.i)) details.push({ u: 1, set: { id: s.id }, localId: c.i, name: traduire(c.n), rarity: c.r, produit: c.image && c.produit,
+    for (const c of cartes) if (!la.has(+c.i)) details.push({ u: 1, set: { id: s.id }, localId: c.i, name: traduire(c.n), nomEn: c.n, rarity: c.r, produit: c.image && c.produit,
       variants: { holo: c.holo, normal: !c.holo, reverse: c.miroir !== undefined, firstEdition: c.ed1 } });
   }
 }
 
-// Catalogue actuel : carte -> ses options (d'où vient son image, u : prise chez TCGplayer)
-const ici = new Map(new Function(fs.readFileSync('cartes.js', 'utf8') + 'return CATALOGUE;')().flatMap(s => s.cartes.map(c => [s.l + ' ' + s.c + '-' + c[0], c[2]])));
+// Nom anglais (d.nomEn) et produit TCGplayer (d.idTcg, si la carte n'a pas de numéro) des cartes japonaises de TCGdex. Un numéro qui tombe sur un autre Pokémon est ignoré
+async function nommerEnAnglais({ sets, details }, noms, dex) {
+  for (const s of sets) {
+    const g = await groupe(s.id), trouver = g && chercheur(await extension(g));
+    for (const d of details) if (d.set.id === s.id && !d.u) {
+      const nom = nomTraduit(d.name.trim(), dex(d), noms, true), ids = (d.variants_detailed || []).map(v => v.thirdParty?.tcgplayer).filter(Boolean);
+      const x = trouver && trouver(decodeURIComponent(d.localId), ids, nom, c => dex(d).every(n => cleNom(c.n).includes(cleNom(noms.get(n) || ''))));
+      d.nomEn = x ? x.n : nom;
+      if (x && !x.i) d.idTcg = x.produit;
+    }
+  }
+}
 
-// Mêmes cartes chez TCGdex et dans cartes.js ? Deux requêtes par langue
+// Catalogue actuel : carte -> ses options (d'où vient son image, u : prise chez TCGplayer)
+const lireCatalogue = (f, nom) => fs.existsSync(f) ? new Function(fs.readFileSync(f, 'utf8') + `return ${nom};`)() : [];
+const ici = new Map([...lireCatalogue('cartes.js', 'CATALOGUE'), ...lireCatalogue('cartes-en.js', 'CATALOGUE_EN')].flatMap(s => s.cartes.map(c => [s.l + ' ' + s.c + '-' + c[0], c[2]])));
+
+// Mêmes cartes chez TCGdex et ici ? Deux requêtes par langue
 async function rienDeNeuf() {
   // Sans celles de TCGplayer : dès que TCGdex en a une, le compte change et tout est relu
   const attendues = [...ici.values()].filter(o => !o.includes('u')).length;
   let vues = 0;
-  for (const l of ['fr', 'ja']) {
+  for (const l of ['fr', 'ja', 'en']) {
     // Pokémon Pocket, numérique : la liste des cartes ne dit pas la série
-    const ecartees = new Set(l === 'fr' ? (await get('fr/series/tcgp')).sets.map(s => s.id) : []);
+    const ecartees = new Set(l !== 'ja' ? (await get(l + '/series/tcgp')).sets.map(s => s.id) : []);
     for (const c of await get(l + '/cards')) {
       const k = c.id.lastIndexOf('-'), set = c.id.slice(0, k);
       if (ecartees.has(set) || exclue({ id: set, serie: {} })) continue;
@@ -176,26 +195,27 @@ async function rienDeNeuf() {
 
 (async () => {
   if (process.argv[2] === 'si-besoin' && await rienDeNeuf()) return console.log('rien de neuf');
-  const [fr, ja] = [await langue('fr'), await langue('ja')], enAnglais = await get('en/cards');
+  const [fr, ja, en] = [await langue('fr'), await langue('ja'), await langue('en')], enAnglais = await get('en/cards');
   await completer(ja, traducteur(enAnglais, fr.details));
   const logosEn = new Map((await get('en/sets')).map(s => [s.id, s.logo])); // le logo FR manque pour certaines extensions
 
-  // Pokédex → nom français : le nom le plus fréquent sur les cartes FR, sans « ex », « V »…
-  const compte = new Map();
-  for (const c of fr.details) if (c.dexId?.length === 1) {
-    const nom = (CORRECTIONS[c.name] || c.name).trim().replace(SUFFIXE, '').replace(/ (d['’]Alola|de Galar|de Hisui|de Paldea|(Masque|Cape|Cavalier|Lune|Poing) .*)$/, ''), m = compte.get(c.dexId[0]) || compte.set(c.dexId[0], new Map()).get(c.dexId[0]);
+  // Pokédex → nom français ou anglais : le nom le plus fréquent sur les cartes de cette langue, sans « ex », « V »…
+  const [noms, nomsEn] = [fr, en].map(({ details }) => { const compte = new Map();
+  for (const c of details) if (c.dexId?.length === 1) {
+    const nom = (CORRECTIONS[c.name] || c.name).trim().replace(SUFFIXE, '').replace(/ (d['’]Alola|de Galar|de Hisui|de Paldea|(Masque|Cape|Cavalier|Lune|Poing) .*)$/, '').replace(/^(Alolan|Galarian|Hisuian|Paldean|Dark|Radiant|Shining|M|Mega|\S+['’]s|Team Rocket['’]s) /, ''), m = compte.get(c.dexId[0]) || compte.set(c.dexId[0], new Map()).get(c.dexId[0]);
     m.set(nom, (m.get(nom) || 0) + 1);
   }
+  return new Map([...compte].map(([d, m]) => [d, [...m].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0][0]])); });
   // Première image qui répond vraiment, notée comme option de la carte (voir image dans core.js)
   const ailleurs = {};
   for (const [o, l] of [['e', 'en'], ['s', 'es'], ['d', 'de']]) ailleurs[o] = new Map((o === 'e' ? enAnglais : await get(l + '/cards')).map(c => [c.id, c.image]));
   const dossier = (u, l) => u.replace(/(net\/)\w+/, '$1' + l).replace(/[^/]+$/, '');
-  for (const [l, { sets, details }] of [['fr', fr], ['ja', ja]]) for (const s of sets) {
+  for (const [l, { sets, details }] of [['fr', fr], ['ja', ja], ['en', en]]) for (const s of sets) {
     const u = details.filter(d => d.set.id === s.id).flatMap(d => [d.image, ...(l === 'fr' ? 'esd' : '').split('').map(o => ailleurs[o].get(d.id))]).find(Boolean);
     s.dossier = u && dossier(u, l);
     s.scrydex = scrydex(l, s.id);
   }
-  for (const [l, { sets, details }] of [['fr', fr], ['ja', ja]]) {
+  for (const [l, { sets, details }] of [['fr', fr], ['ja', ja], ['en', en]]) {
     const parId = new Map(sets.map(s => [s.id, s]));
     await chacun(details, async d => {
       const s = parId.get(d.set.id), i = decodeURIComponent(d.localId);
@@ -210,19 +230,18 @@ async function rienDeNeuf() {
     console.log(l, 'sans image :', details.filter(d => !d.source).length, '/', details.length);
   }
 
-  const noms = new Map([...compte].map(([d, m]) => [d, [...m].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0][0]]));
-
   // Quelques cartes japonaises n'ont pas de n° de Pokédex : on le reprend d'une carte du même nom
   const racine = c => c.name.trim().replace(SUFFIXE, '');
   const dexJa = new Map(ja.details.filter(c => c.dexId?.length === 1).map(c => [racine(c), c.dexId]));
   const dex = c => c.dexId?.length ? c.dexId : c.category === 'Pokemon' && dexJa.get(racine(c)) || [];
+  await nommerEnAnglais(ja, nomsEn, dex);
 
-  const catalogue = [], aTraduire = new Set();
-  for (const [l, { sets, details }] of [['fr', fr], ['ja', ja]]) for (const s of sets.sort((a, b) => (a.releaseDate || '').localeCompare(b.releaseDate || ''))) {
+  const catalogue = [], aTraduire = new Set(), enAnglaisDe = new Map();
+  for (const [l, { sets, details }] of [['fr', fr], ['ja', ja], ['en', en]]) for (const s of sets.sort((a, b) => (a.releaseDate || '').localeCompare(b.releaseDate || ''))) {
     const cartes = details.filter(d => d.set.id === s.id);
     // Extension japonaise pas encore dans SETS_JA : publiée sous son nom japonais, en attendant
     if (l === 'ja' && !SETS_JA[s.id]) aTraduire.add(`extension ${s.id} ${s.name} (SETS_JA)`);
-    const nom = l === 'fr' ? s.name.trim() : (CODE_IMPRIME.test(s.id) && !s.id.endsWith('-P') ? s.id + ' ' : '') + (SETS_JA[s.id] || s.name.trim());
+    const nom = l !== 'ja' ? s.name.trim() : (CODE_IMPRIME.test(s.id) && !s.id.endsWith('-P') ? s.id + ' ' : '') + (SETS_JA[s.id] || s.name.trim());
     // TG12/TG30, GG01/GG70 : le total porte le même préfixe quand toute l'extension l'a. Promos : pas de total sur la carte
     const prefixes = new Set(cartes.map(c => c.localId.match(/^\D*/)[0]));
     // Édition 1 : vaut pour toute l'extension (TCGdex oublie des cartes, et marque à tort quelques cartes isolées)
@@ -230,23 +249,28 @@ async function rienDeNeuf() {
     const promo = /promo/i.test(nom) || !s.cardCount.official;
     const logo = s.logo || (l === 'fr' && logosEn.get(s.id));
     catalogue.push({
-      l, c: s.id, s: nom, ...(l === 'ja' && { j: s.name }), ...(s.abbreviation?.official && l === 'fr' && { a: s.abbreviation.official }),
+      l, c: s.id, s: nom, ...(l === 'ja' && { j: s.name }), ...(s.abbreviation?.official && l !== 'ja' && { a: s.abbreviation.official }),
       ...(s.total ? { t: s.total } : !promo && !s.anglaise && { t: (prefixes.size === 1 ? [...prefixes][0] : '') + s.cardCount.official }), ...(ed1 && { e: 1 }), ...(logo && { o: logo }),
       ...(cartes.some(c => /^[iesd]$/.test(c.source)) && { img: s.dossier }), ...(cartes.some(c => c.source === 'x') && { x: s.scrydex }),
       cartes: cartes.map(d => {
         const v = d.variants || {}, i = decodeURIComponent(d.localId);
-        const rarete = l === 'ja' ? RARETES[d.rarity] || (d.rarity === 'None' ? '' : d.rarity) : d.rarity === 'Sans Rareté' ? '' : d.rarity === 'Holo Rare' ? 'Rare Holo' : d.rarity;
+        const rarete = l === 'ja' ? RARETES[d.rarity] || (d.rarity === 'None' ? '' : d.rarity) : l === 'en' ? rareteEn(d.rarity) : d.rarity === 'Sans Rareté' ? '' : d.rarity === 'Holo Rare' ? 'Rare Holo' : d.rarity;
         if (l === 'ja' && d.rarity && d.rarity !== 'None' && !RARETES[d.rarity]) aTraduire.add(`rareté ${d.rarity} (RARETES)`);
         const options = (d.u ? 'u' : '') + (v.holo && !v.normal ? 'h' : '') + (v.reverse ? 'r' : '') + d.source;
-        const nomJa = d.name.trim(), nomFr = d.u ? nomJa : l === 'ja' ? nomFrancais(nomJa, dex(d), noms) : CORRECTIONS[d.name] || d.name.trim();
+        const nomJa = d.name.trim(), nomFr = d.u ? nomJa : l === 'ja' ? nomTraduit(nomJa, dex(d), noms) : CORRECTIONS[d.name] || d.name.trim();
         const ligne = [i, nomFr || nomJa, options, rarete || ''];
         if (l === 'ja' && !d.u && nomFr && /[^\x00-\x7f]/.test(nomJa)) ligne.push(nomJa);
+        if (l === 'ja') enAnglaisDe.set(ligne, [i, d.nomEn || nomJa, options, rareteEn(d.rarity), ligne[4] || (!d.u && d.nomEn && /[^\x00-\x7f]/.test(nomJa) ? nomJa : undefined), d.idTcg]);
         return ligne;
       }).sort((a, b) => a[0].localeCompare(b[0], 'fr', { numeric: true })),
     });
   }
   // Une extension par ligne : les différences restent lisibles dans git
-  fs.writeFileSync('cartes.js', '// Généré par catalogue.js, ne pas modifier\nconst CATALOGUE = [\n' + catalogue.map(s => JSON.stringify(s)).join(',\n') + '\n];\n');
+  const ecrire = (f, nom, sets) => fs.writeFileSync(f, `// Généré par catalogue.js, ne pas modifier\nconst ${nom} = [\n` + sets.map(s => JSON.stringify(s)).join(',\n') + '\n];\n');
+  const sansVide = l => { while (l.at(-1) === undefined) l.pop(); return l.map(x => x ?? ''); };
+  ecrire('cartes.js', 'CATALOGUE', catalogue.filter(s => s.l !== 'en'));
+  ecrire('cartes-en.js', 'CATALOGUE_EN', catalogue.filter(s => s.l === 'en'));
+  ecrire('cartes-ja-en.js', 'CATALOGUE_JA', catalogue.filter(s => s.l === 'ja').map(s => ({ ...s, cartes: s.cartes.map(c => sansVide(enAnglaisDe.get(c))) })));
   console.log('OK', catalogue.length, 'extensions,', catalogue.reduce((n, s) => n + s.cartes.length, 0), 'cartes');
   for (const x of aTraduire) console.log('À TRADUIRE :', x);
 })().catch(e => { console.error(e); process.exit(1); });

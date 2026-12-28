@@ -14,7 +14,8 @@ alter table private.mots_de_passe enable row level security;
 revoke all on private.mots_de_passe from public, anon, authenticated;
 
 -- Seul un compte marqué « testeur » ici peut envoyer des photos : s'inscrire soi-même ne donne aucun droit.
-create function private.creer_testeur(identifiant text, livraison text default null) returns text
+-- marche : 'us' pour l'app américaine (/us), sinon la française
+create function private.creer_testeur(identifiant text, livraison text default null, marche text default null) returns text
 language plpgsql set search_path = '' as $$
 declare
   _id uuid := gen_random_uuid();
@@ -22,11 +23,12 @@ declare
   _mdp text := private.mot_de_passe();
 begin
   if lower(identifiant) !~ '^[a-z0-9_-]{2,30}$' then raise exception 'identifiant : 2 à 30 lettres sans accent, chiffres, - ou _'; end if;
+  if marche <> 'us' then raise exception 'marché inconnu'; end if;
   if exists (select from auth.users where email = _mail) then raise exception 'identifiant déjà pris'; end if;
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
       confirmation_token, recovery_token, email_change_token_new, email_change, created_at, updated_at)
     values ('00000000-0000-0000-0000-000000000000', _id, 'authenticated', 'authenticated', _mail, extensions.crypt(_mdp, extensions.gen_salt('bf', 10)), now(),
-      jsonb_strip_nulls(jsonb_build_object('provider', 'email', 'providers', array['email'], 'testeur', true, 'livraison', livraison)), '{}',
+      jsonb_strip_nulls(jsonb_build_object('provider', 'email', 'providers', array['email'], 'testeur', true, 'livraison', livraison, 'marche', marche)), '{}',
       '', '', '', '', now(), now());
   insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
     values (_id::text, _id, jsonb_build_object('sub', _id, 'email', _mail, 'email_verified', true), 'email', now(), now());
@@ -98,7 +100,7 @@ begin
     'manquantes', (select coalesce(jsonb_agg(m), '[]') from (select regexp_replace(v.detail, ' \[main\].*$', '') titre, count(*) fois from public.evenements v
       where v.quoi = 'carte' and v.detail ~ ' \[main\]' and v.quand > now() - interval '90 days' group by 1 order by 2 desc, max(v.quand) desc limit 30) m),
     'testeurs', (select coalesce(jsonb_agg(t order by t.vu desc nulls last, t.nom), '[]') from (
-      select u.id, split_part(u.email, '@', 1) nom, u.raw_app_meta_data ->> 'livraison' livraison, u.raw_app_meta_data -> 'admin' = 'true'::jsonb admin, u.raw_app_meta_data -> 'premium' = 'true'::jsonb premium,
+      select u.id, split_part(u.email, '@', 1) nom, u.raw_app_meta_data ->> 'livraison' livraison, u.raw_app_meta_data ->> 'marche' marche, u.raw_app_meta_data -> 'admin' = 'true'::jsonb admin, u.raw_app_meta_data -> 'premium' = 'true'::jsonb premium,
         count(*) filter (where v.quoi = 'carte' and v.detail ~ '\[[0-3]\]$') photos, count(*) filter (where v.quoi = 'carte' and v.detail ~ '\[[1-3]\]$') reconnues,
         coalesce(u.banned_until, now()) > now() coupe, (select m.mdp from private.mots_de_passe m where m.qui = u.id) mdp, max(v.quand) vu,
         count(*) filter (where v.quoi = 'carte') cartes, count(*) filter (where v.quoi = 'export') exports,
@@ -109,10 +111,10 @@ begin
       where u.raw_app_meta_data -> 'testeur' = 'true'::jsonb group by u.id) t));
 end $$;
 
-create function public.admin_creer(identifiant text, livraison text default null) returns text language plpgsql security definer set search_path = '' as $$
+create function public.admin_creer(identifiant text, livraison text default null, marche text default null) returns text language plpgsql security definer set search_path = '' as $$
 begin
   perform private.exiger_admin();
-  return private.creer_testeur(identifiant, nullif(btrim(livraison), ''));
+  return private.creer_testeur(identifiant, nullif(btrim(livraison), ''), nullif(marche, ''));
 end $$;
 
 create function public.admin_acces(testeur uuid, ouvert boolean) returns void language plpgsql security definer set search_path = '' as $$

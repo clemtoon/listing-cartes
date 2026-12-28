@@ -2,11 +2,17 @@
 !index.html
 !admin.html
 !beta.html
+!us.html
+!us-beta.html
 !session.js
 !cartes.js
+!cartes-en.js
+!cartes-ja-en.js
 !cotes.json
+!cotes-us.json
 !core.js
 !reconnaissance.js
 !empreintes.bin
+!empreintes-en.bin
 !apple-touch-icon.png
 !aide-import.png

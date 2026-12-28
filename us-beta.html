@@ -1,0 +1,1371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#fdfcfd">
+<title>EasyList</title>
+<meta name="apple-mobile-web-app-title" content="EasyList">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400..900&family=Unbounded:wght@700&display=swap">
+<script>
+// Couleurs de nuit de 2 h à 8 h, à l'heure du téléphone. Ici pour que la page ne s'affiche jamais dans les mauvaises couleurs
+const habiller = () => { const h = new Date().getHours(); document.documentElement.classList.toggle('nuit', h >= 2 && h < 8); };
+habiller();
+</script>
+<style>
+/* Le reflet d'une carte holo derrière les cartes, tout le reste discret : boutons presque noirs, et le prix toujours sur une étiquette jaune, comme celles qu'on colle sur les pochettes.
+   La nuit (html.nuit), mêmes formes, tout sombre. Le jaune ne sert qu'aux prix ; le reflet vif (--holo) qu'aux cartes holo et au déclencheur. */
+:root {
+  color-scheme: light;
+  --accent: #25222f; --accent-creux: #000; --sur: #fff; --lien: #6847b8; --fond: #fdfcfd; --encre: #25222f; --doux: #645f73; --trait: #ebe7ef; --creux: #f3f0f6; --etiquette: #ffe27a; --alerte: #8f4a00; --rouge: #c4283c; --vert: #13795b;
+  --doux-ciel: #575266; --voile: #ffffff99; --saisie: #fff; --ombre: #5b4a7a55; --barre-etat: #fdfcfd;
+  --ciel: linear-gradient(var(--fond), transparent 64px), linear-gradient(transparent 45%, var(--fond)), linear-gradient(115deg, #ffd3e4, #ffe7c8 28%, #d3f3df 52%, #cfe6fb 75%, #e3d7fc);
+  --holo: linear-gradient(115deg, #ff9ec8, #ffd58a 28%, #a0efc2 52%, #8bcdff 75%, #c2a4ff);
+  --glisse: cubic-bezier(.32, .72, 0, 1); --rebond: cubic-bezier(.34, 1.5, .64, 1);
+  --nav: calc(64px + env(safe-area-inset-bottom)); --bord: max(16px, (100% - 34rem) / 2);
+}
+.nuit, #fiche { color-scheme: dark; --accent: #c9bcf5; --accent-creux: #b3a3ec; --sur: #1d1830; --lien: #c9bcf5; --etiquette: #f2d680; --alerte: #e9b27a; --rouge: #ff8a96; --vert: #7fd3b1; --encre: #eeedf3; --doux: #a5a4b4; --trait: #2f303b; --creux: #24252f; }
+.nuit { --fond: #17181f; --doux-ciel: #bdbccc; --voile: #ffffff1a; --saisie: #ffffff1c; --ombre: #000a; --barre-etat: #26394a; --ciel: linear-gradient(#26394a, #33304f 45%, #2a2638 70%, var(--fond)); }
+*, ::after { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.4 Onest, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: scale .3s var(--rebond), background-color .2s, color .2s, opacity .2s; }
+button:active { scale: .96; transition-duration: .08s; } /* le doigt posé répond tout de suite, le relâché revient en douceur */
+button:disabled { opacity: .5; } button[aria-busy="true"] { opacity: 1; }
+button[aria-busy="true"]::before, .tourne { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: .5em; vertical-align: -.12em; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: tourner .7s linear infinite; }
+:focus-visible { outline: 3px solid var(--etiquette); outline-offset: 2px; box-shadow: 0 0 0 2px var(--encre); }
+ul { list-style: none; margin: 0; padding: 0; }
+h1, h2, .geant, .marque, .prix input, .prix span, .entete b { font-family: Unbounded, Onest, system-ui, sans-serif; font-weight: 700; letter-spacing: -.045em; } /* large : tailles plus petites que le texte ne le laisserait croire */
+h1, h2, .geant { line-height: 1; margin: 0; }
+h1 { font-size: 34px; } h2 { font-size: 18px; line-height: 1.2; }
+input:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--lien); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lien) 25%, transparent); }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+main { padding-bottom: calc(var(--nav) + 24px); }
+#vue-liste { padding-bottom: calc(var(--nav) + 96px); }
+.champ { background: var(--ciel) var(--fond); background-repeat: no-repeat; background-size: 100% var(--ciel-h, 100%); padding: calc(16px + env(safe-area-inset-top)) var(--bord) 20px; }
+.corps { padding: 20px var(--bord) 0; }
+.haut { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.marque { font-size: 15px; }
+.doux { color: var(--doux); } .champ .doux, .scene .doux { color: var(--doux-ciel); }
+.petit { font-size: 14px; }
+input, textarea { background: var(--fond); border: 1.5px solid var(--trait); border-radius: 12px; padding: 13px 14px; width: 100%; font-size: 17px; transition: border-color .2s, box-shadow .2s; }
+textarea { min-height: 128px; resize: vertical; display: block; }
+input::placeholder, textarea::placeholder { color: var(--doux); opacity: 1; }
+.plein { background: var(--accent); color: var(--sur); font-weight: 700; border-radius: 99px; padding: 15px 18px; }
+.plein:active { background: var(--accent-creux); }
+@media (hover: hover) { .plein:hover { background: var(--accent-creux); } .leger:hover, .suppr:hover { color: var(--lien); } }
+.leger { background: var(--creux); font-weight: 700; border-radius: 99px; padding: 14px 18px; }
+.lien { color: var(--lien); font-weight: 700; padding: 10px 0; }
+
+/* Étiquette de prix */
+.prix { display: inline-flex; align-items: center; background: var(--etiquette); color: #25222f; border-radius: 9px; transform: rotate(-1.5deg); box-shadow: 0 1px 0 #25222f26, 0 3px 8px #25222f1f; }
+.prix button { width: 44px; height: 46px; font-size: 24px; font-weight: 600; line-height: 1; }
+.prix input { flex: none; width: 3.2ch; box-sizing: content-box; padding: 0; border: 0; background: none; text-align: right; font-size: 19px; font-variant-numeric: tabular-nums; border-radius: 4px; }
+.prix span { font-size: 19px; padding-left: 3px; }
+input[type=number] { -moz-appearance: textfield; } input::-webkit-inner-spin-button { display: none; }
+
+/* Choix : langue, taux, version, type de retour */
+/* La pastille glisse sous le choix actif : --x et --l sont posés par le script */
+.segments { position: relative; display: flex; background: var(--creux); border-radius: 99px; padding: 3px; }
+.segments::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 0; width: var(--l, 0); transform: translateX(var(--x, 0)); border-radius: 99px; background: var(--encre); transition: transform var(--d, 0s) var(--glisse), width var(--d, 0s) var(--glisse); }
+.segments button { position: relative; flex: 1; min-height: 40px; padding: 0 12px; border-radius: 99px; font-size: 15px; font-weight: 650; color: var(--doux); white-space: nowrap; }
+.segments [aria-pressed="true"] { color: var(--fond); }
+.champ .segments { background: var(--voile); } .champ .segments button { color: var(--doux-ciel); min-height: 38px; } .champ .segments::before { background: #fff; } .champ .segments [aria-pressed="true"] { color: #25222f; }
+
+/* Recherche */
+#vue-ajout .champ { position: sticky; top: 0; z-index: 1; }
+#vue-ajout h1 { margin: 20px 0 16px; }
+.recherche { position: relative; margin-top: 12px; }
+.recherche svg { position: absolute; left: 18px; top: 16px; color: var(--lien); }
+#q { padding: 0 14px 0 50px; height: 56px; border: 0; font-size: 18px; font-weight: 550; -webkit-appearance: none; background: var(--saisie); border-radius: 99px; } #q::placeholder { color: var(--doux-ciel); } #q::-webkit-search-cancel-button { display: none; } #q:not(:placeholder-shown) { padding-right: 52px; }
+#effacer { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--doux-ciel); } #effacer svg { position: static; color: inherit; width: 20px; } #q:placeholder-shown ~ #effacer { display: none; }
+/* La suite du même reflet : --haut est la hauteur du bandeau, posée par le script */
+#vue-ajout:not(:has(#accueil[hidden])) { --ciel-h: calc(var(--haut, 330px) + 326px); }
+.scene { background: var(--ciel); background-repeat: no-repeat; background-size: 100% var(--ciel-h); background-position: 0 calc(var(--haut, 330px) * -1); padding: 12px var(--bord) 30px; text-align: center; overflow: hidden; }
+.eventail { isolation: isolate; display: flex; justify-content: center; height: 264px; padding-top: 14px; }
+.eventail button { width: 150px; flex: none; margin: 0 -23px; transform-origin: 50% 120%; filter: drop-shadow(0 8px 12px var(--ombre)); }
+.eventail button { animation: distribuer .6s var(--glisse) backwards; } .eventail button:nth-child(1) { transform: rotate(-10deg); } .eventail button:nth-child(2) { z-index: 1; animation-delay: .05s; } .eventail button:nth-child(3) { transform: rotate(10deg); animation-delay: .1s; }
+.eventail img { width: 100%; aspect-ratio: 63/88; border-radius: 8px; display: block; background: var(--creux); object-fit: cover; }
+.scene p { margin: 0; }
+.etapes { margin: 14px 0 0; padding: 0; list-style: none; } .etapes li { padding: 13px 0; border-top: 1.5px solid var(--trait); color: var(--doux); } .etapes b { display: block; color: var(--encre); font-size: 17px; }
+#res { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 12px; }
+.choix { width: 100%; text-align: left; display: block; }
+.choix b { display: block; font-weight: 700; font-size: 15px; line-height: 1.2; margin-top: 8px; overflow-wrap: anywhere; }
+.choix span { display: block; font-size: 13px; line-height: 1.3; color: var(--doux); }
+.choix .num { font-weight: 700; color: var(--encre); font-variant-numeric: tabular-nums; }
+.visuel { position: relative; aspect-ratio: 63/88; border-radius: 7px; background: var(--creux); overflow: hidden; display: block !important; }
+.visuel img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Les images arrivent en fondu, sur l'emplacement déjà réservé */
+.fondu { opacity: 0; transition: opacity .3s; } .fondu.la { opacity: 1; }
+.visuel.holo { padding: 3px; background: var(--holo); } .visuel.holo img { border-radius: 5px; }
+.visuel em { position: absolute; left: 6px; bottom: 6px; font-style: normal; font-size: 12px; font-weight: 800; color: #25222f; background: var(--holo); border-radius: 5px; padding: 1px 6px; }
+.visuel.sans { border: 2px dashed var(--trait); display: grid !important; place-items: center; padding: 8px; text-align: center; }
+#absente { width: 100%; margin-top: 20px; }
+#saisie { display: grid; gap: 10px; margin-top: 16px; }
+
+/* Ma liste */
+.geant { font-size: 55px; margin-top: 14px; font-variant-numeric: tabular-nums; }
+#taux button { padding: 0 2px; }
+.taux p { margin: 0 0 8px; }
+#liste { margin-top: 18px; }
+.ligne { padding: 16px 0; border-top: 1.5px solid var(--trait); display: grid; grid-template-columns: 78px 1fr auto; gap: 6px 14px; }
+.ligne .mini { width: 78px; height: 109px; grid-row: span 2; border-radius: 6px; object-fit: cover; background: var(--creux); display: block; }
+.ligne b { display: block; font-weight: 750; font-size: 18px; line-height: 1.2; }
+.ligne .suppr { width: 44px; height: 44px; margin: -10px -10px 0 0; color: var(--doux); display: grid; place-items: center; } .ligne .suppr svg { width: 20px; }
+.ligne .mini { padding: 0; } .ligne .mini img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; } .nom { text-align: left; align-self: start; } .nom .petit.doux { margin-right: .3em; } .nom u { white-space: nowrap; text-underline-offset: 3px; }
+.bas-ligne { grid-column: 2 / 4; display: flex; align-items: center; justify-content: space-between; gap: 8px; align-self: end; }
+.cote { text-align: left; font-size: 14px; color: var(--doux); padding: 12px 0; font-variant-numeric: tabular-nums; }
+button.cote { text-decoration: underline; text-underline-offset: 3px; }
+.cote.sans { color: var(--alerte); }
+.barre { position: fixed; left: 0; right: 0; bottom: var(--nav); padding: 14px var(--bord) 12px; background: linear-gradient(transparent, var(--fond) 30%); }
+.barre button { width: 100%; font-size: 18px; padding: 17px; }
+.vide { padding: 40px var(--bord); text-align: center; } .vide h2 { margin: 24px 0 6px; } .vide .plein { margin-top: 18px; }
+#lots { padding: 32px var(--bord) 0; } #mes-lots { margin-top: 12px; } #mes-lots li { padding: 14px 0; border-top: 1.5px solid var(--trait); } #mes-lots b { display: block; font-size: 17px; overflow-wrap: anywhere; } #mes-lots div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #mes-lots .leger { padding: 11px 14px; font-size: 15px; }
+.pochettes { display: flex; justify-content: center; gap: 12px; } .pochettes i { width: 84px; aspect-ratio: 63/88; border-radius: 9px; border: 2px dashed var(--trait); }
+
+/* Retours */
+#retour { display: grid; gap: 12px; } #retour p { margin: 0; }
+#mes-retours { margin-top: 12px; } #mes-retours li { padding: 14px 0; border-top: 1.5px solid var(--trait); } #mes-retours p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.etat { font-weight: 700; color: var(--doux); } .etat.fait { color: var(--vert); }
+
+nav { position: fixed; left: 0; right: 0; bottom: 0; height: var(--nav); padding: 0 var(--bord) env(safe-area-inset-bottom); display: flex; background: var(--fond); border-top: 1.5px solid var(--trait); z-index: 1; }
+nav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; font-weight: 650; color: var(--doux); }
+nav [aria-current="page"] { color: var(--lien); font-weight: 750; }
+.icone { position: relative; padding: 2px 16px; border-radius: 99px; } nav [aria-current="page"] .icone { color: var(--sur); }
+.icone::before { content: ""; position: absolute; inset: 0; border-radius: 99px; background: var(--accent); opacity: 0; transform: scaleX(.4); transition: transform .35s var(--glisse), opacity .15s; } .icone svg { position: relative; }
+nav [aria-current="page"] .icone::before { opacity: 1; transform: none; }
+#nb { position: absolute; top: -5px; left: 32px; min-width: 20px; background: var(--etiquette); color: #25222f; border-radius: 6px; padding: 0 5px; font-size: 12px; font-weight: 800; line-height: 19px; text-align: center; }
+
+/* Fiche : toujours sombre, comme un appareil photo */
+#fiche { --fond: #0e0f14;
+  position: fixed; inset: 0; z-index: 2; background: var(--fond); color: var(--encre); animation: monter .38s var(--glisse); }
+.dedans { height: 100%; max-width: 36rem; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)); }
+.entete { display: flex; gap: 12px; align-items: center; } .entete > div { flex: 1; }
+.entete b { display: block; font-size: 17px; line-height: 1.2; }
+/* Reconnaissance (beta.html). scan : prise de vue, avec le cadre ; pret : les deux photos sont là, on confirme la carte */
+#cadre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: min(80%, (min(100vw, 36rem) - 32px) * .8 * 88 / 63); aspect-ratio: 63 / 88; border: 3px solid #fff; border-radius: 12px; box-shadow: 0 0 0 999px #0008; pointer-events: none; }
+#consigne { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: calc(100% - 20px); margin: 0; padding: 6px 14px; border-radius: 99px; background: #25222fd9; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .scan video { object-fit: cover; }
+.scan .entete > div:not(.segments), .scan:not(.pret) :is(#versions, #etats, .montant, #ajouter), .pret :is(#cadre, #consigne, #declic, #importer), #fiche:not(.scan) :is(#cadre, #consigne, #scan-langues, #vers-liste), #fiche:not(.pret) :is(#propositions, #chercher) { display: none; }
+#vers-liste { padding: 12px 14px; font-size: 15px; } .entete .segments button { padding: 0 6px; }
+.scan .actions #vignettes { position: static; overflow: hidden; } .scan .actions #vignettes > * { width: 52px; height: 73px; } .pret .actions { grid-template-columns: 1fr 1.7fr; }
+#propositions { position: absolute; inset: 0 0 101px; background: var(--fond); display: flex; flex-direction: column; gap: 10px; } #propositions h2 { font-size: 17px; } #propositions ul { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 10px; }
+#propositions li { min-height: 0; } #propositions button { width: 100%; height: 100%; display: flex; flex-direction: column; text-align: left; font-size: 13px; line-height: 1.25; opacity: .6; } #propositions button b, #propositions button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; } #propositions button span { color: var(--doux); }
+#propositions button i { flex: 0 1 auto; aspect-ratio: 63 / 88; min-height: 0; margin-bottom: 6px; border-radius: 9px; border: 3px solid transparent; transition: border-color .2s; } #propositions img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 6px; } #propositions .doute button, #propositions [aria-pressed="true"] { opacity: 1; } #propositions [aria-pressed="true"] i { border-color: var(--etiquette); }
+#propositions .lecture { width: 100%; height: 100%; }
+.pret .vue { background: none; border-radius: 0; } .pret video { visibility: hidden; }
+#scanner { width: 100%; margin-top: 12px; padding: 17px; font-size: 18px; }
+#gardees { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-weight: 650; } #gardees span { flex: 1; } #gardees img { width: 38px; height: 53px; object-fit: cover; border-radius: 5px; }
+#reserve { min-height: 100dvh; background: var(--ciel) var(--fond); padding: 24vh var(--bord) 32px; } #reserve a { display: block; margin-top: 20px; text-align: center; text-decoration: none; }
+body.reserve > :not(#reserve), body:not(.reserve) > #reserve { display: none !important; }
+.rond { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--creux); display: grid; place-items: center; }
+.vue { position: relative; flex: 1; min-height: 0; background: #000; border-radius: 16px; overflow: hidden; }
+video { width: 100%; height: 100%; object-fit: contain; display: block; }
+#vignettes { position: absolute; left: 10px; bottom: 10px; right: 10px; display: flex; gap: 8px; overflow-x: auto; }
+#vignettes > * { position: relative; width: 58px; height: 81px; flex: none; border-radius: 7px; overflow: hidden; border: 2px solid #fff; background: #000a; font-size: 13px; font-weight: 700; color: #fff; display: grid; place-items: center; }
+#vignettes span { border-style: dashed; } #vignettes .suivante { background: var(--accent); color: var(--sur); border-style: solid; }
+#vignettes img { width: 100%; height: 100%; object-fit: cover; display: block; position: absolute; inset: 0; }
+#vignettes b { position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #000b; display: grid; place-items: center; } #vignettes b svg { width: 13px; stroke-width: 3; }
+#vignettes .envoi img { opacity: .5; } #vignettes .tourne { position: relative; width: 24px; height: 24px; margin: 0; border: 3px solid #fff; border-right-color: transparent; border-radius: 50%; background: none; }
+#vignettes .echec { border-color: var(--rouge); } #vignettes .echec b { background: #c4283c; }
+.vol { position: absolute; object-fit: cover; border-radius: 7px; pointer-events: none; }
+.vue::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; } .vue.eclair::after { animation: eclair .28s ease-out; }
+.lecture { display: inline-block; border-radius: 6px; color: transparent !important; background: linear-gradient(90deg, var(--creux) 30%, var(--trait) 50%, var(--creux) 70%) 0 / 300% 100%; animation: briller 1.3s linear infinite; }
+/* États, aux couleurs proches de celles de Cardmarket */
+.etat-carte { display: inline-block; border-radius: 6px; padding: 1px 6px; font-size: 13px; font-weight: 800; color: #fff; text-decoration: none; }
+.MT { background: #0d7490; } .NM { background: #1c7a42; } .EX { background: #5a7318; } .GD { background: #946100; } .LP { background: #b34f00; } .PL { background: #c2375c; } .PO, .DMG { background: #9c1629; } .MP { background: #946100; } .HP { background: #c2375c; }
+#etats { display: flex; align-items: center; gap: 5px; font-size: 14px; color: var(--doux); } #etats button { flex: 1; min-height: 44px; padding: 0; font-size: 14px; border-radius: 9px; }
+#etats:has([aria-pressed="true"]) button { opacity: .35; } #etats button { transition: opacity .2s, scale .3s var(--rebond), box-shadow .2s; } #etats [aria-pressed="true"] { opacity: 1 !important; box-shadow: 0 0 0 2px var(--fond), 0 0 0 4px #fff; }
+.montant { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+.montant p { margin: 0; font-size: 14px; color: var(--doux); font-variant-numeric: tabular-nums; } .montant p b { color: var(--encre); font-size: 18px; }
+.actions { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
+#declic { width: 78px; height: 78px; border-radius: 50%; background: var(--holo); padding: 5px; }
+#declic::after { content: ""; display: block; height: 100%; border-radius: 50%; background: #fff; border: 4px solid var(--fond); }
+#declic:active { scale: 1; } #declic::after { transition: transform .3s var(--rebond); } #declic:active::after { transform: scale(.86); transition-duration: .08s; }
+.actions .leger, .actions .plein { padding: 15px 6px; }
+
+/* Feuille qui monte du bas de l'écran, sous le pouce ; --clavier la garde au-dessus du clavier de l'iPhone */
+dialog { border: 0; margin: auto auto var(--clavier, 0); border-radius: 22px 22px 0 0; background: var(--fond); color: var(--encre); padding: 22px 20px calc(14px + env(safe-area-inset-bottom)); width: 100%; max-width: 34rem; max-height: calc(92dvh - var(--clavier, 0px)); overflow: auto; overscroll-behavior: contain; }
+dialog[open] { animation: monter .38s var(--glisse); }
+dialog::backdrop { background: #14121c99; animation: apparaitre .25s; } dialog.sort::backdrop { opacity: 0; transition: opacity .2s; }
+.nuit dialog { --fond: #20212a; --creux: #2e2f3a; --trait: #3b3c48; }
+@media (min-width: 640px) { dialog { margin: auto; border-radius: 22px; max-width: 27rem; } }
+dialog label { display: grid; gap: 6px; font-size: 14px; font-weight: 650; } dialog h2:focus-visible { outline: 0; box-shadow: none; }
+/* Aide : boutons « ? » des trois onglets, et leur feuille */
+.haut > :first-child { margin-right: auto; } .aide { background: var(--voile); color: inherit; font-size: 19px; font-weight: 800; }
+@media (max-width: 359px) { .haut { gap: 6px; } .haut .segments button { padding: 0 6px; font-size: 13px; } .marque { font-size: 13px; } h1 { font-size: 30px; } #q { font-size: 16px; } #scanner { font-size: 16px; } .prix input, .prix span { font-size: 15px; } .actions button { font-size: 14px; } .entete .segments button { padding: 0 3px; font-size: 13px; } }
+#aide h2 { margin-bottom: 10px; } #aide details { border-top: 1px solid var(--trait); } #aide summary { padding: 11px 0; } #aide details p { margin: 0 0 14px; color: var(--doux); line-height: 1.45; } #aide details[open] p { animation: entrer .3s var(--glisse); } #aide ul { margin: 0 0 14px; padding-left: 20px; list-style: disc; color: var(--doux); line-height: 1.4; } #aide li { margin: 4px 0; } #aide details[open] ul { animation: entrer .3s var(--glisse); }
+#aide .leger { width: 100%; margin-top: 12px; }
+#accord div { display: grid; gap: 8px; margin-top: 18px; } #accord p { margin: 8px 0 0; } .danger { background: #c4283c; color: #fff; } .danger:active, .danger:hover { background: #a51f31 !important; }
+html:has(dialog[open], #fiche:not([hidden])) { overflow: hidden; }
+dialog form { display: grid; gap: 12px; } dialog h2 { font-size: 22px; padding-right: 48px; } dialog form p { margin: -4px 0 4px; } .croix { position: absolute; right: 12px; top: 12px; }
+summary { font-weight: 700; padding: 10px 0; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; } summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; width: 9px; height: 9px; margin: -4px 6px 0; border: solid var(--doux); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); transition: transform .3s var(--glisse); } [open] > summary::after { transform: translateY(4px) rotate(225deg); } details[open] ol { animation: entrer .3s var(--glisse); }
+dialog ol { margin: 0; padding-left: 22px; color: var(--doux); } dialog ol li { margin: 6px 0; padding-left: 4px; } dialog a { color: var(--lien); } dialog li img { display: block; width: 100%; height: auto; border-radius: 12px; margin: 10px 0 14px; }
+
+/* Sans compte connecté, seul l'écran de connexion est affiché */
+.dehors > :not(#connexion, #msg), body:not(.dehors) > #connexion { display: none !important; }
+#connexion { min-height: 100dvh; background: var(--ciel) var(--fond); padding: calc(24px + env(safe-area-inset-top)) var(--bord) 32px; }
+#connexion form { display: grid; gap: 12px; } #connexion h1 { font-size: 44px; margin-top: 28px; } #connexion p { margin: 0 0 8px; color: var(--doux-ciel); }
+#connexion input { padding: 16px 14px; } #connexion .plein { padding: 17px; font-size: 18px; }
+#connexion .eventail { height: 236px; } #connexion .eventail button { width: 134px; margin: 0 -21px; }
+
+#msg { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 32rem; min-height: 52px; margin: 0 auto; z-index: 3; display: flex; align-items: center; gap: 10px; background: #25222f; color: #fff; border: 1.5px solid #ffffff2e; border-radius: 14px; padding: 6px 6px 6px 14px; font-weight: 600; line-height: 1.3; box-shadow: 0 10px 30px #14121c66;
+  visibility: hidden; opacity: 0; transform: translateY(-24px) scale(.97); transition: transform .35s var(--glisse), opacity .2s, visibility 0s .35s; }
+#msg.vu { visibility: visible; opacity: 1; transform: none; transition: transform .45s var(--rebond), opacity .15s; }
+#msg span { flex: 1; padding: 8px 8px 8px 0; } #msg svg { width: 20px; flex: none; color: #6fd6b0; } #msg .alerte { color: #ff9aa6; } #msg button { min-height: 40px; padding: 0 14px; border-radius: 10px; background: #ffffff24; font-weight: 700; }
+.ico { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -.2em; margin-right: .35em; stroke-width: 2.8; }
+
+/* Changement d'onglet : la barre d'export est fixe, elle ne doit pas être déplacée avec le reste */
+main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entrer .32s var(--glisse); }
+@keyframes entrer { from { opacity: 0; transform: translateY(10px); } }
+@keyframes apparaitre { from { opacity: 0; } }
+@keyframes monter { from { transform: translateY(100%); } }
+@keyframes distribuer { from { opacity: 0; transform: translateY(46px) rotate(0); } }
+@keyframes tourner { to { transform: rotate(1turn); } }
+@keyframes briller { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes eclair { from { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } .tourne, button[aria-busy="true"]::before { animation-duration: 1.4s !important; } }
+.prix input { text-align: left; width: 3.4ch; } #etats { gap: 5px; } #etats span { font-size: 14px; margin-right: 4px; }
+</style>
+</head>
+<body>
+<main id="reserve"><h1>Premium beta</h1><p>Photo recognition is for premium testers only.</p><a class="plein" href="us">Open the standard app</a></main>
+<main id="connexion"><div class="eventail" aria-hidden="true"></div><form id="connexion-form">
+  <h1>EasyList</h1>
+  <p>Invite-only beta. Enter the username and password you received.</p>
+  <input id="identifiant" placeholder="Username" aria-label="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+  <input id="mdp" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
+  <button class="plein" id="connecter">Log in</button>
+  <p class="petit">During the beta, we count app opens, added cards, exports and errors to improve the app.</p>
+</form></main>
+
+<main id="vue-ajout">
+  <header class="champ">
+    <div class="haut"><span class="marque">EasyList</span>
+      <div class="segments" id="langues" role="group" aria-label="Card language"><button data-l="en">English</button><button data-l="ja">Japanese</button></div><button class="rond aide" aria-label="Help">?</button></div>
+    <h1 id="question">Which card?</h1>
+    <div class="recherche">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="q" type="search" placeholder="Name, set or number" autocomplete="off" autocorrect="off" aria-label="Search for a card" enterkeyhint="go">
+      <button id="effacer" type="button" aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <button class="plein" id="scanner" hidden>Identify a card by photo</button>
+  </header>
+  <div id="accueil">
+    <div class="scene"><div class="eventail" id="exemples"></div><p class="doux petit">Tap a card to try the search</p></div>
+    <div class="corps"><h2>From card to live show</h2><ol class="etapes">
+      <li><b>Two photos</b>Front, then back. The card is added automatically, with a suggested price.</li>
+      <li><b>Your prices</b>Check them in My list, then get the CSV file by email.</li>
+      <li><b>Whatnot</b>Import the CSV from a computer: all your cards are created at once.</li>
+    </ol></div>
+  </div>
+  <div class="corps" id="resultats">
+    <div id="gardees" hidden></div>
+    <ul id="res"></ul>
+    <p id="plus" class="doux petit" hidden></p>
+    <button id="absente" class="leger" hidden>Card missing? Enter it</button>
+    <form id="saisie" hidden>
+      <input id="s-nom" placeholder="Card name" aria-label="Card name" autocomplete="off" required>
+      <input id="s-set" placeholder="Set" aria-label="Set" autocomplete="off" list="extensions" required pattern=".*[\p{L}\d].*">
+      <input id="s-num" placeholder="Number, like 012/080" aria-label="Number" autocomplete="off" required pattern="\s*[A-Za-z0-9]+\s*(/\s*[A-Za-z0-9]+\s*)?" title="Example: 012/080 or TG12">
+      <datalist id="extensions"></datalist>
+      <button class="plein">Continue</button>
+    </form>
+  </div>
+</main>
+
+<main id="vue-liste" hidden>
+  <header class="champ"><div class="haut"><h1>My list</h1><button class="rond aide" aria-label="Help">?</button></div>
+    <div id="somme"><div class="geant" id="total"></div><span class="doux" id="compte"></span><br><span class="doux petit" id="sauvegarde" role="status"></span></div></header>
+  <div class="corps" id="remplie">
+    <div class="taux"><p class="doux petit" id="aide-taux">Starting price compared to market price. Prices you changed by hand stay the same.</p>
+      <div class="segments" id="taux" role="group" aria-labelledby="aide-taux"><button data-t="100">100%</button><button data-t="90">90%</button><button data-t="80">80%</button><button data-t="50">50%</button><button data-t="0">$1</button></div></div>
+    <ul id="liste"></ul>
+    <p class="doux petit">Market: TCGplayer market price, in dollars. Adjust it to the condition of your card.</p>
+    <button id="vider" class="lien" style="color:var(--rouge)">Delete all</button>
+    <div class="barre"><button class="plein" id="export">Export CSV</button></div>
+  </div>
+  <div class="vide" id="vide"><div class="pochettes" aria-hidden="true"><i></i><i></i><i></i></div><h2>Your sleeves are empty</h2><span class="doux">Every card you photograph lands here.</span><br><button class="plein" id="commencer">Add a card</button></div>
+  <section id="lots" hidden><h2>Exported batches</h2><ul id="mes-lots"></ul></section>
+</main>
+
+<main id="vue-retours" hidden>
+  <header class="champ"><div class="haut"><h1>Feedback</h1><button class="rond aide" aria-label="Help">?</button></div><p class="doux" style="margin:10px 0 0">A bug, an idea, something annoying? Tell us here, even in three words.</p></header>
+  <div class="corps">
+    <form id="retour">
+      <div class="segments" id="genre" role="group" aria-label="Feedback type"><button type="button" data-g="probleme" aria-pressed="true">A problem</button><button type="button" data-g="idee" aria-pressed="false">An idea</button></div>
+      <textarea id="texte" aria-label="Your feedback" placeholder="What happened?" maxlength="2000" required></textarea>
+      <button class="plein" id="envoyer-retour">Send</button>
+    </form>
+    <h2 style="margin-top:32px" id="titre-retours" hidden>Already sent</h2>
+    <ul id="mes-retours"></ul>
+  </div>
+</main>
+
+<nav aria-label="Navigation">
+  <button id="onglet-ajout"><span class="icone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Add</button>
+  <button id="onglet-liste"><span class="icone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h9"/></svg><span id="nb">0</span></span>My list</button>
+  <button id="onglet-retours"><span class="icone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-4 4v-4H4z"/></svg></span>Feedback</button>
+</nav>
+
+<section id="fiche" hidden aria-label="Card details"><div class="dedans">
+  <div class="entete">
+    <button id="fermer" class="rond" aria-label="Cancel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div><b id="titre"></b><span class="doux petit" id="sous-titre"></span></div>
+    <div class="segments" id="scan-langues" role="group" aria-label="Card language"><button data-l="en">English</button><button data-l="ja">Japanese</button></div>
+    <button class="leger" id="vers-liste"></button>
+  </div>
+  <div class="vue"><video id="video" autoplay muted playsinline></video><div id="cadre"></div><p id="consigne" role="status"></p><div id="propositions"></div><div id="vignettes"></div></div>
+  <div class="segments" id="versions" role="group" aria-label="Card version"><button data-v="">Normal</button><button data-v="ed1">1st Edition</button><button data-v="rev">Reverse Holo</button></div>
+  <div id="etats" role="group" aria-label="Card condition, optional"><span>Condition</span></div>
+  <div class="montant"><p id="cote" aria-live="polite"></p><div class="prix" id="prix-fiche"></div></div>
+  <div class="actions">
+    <button id="chercher" class="leger">Search</button>
+    <button id="importer" class="leger">Import</button>
+    <button id="declic" aria-label="Take the photo"></button>
+    <button id="ajouter" class="plein">Add</button>
+  </div>
+  <input id="fichiers" type="file" accept="image/*" multiple hidden>
+  <input id="natif" type="file" accept="image/*" capture="environment" hidden>
+</div></section>
+<dialog id="envoi" aria-labelledby="envoi-titre"><button type="button" class="rond croix" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><form id="envoi-form">
+  <h2 id="envoi-titre" tabindex="-1" autofocus>Get the CSV</h2>
+  <p class="doux" id="envoi-aide"></p>
+  <label id="champ-lot">Batch name<input id="nom-lot" autocomplete="off" maxlength="80"></label>
+  <label>Your email address<input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@email.com" required maxlength="254"></label>
+  <button class="plein" id="envoyer">Send</button>
+  <button type="button" class="lien" id="telecharger">Get the file without email</button>
+  <details><summary>What do I do with the CSV file?</summary><ol>
+    <li>On your computer, open <a href="https://www.whatnot.com/dashboard/inventory?tab=drafts" target="_blank" rel="noopener">your Whatnot inventory</a>.</li>
+    <li>Select “Import from CSV” (the cloud icon, top right) and choose the file.</li>
+    <li>Check your drafts, then publish them.</li>
+  </ol></details>
+</form></dialog>
+<dialog id="aide" aria-labelledby="aide-titre"><button type="button" class="rond croix" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <h2 id="aide-titre" tabindex="-1" autofocus>Help</h2>
+  <details name="aide"><summary>Why EasyList?</summary><p>So you never fill in Whatnot listings one by one again. You photograph your cards, the app writes the title, description and starting price, and Whatnot imports everything at once.</p></details>
+  <details name="aide"><summary>How does it work?</summary><p id="aide-comment">Search for your card, photograph the front then the back: it goes into your list. When you’re done, export the CSV and import it into Whatnot from a computer. The email shows you where to click.</p></details>
+  <details name="aide"><summary>Where do prices come from?</summary><p>From TCGplayer. It’s the market price, based on recent sales, or the lowest listing when there are none. Your starting price is a percentage of it, which you set in My list.</p></details>
+  <details name="aide"><summary>Why should I check prices?</summary><p>We get one price per version, whatever the condition: a damaged card can be worth much less, a perfect one more. With no market price, the app uses $3, $5 or $15, or asks you for the price when the card could be expensive. For your valuable cards, compare with listings on <a href="https://www.tcgplayer.com/search/pokemon/product" target="_blank" rel="noopener">TCGplayer</a>.</p></details>
+  <details name="aide"><summary>I didn’t get the email</summary><p>Check your spam folder. Otherwise, go to My list, “Exported batches”, then “Resend CSV”. You can also get the file without email.</p></details>
+  <details name="aide"><summary>Is my list saved?</summary><p>Yes, online. Log in with the same username on another phone and you’ll find it there.</p></details>
+  <details name="aide" id="nouveautes"><summary>Version 1.5: what’s new?</summary><ul>
+    <li>EasyList is now in English, with 21,000 English cards, nearly 20,000 Japanese cards and prices in dollars.</li>
+  </ul></details>
+  <button class="leger" id="aide-retour">Ask another question</button>
+</dialog>
+<dialog id="accord" aria-labelledby="accord-titre"><h2 id="accord-titre" tabindex="-1" autofocus></h2><p class="doux" id="accord-texte"></p><div><button class="plein danger" id="accord-oui"></button><button class="leger" id="accord-non">Cancel</button></div></dialog>
+<div id="msg" role="alert"></div>
+
+<script src="cartes-en.js?v=f1f84e3b"></script><script src="cartes-ja-en.js?v=cc329c14"></script>
+<script>
+// Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
+const VERSION = "2026-12-28T00:20:38.103Z";
+const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
+if (dejaTentee) history.replaceState(null, '', location.pathname);
+let verifiee = 0; // dernière vérification réussie ou en cours
+function rienEnCours() { // recharger ferait perdre des photos, une correction ou un retour en cours d'écriture
+  try { return !gardees && !(ouverte && (!scan || photos.length)) && !document.querySelector('dialog[open]') && !$('texte').value; } catch { return true; } // version cassée : elle doit pouvoir se remplacer
+}
+async function verifierMaj(essais = 3) {
+  if (document.hidden || Date.now() - verifiee < 30000) return;
+  verifiee = Date.now();
+  try {
+    const r = await fetch(location.pathname, { cache: 'reload', signal: AbortSignal.timeout(10000) }), v = (await r.text()).match(/const VERSION = "([^"]+)"/)?.[1];
+    if (!(v > VERSION) || v === dejaTentee) return;
+    if (rienEnCours()) location.replace(location.pathname + '?v=' + encodeURIComponent(v)); // adresse jamais vue : l'iPhone ne peut pas ressortir l'ancienne page
+    else verifiee = 0; // au prochain retour dans l'app
+  } catch { verifiee = 0; if (essais > 1) setTimeout(verifierMaj, 3000, essais - 1); } // au réveil, le réseau met parfois quelques secondes à revenir
+}
+verifierMaj();
+// L'iPhone n'envoie pas toujours le même signal au retour dans l'app
+document.addEventListener('visibilitychange', () => verifierMaj()); addEventListener('pageshow', () => verifierMaj()); addEventListener('focus', () => verifierMaj());
+// Partagé entre l'app (inliné dans index.html) et build.js
+const US = true; // us.html, us-beta.html : Whatnot États-Unis, en anglais et en dollars
+// Colonnes et valeurs des modèles officiels de Whatnot, à la lettre près
+const HEADER = US ? ['Category','Sub Category','Title','Description','Quantity','Type','Price','Shipping Profile','Offerable','Hazmat','Condition','Cost Per Item','SKU',...[1,2,3,4,5,6,7,8].map(i => 'Image URL ' + i)]
+  : ['Catégorie','Sous-catégorie','Titre','Description','Quantité','Type','Prix','Profil de livraison','Offres Acceptées','Matières dangereuses','État','Coût par article','SKU',...[1,2,3,4,5,6,7,8].map(i => 'Image URL ' + i)];
+
+// carte : { l: langue, c: code extension, s: extension, i: numéro, t: total, n: nom, j: nom japonais, h: holo, r: rareté, e: existe en Édition 1, v: existe en reverse, img, o: logo }
+const LANGUES = US ? { en: 'English', ja: 'Japanese' } : { fr: 'Français', ja: 'Japonais', en: 'Anglais' };
+
+// Adresse de la petite image, selon les options de la carte : i = TCGdex dans sa langue ; e, s, d = TCGdex en anglais, espagnol, allemand ; x = Scrydex ; un nombre = produit TCGplayer
+function image(o, i, img, x) {
+  const produit = o.match(/\d+/)?.[0], langue = { e: 'en', s: 'es', d: 'de' }[o.match(/[esd]/)?.[0]];
+  if (produit) return `https://tcgplayer-cdn.tcgplayer.com/product/${produit}_200w.jpg`;
+  if (o.includes('x')) return `https://images.scrydex.com/pokemon/${x}-${i.replace(/^0+(?=.)/, '')}/small`;
+  return langue ? img.replace(/(net\/)\w+/, '$1' + langue) + i + '/low.webp' : o.includes('i') ? img + i + '/low.webp' : '';
+}
+
+// Déplie cartes.js : une extension = { l, c, s, j, a, t, o, e, img (dossier TCGdex), x (code Scrydex), cartes: [[numéro, nom, options, rareté, nom japonais]] }
+const deplier = catalogue => catalogue.flatMap(({ cartes, img, x: scrydex, a, j: sj, ...x }) => cartes.map(([i, n, o, r, j]) =>
+  ({ ...x, i, n, r, j, a, sj, h: o.includes('h'), v: o.includes('r'), ...(o.includes('u') && { u: 1 }), img: image(o, i, img, scrydex) })));
+
+// 05/62 (5/62 aux États-Unis), TG12/TG30 ; pas de total pour les promos ni pour les sous-séries (RC5, H12)
+const numero = c => {
+  const i = !US && /^\d$/.test(c.i) ? '0' + c.i : c.i, serie = i.match(/^\D*/)[0];
+  return c.t && String(c.t).startsWith(serie) ? i + '/' + (serie ? c.t : String(c.t).padStart(i.length, '0')) : i; // 001/048, comme imprimé
+};
+
+// Fiche TCGdex d'une carte, qui contient sa cote (le « ? » de Zarbi y est écrit %3F)
+const urlFiche = c => `https://api.tcgdex.net/v2/${c.l}/cards/${encodeURIComponent(c.c + '-' + (c.i === '?' ? '%3F' : c.i))}`;
+
+// Cote Cardmarket : médiane de la tendance et des moyennes 7 et 30 jours, pour ne pas suivre une vente isolée ; null si aucune.
+// Toutes langues, états et éditions confondus. On n'utilise pas la cote « 1re Édition » du Set de Base : c'est l'anglaise sans ombre, 10 fois plus chère.
+// États-Unis : prix du marché TCGplayer en dollars, sinon l'annonce la moins chère ; l'Édition 1 et le reverse y ont leur propre prix
+const PRIX_US = { '': ['normal', 'unlimited', 'holofoil', 'unlimited-holofoil'], ed1: ['1st-edition', '1st-edition-holofoil'], rev: ['reverse-holofoil'] };
+function lireCote(fiche, v) {
+  if (US) { const p = fiche.pricing?.tcgplayer || {}, x = PRIX_US[v].map(k => p[k]).find(x => x?.marketPrice || x?.lowPrice); return x ? x.marketPrice || x.lowPrice : null; }
+  const p = fiche.pricing?.cardmarket || {}, s = v === 'rev' ? '-holo' : ''; // « -holo » = reverse chez Cardmarket
+  const prix = ['trend', 'avg7', 'avg30'].map(k => p[k + s]).filter(x => x > 0).sort((a, b) => a - b);
+  return prix.length ? prix[(prix.length - 1) >> 1] : null;
+}
+
+// Même forme que la fiche TCGdex, à partir de cotes.json ou cotes-us.json (tcgplayer.js) : [prix, prix de la version miroir]
+const ficheTcg = (c, cotes) => {
+  const [prix, miroir] = cotes[`${c.l === 'en' ? 'en:' : ''}${c.c}-${c.i}`] || [];
+  return { pricing: US ? { tcgplayer: { normal: { marketPrice: prix }, 'reverse-holofoil': { marketPrice: miroir }, ...(c.l === 'ja' && { '1st-edition': { marketPrice: prix } }) } } : { cardmarket: { trend: prix, 'trend-holo': miroir } } };
+};
+
+// Prix de départ conseillé : taux en % de la cote, sans centimes, 1 € (ou 1 $) minimum
+const suggerer = (cote, taux) => Math.max(1, Math.round(cote * taux / 100));
+
+// Prix par défaut quand la carte n'a pas de cote. v : '' (normale), 'ed1' ou 'rev'
+const tarif = (c, v) => c.h ? 15 : v === 'ed1' ? 5 : 3;
+
+// Rareté TCGdex ; omise si inconnue
+const infos = c => { const r = c.h && c.r === 'Rare' ? 'Rare Holo' : c.r;
+  return (US ? ['Language: ' + LANGUES[c.l], r && 'Rarity: ' + r, 'Set: ' + c.s] : ['Langue : ' + LANGUES[c.l], r && 'Rareté : ' + r, 'Ensemble : ' + c.s]).filter(Boolean).join(' · '); };
+
+const sku = (c, v) => `PKM-${c.l}-${c.c}-${{ ed1: 'ED1-', rev: 'REV-' }[v] || ''}${c.i}`.toUpperCase();
+
+// SKU d'un exemplaire précis : la fin de son identifiant aléatoire le rend unique d'un lot et d'un vendeur à l'autre, et stable si on corrige la carte
+const skuUnique = x => `${sku(x.c, x.v)}-${x.id.slice(-10).toUpperCase()}`;
+
+// États de Cardmarket, du meilleur au pire (États-Unis : ceux de Whatnot). Facultatif : rien n'est affirmé si le vendeur ne l'a pas précisé
+const ETATS = US ? { NM: 'Near Mint', LP: 'Light Played', MP: 'Moderately Played', HP: 'Heavily Played', DMG: 'Damaged' } : { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
+
+function ligne(c, v, prix = tarif(c, v), photos = [], etat = '') {
+  const huit = [0,1,2,3,4,5,6,7].map(i => photos[i] || '');
+  if (US) return ['Trading Card Games', 'Pokémon Cards',
+    `${c.n} ${numero(c)} - ${c.s}${{ ed1: ' - 1st Edition', rev: ' - Reverse Holo' }[v] || ''}${c.l === 'ja' ? ' - Japanese' : ''}`,
+    `Pokémon card ${c.n}${c.j ? ` (${c.j})` : ''} ${numero(c)} from ${c.s}.\n${infos(c)}\nSingle card.\n${etat ? `Condition: ${ETATS[etat]}, s` : 'S'}ee photos and live show.`,
+    1, 'Auction', prix, '0-1 oz', 'TRUE', 'Not Hazmat', ETATS[etat] || '', '', sku(c, v), ...huit];
+  return ['Trading Card Games', 'Cartes Pokémon',
+    `${c.n} ${numero(c)} - ${c.s}${{ ed1: ' - EDITION 1', rev: ' - REVERSE' }[v] || ''}${{ ja: ' - JAP', en: ' - ANG' }[c.l] || ''}`,
+    `Carte Pokémon ${c.n}${c.j ? ` (${c.j})` : ''} n° ${numero(c)} de l’extension ${c.s}.\n${infos(c)}\nCarte à l’unité.\nÉtat ${etat ? `: ${etat} (${ETATS[etat]}), ` : ''}vu en live & sur photos.`,
+    1, 'Auction', prix, 'De 20 g à <100 g', 'TRUE', 'Not Hazmat', '', '', sku(c, v), ...huit];
+}
+
+// Carte absente du catalogue, saisie à la main (m : pas de fiche TCGdex, donc pas de cote)
+function carteManuelle(l, n, s, num) {
+  const [i, t = ''] = num.trim().split('/').map(x => x.trim());
+  return { l, c: plat(s).replace(/[^\p{L}\d]/gu, '').slice(0, 12), s: s.trim(), i, t, n: n.trim(), e: 1, v: true, m: 1 };
+}
+
+// Avant le catalogue complet, la liste enregistrée ne gardait que la ligne CSV : la carte est relue dans le titre
+function reprendre(x) {
+  if (!Array.isArray(x)) return x;
+  const [, n, i, t, s, ed1] = x[2].match(/^(.*) (\d+)\/(\d+) - (.*?)( - EDITION 1)?$/) || [, x[2], '', '', ''];
+  return { l: x, c: { l: 'fr', c: s, n, i, t, s, h: x[3].includes('Rare Holo'), m: 1 }, v: ed1 ? 'ed1' : '' };
+}
+
+const csv = lignes => '﻿' + [HEADER, ...lignes].map(l => l.map(v => {
+  v = String(v);
+  return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}).join(',')).join('\n') + '\n';
+
+const plat = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const mots = s => plat(s).split(/[\s\-'’()[\]#,;:]+/).filter(Boolean);
+// Comme c'est écrit sur la carte : « SVP FR 156 », « 156/SV-P », « n°156 » → code et numéro
+const saisie = q => plat(q).replace(/fr(?=\s*\d)/g, ' ').replace(/\/(?=\w+-p\b)/g, ' ').replace(/\bn\s*[°º]\s*/g, ' ');
+const sansZeros = s => s.replace(/(^|\D)0+(?=\d)/g, '$1');
+
+// Mots cherchables d'une carte, préparés à la première recherche
+const INDEX = new WeakMap();
+const indexer = c => INDEX.get(c) || INDEX.set(c, {
+  nom: plat(c.n), mots: mots([c.n, c.s, c.c, c.a, c.j, c.sj].filter(Boolean).join(' ')),
+  num: sansZeros(plat(c.i)), chiffres: c.t ? '' : sansZeros(plat(c.i).replace(/^\D+/, '')), // promo SWSH277 : « swsh 277 » aussi
+  colles: [c.c, c.a].filter(Boolean).map(k => sansZeros(plat(k + c.i))), // svp156
+  complet: sansZeros(plat(c.i + '/' + (c.t || ''))),
+}).get(c);
+
+// Chaque mot doit être le début d'un mot (nom, extension, code) ou le numéro de la carte (6, 006, 006/165, TG12)
+function chercher(cartes, q) {
+  const cherches = mots(saisie(q));
+  if (!cherches.length) return [];
+  const score = c => indexer(c).nom.startsWith(cherches[0]) ? 0 : 1;
+  return cartes.filter(c => {
+    const x = indexer(c);
+    return cherches.every(m => x.num === sansZeros(m) || x.chiffres === sansZeros(m) || x.colles.includes(sansZeros(m)) || (m.includes('/') ? x.complet === sansZeros(m) : x.mots.some(t => /^\d+$/.test(m) ? t === m : t.startsWith(m))));
+  }).sort((a, b) => score(a) - score(b) || (indexer(a).nom < indexer(b).nom ? -1 : indexer(a).nom > indexer(b).nom ? 1 : 0));
+}
+
+const CATALOGUE = [...CATALOGUE_EN, ...CATALOGUE_JA];const CARTES = deplier(CATALOGUE);
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
+let carte = null, photos = [], flux = null, variante = '', etat = '', occupe = false;
+let modifiee = null, place = null; // carte de la liste en cours de correction ; emplacement de la photo retirée, à refaire
+let fiche = null, attente = null, manuel = false; // fiche TCGdex de la carte ouverte, sa promesse, prix changé à la main
+let taux = +(localStorage.getItem('taux') ?? 100); // prix de départ en % de la cote
+let langue = localStorage.getItem('langue-us'); if (!LANGUES[langue]) langue = Object.keys(LANGUES)[0];
+
+// Comptes, partagés par l'app (inliné dans index.html) et admin.html. US vient de core.js. Clé publique par nature : les droits sont contrôlés par la base (comptes.sql)
+const SUPABASE = 'https://kgxxqzmpqseaukqybikt.supabase.co', CLE_PUBLIQUE = 'sb_publishable_MCrPiyRtaoLVGOaCpLfQWQ_2EeBnpuU';
+let session = JSON.parse(localStorage.getItem('session')); // { id, nom, jeton, relance, fin, livraison, marche ('us' : app américaine), premium }
+if (session && !session.nom) session.fin = 0; // connexion d'avant l'ajout du nom : le renouvellement le rapporte
+function garder(s) {
+  session = s;
+  if (s) localStorage.setItem('session', JSON.stringify(s)); else localStorage.removeItem('session');
+  document.body.classList.toggle('dehors', !s);
+}
+garder(session);
+
+async function ouvrirSession(type, corps) {
+  const r = await fetch(`${SUPABASE}/auth/v1/token?grant_type=${type}`, { method: 'POST', headers: { apikey: CLE_PUBLIQUE, 'content-type': 'application/json' }, body: JSON.stringify(corps) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 429) throw new Error(US ? 'too many attempts, wait a few minutes' : 'trop d’essais, attends quelques minutes');
+  if (r.status >= 500) throw new Error((US ? 'server unavailable (' : 'serveur indisponible (') + r.status + ')');
+  if (!r.ok) { // refus net : mauvais mot de passe, accès coupé ou session expirée
+    garder(null);
+    throw new Error(j.error_code === 'user_banned' ? US ? 'this access has been suspended' : 'cet accès a été coupé' : type === 'password' ? US ? 'wrong username or password' : 'identifiant ou mot de passe incorrect' : US ? 'please log in again' : 'reconnecte-toi');
+  }
+  garder({ id: j.user.id, nom: j.user.email.split('@')[0], jeton: j.access_token, relance: j.refresh_token, fin: Date.now() + j.expires_in * 1000, livraison: j.user.app_metadata.livraison, marche: j.user.app_metadata.marche, premium: !!(j.user.app_metadata.premium || j.user.app_metadata.admin) });
+}
+const connecter = (identifiant, mdp) => ouvrirSession('password', { email: identifiant.trim().toLowerCase() + '@testeur.invalid', password: mdp.trim() });
+
+// Le jeton dure 1 h. Un seul renouvellement à la fois : face et dos partent ensemble
+let renouvellement = null;
+async function jeton() {
+  if (!session) throw new Error(US ? 'please log in again' : 'reconnecte-toi');
+  if (Date.now() > session.fin - 60000) await (renouvellement ??= ouvrirSession('refresh_token', { refresh_token: session.relance }).finally(() => { renouvellement = null; }));
+  return session.jeton;
+}
+
+// Tables et fonctions de la base : base('GET', 'retours?select=*'). Une modification rend les lignes touchées
+async function base(methode, chemin, corps) {
+  const r = await fetch(`${SUPABASE}/rest/v1/${chemin}`, { method: methode, headers: { apikey: CLE_PUBLIQUE, authorization: 'Bearer ' + await jeton(), 'content-type': 'application/json', ...(methode === 'PATCH' && { prefer: 'return=representation' }) }, body: corps && JSON.stringify(corps), signal: AbortSignal.timeout(30000) });
+  const t = await r.text(), j = t ? JSON.parse(t) : null;
+  if (!r.ok) throw Object.assign(new Error(j?.message || (US ? 'server unavailable (' : 'serveur indisponible (') + r.status + ')'), { code: j?.code });
+  return j;
+}
+
+// La liste de cartes, gardée sur le téléphone puis sauvegardée en ligne (table lots de comptes.sql). Inliné dans index.html, testé par build.js.
+// Règle : en cas de doute entre deux téléphones, on garde les cartes des deux. shortcut: une carte supprimée sur l'un peut donc revenir par l'autre
+const neuf = () => ({ id: crypto.randomUUID(), version: 0, modifs: 0 }); // version connue en ligne (0 : jamais envoyé), changements pas encore envoyés
+let liste = [], lot = neuf(), archives = []; // carte de la liste : { id, l: ligne CSV, c: carte, v: variante, etat: code Cardmarket ou vide, cote: € | null (aucune) | absente (pas lue), main: prix changé à la main }
+let quandListeChange = () => {}, quandSauvegarde = () => {}; // branchés par l'interface
+
+const ids = cartes => new Set(cartes.map(x => x.id));
+const absentes = (cartes, de) => { const connues = ids(de); return cartes.filter(x => !connues.has(x.id)); };
+
+// Une mémoire par compte : deux vendeurs peuvent partager un téléphone
+const stocker = () => localStorage.setItem('lots:' + session.id, JSON.stringify({ liste, lot, archives }));
+function charger() {
+  if (!session) return;
+  const memoire = JSON.parse(localStorage.getItem('lots:' + session.id));
+  if (memoire) ({ liste, lot, archives } = memoire);
+  else { // liste d'avant la sauvegarde en ligne ; « liste » appartient à l'ancienne app (même adresse github.io), on n'y écrit jamais
+    liste = JSON.parse(localStorage.getItem('cartes') || localStorage.getItem('liste') || '[]').map(x => ({ id: crypto.randomUUID(), ...reprendre(x) }));
+    lot = neuf(); archives = [];
+    if (liste.length) lot.modifs = 1;
+    stocker(); localStorage.setItem('cartes', '[]');
+  }
+  quandListeChange();
+}
+
+let minuteur;
+function enregistrer() {
+  lot.modifs++; stocker(); quandSauvegarde();
+  clearTimeout(minuteur); minuteur = setTimeout(synchroniser, 1500);
+}
+
+// Range les cartes exportées dans un lot à part ; celles ajoutées entre-temps restent dans la liste
+function archiver(cartes, nom) {
+  archives.push({ id: lot.id, version: lot.version, nom, cartes, exporte: new Date().toISOString() });
+  liste = absentes(liste, cartes); lot = neuf();
+  enregistrer(); quandListeChange();
+}
+
+// Faux si un autre téléphone a écrit entre-temps
+async function ecrire(l, cartes, nom = '', exporte = null) {
+  const corps = { nom, cartes, exporte, version: l.version + 1 };
+  if (l.version) return (await base('PATCH', `lots?id=eq.${l.id}&version=eq.${l.version}&select=id`, corps)).length > 0;
+  try { await base('POST', 'lots', { id: l.id, ...corps }); return true; } catch (e) { if (e.code === '23505') return false; throw e; }
+}
+
+// Reprend la liste en ligne, en gardant ce que ce téléphone n'a pas encore envoyé
+async function tirer() {
+  const [enLigne] = await base('GET', 'lots?exporte=is.null');
+  if (enLigne ? enLigne.id === lot.id && enLigne.version === lot.version : !lot.version) return;
+  const [ancien] = lot.version && enLigne?.id !== lot.id ? await base('GET', `lots?id=eq.${lot.id}`) : [];
+  if (archives.length) return; // exporté ici pendant la lecture : la réponse est périmée
+  const miennes = absentes(liste, ancien?.exporte ? ancien.cartes : []); // sans celles exportées depuis un autre téléphone
+  liste = !enLigne ? miennes : lot.modifs ? [...absentes(enLigne.cartes, miennes), ...miennes] : enLigne.cartes;
+  lot = enLigne ? { id: enLigne.id, version: enLigne.version, modifs: lot.modifs } : { ...neuf(), modifs: miennes.length };
+  stocker(); quandListeChange();
+}
+
+async function envoyerArchive(a) {
+  if (await ecrire(a, a.cartes, a.nom, a.exporte)) return;
+  const [enLigne] = await base('GET', `lots?id=eq.${a.id}`);
+  if (enLigne?.exporte && !absentes(a.cartes, enLigne.cartes).length) return; // déjà rangé : réponse perdue, ou même export depuis un autre téléphone
+  if (enLigne && !enLigne.exporte) { // des cartes ajoutées sur un autre téléphone : elles restent dans la liste
+    const plus = absentes(absentes(enLigne.cartes, a.cartes), liste);
+    if (plus.length) { liste = [...plus, ...liste]; lot.modifs++; quandListeChange(); }
+    a.version = enLigne.version;
+  } else { a.id = crypto.randomUUID(); a.version = 0; }
+  stocker();
+  if (!await ecrire(a, a.cartes, a.nom, a.exporte)) throw new Error('liste modifiée en même temps sur un autre téléphone');
+}
+
+let enCours = false;
+async function synchroniser() {
+  if (!session || enCours) return;
+  enCours = true; clearTimeout(minuteur);
+  let echec = null;
+  try {
+    while (archives.length) { await envoyerArchive(archives[0]); archives.shift(); stocker(); }
+    if (!lot.modifs) await tirer();
+    for (let n = 0; lot.modifs && n < 3; n++) {
+      const l = lot, envoyees = l.modifs;
+      if (!await ecrire(l, liste)) await tirer();
+      else if (l === lot) { l.version++; l.modifs -= envoyees; stocker(); }
+      else archives.filter(a => a.id === l.id).forEach(a => { a.version = l.version + 1; }); // exporté pendant l'envoi
+    }
+  } catch (e) { echec = e; }
+  enCours = false;
+  if (session && (lot.modifs || archives.length)) minuteur = setTimeout(synchroniser, echec ? 30000 : 1500);
+  quandSauvegarde(echec);
+}
+
+// Reconnaît une carte en comparant les contours de la photo aux empreintes du catalogue (empreintes.bin, écrit par empreintes.py).
+// Tout se passe dans le téléphone : la photo n'est envoyée nulle part.
+const MARGE = 0.125; // autour du cadre : on essaie plusieurs découpes, la carte n'est jamais posée parfaitement
+const ZOOMS = [0.9, 0.97, 1.04, 1.11], DECALAGES = [-0.07, -0.035, 0, 0.035, 0.07];
+const VL = 64, VH = 88, CASE = 8, SENS = 8, CL = VL / CASE, CH = VH / CASE; // vignette 64 × 88, cases de 8 × 8, 8 directions de contour
+
+// Contenu du fichier : nombre de cartes, composantes k, contrôle du catalogue, moyenne, axes, échelles, puis k octets par carte dans l'ordre de cartes.js
+function lireEmpreintes(tampon) {
+  const [n, k, controle] = new Uint32Array(tampon, 0, 3), d = CL * CH * SENS;
+  const f = new Float32Array(tampon, 12, d + k * d + k), codes = new Int8Array(tampon, 12 + f.byteLength, n * k), echelles = f.subarray(d + k * d);
+  const normes = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < k; j++) s += (codes[i * k + j] * echelles[j]) ** 2; normes[i] = Math.sqrt(s); } // 0 : carte sans image
+  return { n, k, controle, moyenne: f.subarray(0, d), axes: f.subarray(d, d + k * d), echelles, codes, normes };
+}
+
+// Change dès que l'ordre des cartes change : les empreintes sont alors à refaire
+const controler = cartes => cartes.reduce((s, c) => [...`${c.l}${c.c}-${c.i};`].reduce((s, x) => Math.imul(s, 31) + x.codePointAt(0) >>> 0, s), 7);
+
+// Force des contours par case et par direction. Chaque case est comparée à ses voisines : un reflet ne gâche que sa zone. Même calcul que contours() dans empreintes.py
+function contours(gris) {
+  const v = new Float32Array(CL * CH * SENS), energie = new Float32Array(CL * CH);
+  for (let y = 0; y < VH; y++) for (let x = 0; x < VL; x++) {
+    const o = y * VL + x, gx = x && x < VL - 1 ? gris[o + 1] - gris[o - 1] : 0, gy = y && y < VH - 1 ? gris[o + VL] - gris[o - VL] : 0;
+    const force = Math.hypot(gx, gy), a = (Math.atan2(gy, gx) / (2 * Math.PI) + 1) * SENS % SENS, bas = Math.floor(a), k = ((y / CASE | 0) * CL + (x / CASE | 0)) * SENS;
+    v[k + bas % SENS] += force * (1 - a + bas); v[k + (bas + 1) % SENS] += force * (a - bas);
+  }
+  for (let i = 0; i < v.length; i++) energie[i / SENS | 0] += v[i] ** 2;
+  const borne = (i, n) => Math.min(n - 1, Math.max(0, i));
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CL; x++) {
+    let e = 0;
+    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) e += energie[borne(y + j, CH) * CL + borne(x + i, CL)];
+    const r = Math.sqrt(e / 9) + 20;
+    for (let s = 0, k = (y * CL + x) * SENS; s < SENS; s++, k++) v[k] = Math.sqrt(v[k] / r);
+  }
+  const t = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) + 1e-6;
+  return v.map(x => x / t);
+}
+
+// Partie de la vidéo sous le cadre, marge comprise. La vidéo est agrandie pour remplir l'écran (object-fit: cover)
+function cadrer(video, cadre) {
+  const V = video.getBoundingClientRect(), c = cadre.getBoundingClientRect(), k = Math.max(V.width / video.videoWidth, V.height / video.videoHeight), l = c.width * (1 + 2 * MARGE) / k, h = c.height * (1 + 2 * MARGE) / k;
+  return { x: video.videoWidth / 2 + (c.x + c.width / 2 - V.x - V.width / 2) / k - l / 2, y: video.videoHeight / 2 + (c.y + c.height / 2 - V.y - V.height / 2) / k - h / 2, l, h };
+}
+
+// pixels : RGBA de L × H, cadre et marge compris. Rend les cartes les plus proches, [ressemblance de 0 à 1, numéro dans le catalogue], parmi celles que garder(i) accepte
+function reconnaitre(E, pixels, L, H, garder, combien = 3) {
+  // Sommes cumulées : la moyenne d'un rectangle se lit en 4 accès, quelle que soit sa taille
+  const p = L + 1, S = new Float64Array(p * (H + 1));
+  for (let y = 0; y < H; y++) for (let x = 0; x < L; x++) {
+    const o = (y + 1) * p + x + 1, i = (y * L + x) * 4;
+    S[o] = .299 * pixels[i] + .587 * pixels[i + 1] + .114 * pixels[i + 2] + S[o - 1] + S[o - p] - S[o - p - 1];
+  }
+  const l = L / (1 + 2 * MARGE), h = H / (1 + 2 * MARGE), { k, axes, moyenne } = E, d = moyenne.length, essais = [];
+  const bords = (centre, taille, n, max) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.max(0, centre - taille / 2), b = Math.min(max, centre + taille / 2); return Math.round(a + (b - a) * i / n); });
+  for (const z of ZOOMS) for (const dx of DECALAGES) for (const dy of DECALAGES) {
+    const X = bords(L / 2 + dx * l, l * z, VL, L), Y = bords(H / 2 + dy * h, h * z, VH, H), gris = new Float32Array(VL * VH);
+    for (let y = 0, o = 0; y < VH; y++) for (let x = 0; x < VL; x++, o++) {
+      const a = X[x], b = X[x + 1], t = Y[y] * p, u = Y[y + 1] * p;
+      gris[o] = (S[u + b] - S[u + a] - S[t + b] + S[t + a]) / ((b - a) * (Y[y + 1] - Y[y]));
+    }
+    const v = contours(gris), q = new Float32Array(k);
+    for (let j = 0; j < k; j++) { let s = 0; for (let i = 0; i < d; i++) s += (v[i] - moyenne[i]) * axes[j * d + i]; q[j] = s; }
+    const t = Math.sqrt(q.reduce((s, x) => s + x * x, 0)) + 1e-6;
+    essais.push(q.map((x, j) => x / t * E.echelles[j]));
+  }
+  const notes = [];
+  for (let i = 0; i < E.n; i++) {
+    if (!E.normes[i] || !garder(i)) continue;
+    let mieux = -Infinity;
+    for (const q of essais) { let s = 0; for (let j = 0, o = i * k; j < k; j++) s += q[j] * E.codes[o + j]; if (s > mieux) mieux = s; }
+    notes.push([mieux / E.normes[i], i]);
+  }
+  return notes.sort((a, b) => b[0] - a[0]).slice(0, combien);
+}
+
+// Chargé comme « worker » par beta.html : le calcul ne bloque pas l'écran. images : plusieurs cadrages d'une même photo ; de, a : cartes de la langue choisie
+if (typeof importScripts === 'function') {
+  const fichiers = {}; // un par langue ou paire de langues, gardé une fois lu
+  onmessage = async ({ data: { tour, empreintes, images, de, a } }) => {
+    try {
+      const E = await (fichiers[empreintes] ??= fetch(empreintes).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(lireEmpreintes));
+      if (!images) return;
+      const notes = new Map();
+      for (const x of images) for (const [n, i] of reconnaitre(E, x, 320, 440, i => i >= de && i < a)) notes.set(i, Math.max(n, notes.get(i) || 0));
+      postMessage({ tour, trouvees: [...notes].map(([i, n]) => [n, i]).sort((x, y) => y[0] - x[0]).slice(0, 3) });
+    } catch (e) { delete fichiers[empreintes]; if (images) postMessage({ tour, erreur: e.message }); }
+  };
+}
+
+const PREMIUM = true; // beta.html : la même app, qui avec la reconnaissance par photo
+let ouverte = false, scan = false; // fiche affichée ; en train de reconnaître une carte
+let propositions = null, rang, gardees = null; // cartes ressemblantes (null : recherche en cours) ; place de la bonne parmi elles, 0 si cherchée à la main ; photos en attente de leur carte
+// Le pays du compte, choisi dans admin.html, décide de l'app : jamais des euros et des dollars dans une même liste
+const ailleurs = () => { const oui = !!session && (session.marche === 'us') !== US; if (oui) location.replace(session.marche === 'us' ? PREMIUM ? 'us-beta' : 'us' : PREMIUM ? 'beta' : './'); return oui; };
+$('connexion-form').onsubmit = async e => {
+  e.preventDefault();
+  const b = $('connecter');
+  occuper(b, 'Logging in…', true);
+  try {
+    await connecter($('identifiant').value, $('mdp').value);
+    $('mdp').value = ''; taire(); if (ailleurs()) return; ouverture(); charger(); synchroniser(); if (PREMIUM) demarrer();
+  } catch (err) { rater('Could not log in: ' + err.message + '.'); animer($('connexion-form'), [0, -7, 6, -4, 2, 0].map(x => ({ translate: x + 'px' })), 360, 'linear'); }
+  occuper(b, 'Log in', false);
+};
+
+// Suivi de la bêta, lu dans admin.html : ne doit jamais gêner le vendeur, donc sans attente ni message d'erreur
+const noter = (quoi, detail) => { if (session) base('POST', 'evenements', { quoi, detail: detail && String(detail).slice(0, 300) }).catch(() => {}); };
+let derniere = 0;
+function ouverture() { if (session && Date.now() - derniere > 1800000) { derniere = Date.now(); noter('ouverture'); } } // revenir après 30 min compte comme une nouvelle visite
+ouverture();
+document.addEventListener('visibilitychange', () => document.hidden || ouverture());
+
+// Script Google (serveur.gs) qui envoie le mail
+const SERVEUR = 'https://script.google.com/macros/s/AKfycbxwlJ3m4_Rc0c-g-QWAb27wB8ZVny4GL0JY4YbSEMmHilylt9YDV1rYKzQXe5Hh-AeW/exec';
+async function serveur(corps) {
+  if (!SERVEUR) throw new Error('the app server is not connected yet');
+  const r = await fetch(SERVEUR, { method: 'POST', body: JSON.stringify(corps) }); // texte simple : pas de requête préalable, que Google refuse
+  if (!r.ok) throw new Error('server unavailable (' + r.status + ')');
+  const j = await r.json();
+  if (j.erreur) throw new Error(j.erreur);
+  return j;
+}
+
+const PAYS = 'en-US', SIGNE = '$';
+const euros = n => n.toLocaleString(PAYS, { style: 'currency', currency: 'USD', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
+
+/* --- Gestes et animations --- */
+const ICONES = { ok: 'M5 12.5l4.5 4.5L19 7.5', alerte: 'M12 7v6M12 17v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', croix: 'M6 6l12 12M18 6 6 18', corbeille: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3' };
+function icone(nom, classe = '') {
+  const e = el('span'); e.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" class="${classe}"><path d="${ICONES[nom]}"/></svg>`;
+  return e.firstChild;
+}
+document.addEventListener('touchstart', () => {}, { passive: true }); // sans lui, l'iPhone n'applique pas :active aux boutons
+const calme = matchMedia('(prefers-reduced-motion: reduce)');
+const animer = (e, etapes, ms, easing = 'cubic-bezier(.32, .72, 0, 1)', fill = 'none') => calme.matches || document.hidden ? Promise.resolve() : e.animate(etapes, { duration: ms, easing, fill }).finished.catch(() => {});
+const sursaut = e => animer(e, [{ scale: 1 }, { scale: 1.18, offset: .35 }, { scale: 1 }], 380);
+const vibrer = ms => navigator.vibrate?.(ms); // Android seulement : Safari ne le permet pas
+
+// Message en haut de l'écran. ms = 0 : reste jusqu'au prochain taire(). action : [texte, fonction], pour annuler
+let finMessage;
+const taire = () => $('msg').classList.remove('vu');
+function dire(texte, ms = 3000, { signe, action } = {}) {
+  clearTimeout(finMessage);
+  $('msg').replaceChildren(...signe ? [icone(signe, signe)] : [], el('span', { textContent: texte }), ...action ? [el('button', { textContent: action[0], onclick: () => { taire(); action[1](); } })] : []);
+  $('msg').classList.add('vu');
+  if (ms) finMessage = setTimeout(taire, ms);
+}
+const rater = (texte, ms = 5000) => dire(texte, ms, { signe: 'alerte' });
+const occuper = (b, texte, oui) => { b.disabled = oui; b.ariaBusy = oui ? 'true' : null; b.textContent = texte; };
+const enFondu = src => { const i = el('img', { className: 'fondu', src, alt: '', onload: () => i.classList.add('la'), onerror: () => i.classList.add('la') }); return i; };
+
+// Feuilles (dialog) : redescendent avant de se fermer
+async function replier(d) {
+  if (!d.open) return;
+  d.classList.add('sort');
+  await animer(d, [{}, { transform: 'translateY(100%)' }], 220, 'cubic-bezier(.4, 0, 1, 1)', 'forwards');
+  d.close(); d.classList.remove('sort'); d.getAnimations().forEach(a => a.cancel());
+}
+for (const d of document.querySelectorAll('dialog')) {
+  d.onclick = e => { if (e.target === d) replier(d); }; // toucher à côté ferme
+  d.oncancel = e => { e.preventDefault(); replier(d); };
+  d.querySelector('.croix')?.addEventListener('click', () => replier(d));
+}
+for (const b of document.querySelectorAll('.aide')) b.onclick = () => $('aide').showModal();
+$('aide-retour').onclick = () => { replier($('aide')); if (ongletActif !== 'retours') onglet('retours'); };
+if (!PREMIUM) document.querySelector('#nouveautes .premium')?.remove();
+if (PREMIUM) $('aide-comment').textContent = 'Photograph the front then the back: the app identifies the card, you confirm. If it gets it wrong, tap “Search”, your photos are kept. When you’re done, export the CSV and import it into Whatnot from a computer. The email shows you where to click.';
+function demander(titre, texte, oui) {
+  $('accord-titre').textContent = titre; $('accord-texte').textContent = texte; $('accord-oui').textContent = oui; $('accord').showModal();
+  return new Promise(ok => {
+    $('accord-oui').onclick = () => { ok(true); replier($('accord')); };
+    $('accord-non').onclick = () => replier($('accord'));
+    $('accord').onclose = () => ok(false);
+  });
+}
+visualViewport?.addEventListener('resize', () => document.documentElement.style.setProperty('--clavier', Math.max(0, innerHeight - visualViewport.height) + 'px'));
+
+// Pastille des choix : glisse quand on choisit, se place sans bouger quand l'écran apparaît
+for (const s of document.querySelectorAll('.segments')) {
+  const placer = duree => { const b = s.querySelector('[aria-pressed="true"]'); if (b?.offsetWidth) for (const [k, v] of [['--d', duree], ['--x', b.offsetLeft + 'px'], ['--l', b.offsetWidth + 'px']]) s.style.setProperty(k, v); };
+  let touche = false;
+  s.addEventListener('click', () => { touche = true; setTimeout(() => { touche = false; }); }, true);
+  new MutationObserver(() => placer(touche ? '.32s' : '0s')).observe(s, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+  new ResizeObserver(() => placer('0s')).observe(s);
+}
+
+// Champ prix avec − et +, utilisé dans la fiche et dans la liste
+function champPrix(valeur, change) {
+  const i = el('input', { type: 'number', min: 1, step: 1, inputMode: 'numeric', value: valeur, ariaLabel: 'Starting price in dollars' });
+  i.onfocus = () => i.select();
+  i.oninput = () => { if (+i.value >= 1) change(+i.value); };
+  const pas = d => { i.value = Math.max(1, Math.round(+i.value || 1) + d); change(+i.value); vibrer(5); };
+  // Garder le doigt posé fait défiler le prix, de plus en plus vite
+  const bouton = (textContent, ariaLabel, d) => {
+    let minuteur, tours = 0;
+    const suite = () => { if (!b.isConnected) return; pas(++tours > 12 ? d * 5 : d); minuteur = setTimeout(suite, 90); }, stop = () => clearTimeout(minuteur);
+    const b = el('button', { type: 'button', textContent, ariaLabel, onpointerdown: () => { tours = 0; stop(); minuteur = setTimeout(suite, 420); }, onpointerup: stop, onpointerleave: stop, onpointercancel: stop, oncontextmenu: e => e.preventDefault(), onclick: () => { if (!tours) pas(d); tours = 0; } });
+    return b;
+  };
+  return [bouton('−', 'Lower by $1', -1), ...US ? [el('span', { textContent: SIGNE }), i] : [i, el('span', { textContent: SIGNE })], bouton('+', 'Raise by $1', 1)];
+}
+
+// Fiche TCGdex (cote du jour) ; {} si la carte n'y est pas. Sans prix américain chez TCGdex : celui de TCGplayer, relu chaque nuit
+const lire = url => fetch(url, { signal: AbortSignal.timeout(8000) }).then(r => {
+  if (r.status === 404) return {};
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+});
+const tcg = c => c.u || US && c.l === 'ja', lireTcg = c => lire(US ? 'cotes-us.json' : 'cotes.json').then(cotes => ficheTcg(c, cotes));
+const lireFiche = c => c.m ? Promise.resolve({}) : tcg(c) ? lireTcg(c) : lire(urlFiche(c)).then(f => US && !['', 'ed1', 'rev'].some(v => lireCote(f, v)) ? lireTcg(c) : f);
+const nomCote = c => US ? 'Market' : c.u ? 'Prix US' : 'Cote'; // Prix US : TCGplayer, quand la carte n'est pas chez TCGdex
+
+/* --- Onglets --- */
+const hauteurs = {}; // chaque onglet retrouve l'endroit où on l'a laissé
+let ongletActif;
+function onglet(nom) {
+  if (nom === ongletActif) return scrollTo({ top: 0, behavior: 'smooth' });
+  hauteurs[ongletActif] = scrollY; ongletActif = nom;
+  for (const v of ['ajout', 'liste', 'retours']) { $('vue-' + v).hidden = v !== nom; $('onglet-' + v).ariaCurrent = v === nom ? 'page' : null; }
+  scrollTo(0, hauteurs[nom] || 0);
+  if (nom === 'liste') { completerCotes(); mesLots(); }
+  if (nom === 'retours') mesRetours();
+}
+for (const v of ['ajout', 'liste', 'retours']) $('onglet-' + v).onclick = () => onglet(v);
+$('commencer').onclick = () => $('onglet-ajout').click();
+
+/* --- Retours --- */
+let genre = 'probleme';
+for (const b of $('genre').children) b.onclick = () => {
+  genre = b.dataset.g;
+  for (const x of $('genre').children) x.setAttribute('aria-pressed', x === b);
+  $('texte').placeholder = genre === 'idee' ? 'What would save you time?' : 'What happened?';
+};
+async function mesRetours() {
+  let retours;
+  try { retours = await base('GET', `retours?qui=eq.${session.id}&order=quand.desc`); } catch (e) { return rater('Feedback not loaded: ' + e.message); }
+  $('titre-retours').hidden = !retours.length;
+  $('mes-retours').replaceChildren(...retours.map(x => el('li', {}, el('p', { textContent: x.texte }),
+    el('span', { className: 'petit etat' + (x.traite ? ' fait' : '') }, ...x.traite ? [icone('ok', 'ico'), 'Done'] : ['Received']),
+    el('span', { className: 'petit doux', textContent: ', ' + new Date(x.quand).toLocaleDateString(PAYS, { day: 'numeric', month: 'long' }) }))));
+}
+$('retour').onsubmit = async e => {
+  e.preventDefault();
+  const texte = $('texte').value.trim(), b = $('envoyer-retour');
+  if (!texte) return;
+  occuper(b, 'Sending…', true);
+  try {
+    await base('POST', 'retours', { genre, texte, contexte: `${liste.length} carte(s) en liste · ${innerWidth}×${innerHeight} · ${navigator.userAgent}`.slice(0, 300) });
+    $('texte').value = ''; dire('Thanks, got it.', 3000, { signe: 'ok' }); mesRetours();
+  } catch (err) { rater('Feedback not sent: ' + err.message); } // le texte reste dans le champ
+  occuper(b, 'Send', false);
+};
+
+/* --- Recherche --- */
+const MAX = 60, EXEMPLES = { fr: [['base3', '5'], ['sv03.5', '006'], ['sv03.5', '025']], en: [['base3', '5'], ['sv03.5', '006'], ['sv03.5', '025']], ja: [['SV2a', '025'], ['SV2a', '006'], ['SV4a', '331']] }; // cartes en éventail à l'accueil
+let parLangue = [], anglaises = US, prete = Promise.resolve(); // anglaises : dans CARTES. prete : cartes de la langue choisie chargées
+// Les cartes anglaises ne sont chargées dans l'app française que si on les demande, pour ne pas l'alourdir
+const chargerAnglaises = () => anglaises || new Promise((ok, ko) => document.head.append(el('script', { src: 'cartes-en.js?v=f1f84e3b', onload: ok, onerror: () => ko(new Error()) }))).then(() => {
+  if (anglaises) return;
+  anglaises = true; CATALOGUE.push(...CATALOGUE_EN); for (const c of deplier(CATALOGUE_EN)) CARTES.push(c);
+});
+const choisirLangue = l => prete = changerLangue(l);
+async function changerLangue(l) {
+  langue = l; localStorage.setItem('langue-us', l);
+  for (const b of document.querySelectorAll('[data-l]')) b.setAttribute('aria-pressed', b.dataset.l === l);
+  if (l === 'en' && !anglaises) {
+    parLangue = []; dire('Loading English cards…', 0); $('res').replaceChildren();
+    try { await chargerAnglaises(); } catch { if (langue === l) choisirLangue('fr'); return rater('English cards not loaded. Check your connection.'); }
+    if (langue !== l) return; // on a changé d'avis entre-temps
+    taire();
+  }
+  parLangue = CARTES.filter(c => c.l === l);
+  if (PREMIUM) ouvrier.postMessage({ empreintes: EMPREINTES[l][0] }); // chargées d'avance : prêtes à la première photo
+  $('extensions').replaceChildren(...CATALOGUE.filter(s => s.l === l).map(s => el('option', { value: s.s })));
+  const vedettes = EXEMPLES[l].map(([c, i]) => parLangue.find(x => x.c === c && x.i === i));
+  for (const e of document.querySelectorAll('.eventail')) e.replaceChildren(...vedettes.map(c => el('button', { type: 'button', tabIndex: e.id ? 0 : -1, ariaLabel: 'Search for ' + c.n, onclick: () => { if (e.id) { $('q').value = `${c.n} ${numero(c)}`; afficher(); scrollTo(0, 0); } } }, enFondu(c.img))));
+  afficher();
+}
+for (const b of document.querySelectorAll('[data-l]')) b.onclick = async () => { await choisirLangue(b.dataset.l); if (scan && recto && langue === b.dataset.l) identifier(recto); };
+
+const vignettesTrouvees = new WeakMap(); // une carte déjà affichée n'est pas redessinée à chaque lettre tapée
+function afficher() {
+  const trouvees = chercher(parLangue, $('q').value);
+  $('res').replaceChildren(...trouvees.slice(0, MAX).map(c => {
+    if (vignettesTrouvees.has(c)) return vignettesTrouvees.get(c);
+    const b = el('button', { className: 'choix', onclick: () => ouvrir(c) });
+    const v = c.img ? el('span', { className: 'visuel' + (c.h ? ' holo' : '') }, Object.assign(enFondu(c.img), { loading: 'lazy' })) : el('span', { className: 'visuel sans', textContent: 'No image' });
+    if (c.h) v.append(el('em', { textContent: 'Holo' }));
+    b.append(v, el('b', { textContent: c.n }), el('span', { className: 'num', textContent: numero(c) }), el('span', { textContent: c.s + (c.j ? ', ' + c.j : '') }));
+    const li = el('li', {}, b); vignettesTrouvees.set(c, li);
+    return li;
+  }));
+  $('plus').textContent = trouvees.length ? 'There are more results: add the set or the number, like 006/165.' : 'No card found. Try the name alone, or the number like 006/165.';
+  $('plus').hidden = !$('q').value.trim() || trouvees.length > 0 && trouvees.length <= MAX;
+  $('scanner').hidden = !PREMIUM || !!$('q').value.trim() || !!gardees;
+  $('gardees').hidden = !gardees;
+  $('accueil').hidden = !!gardees || !!$('q').value.trim(); $('question').hidden = !!$('q').value.trim();
+  $('absente').hidden = !$('q').value.trim();
+  $('saisie').hidden = true;
+}
+$('q').oninput = () => { afficher(); if (scrollY) scrollTo(0, 0); };
+$('effacer').onclick = () => { $('q').value = ''; afficher(); $('q').focus(); };
+$('absente').onclick = () => { $('absente').hidden = true; $('saisie').hidden = false; $('s-nom').focus(); };
+$('saisie').onsubmit = e => {
+  e.preventDefault();
+  ouvrir(carteManuelle(langue, $('s-nom').value, $('s-set').value, $('s-num').value));
+  $('s-nom').value = $('s-num').value = ''; // l’extension reste : on saisit souvent plusieurs cartes de la même
+};
+$('q').onkeydown = e => { if (e.key === 'Enter') $('res').querySelector('.choix')?.click(); };
+
+/* --- Reconnaissance (beta.html) --- */
+const SUR = .06; // écart de ressemblance avec la 2e carte à partir duquel la 1re est presque toujours la bonne
+const ouvrier = PREMIUM ? new Worker('reconnaissance.js?v=949b5fdd') : null, EMPREINTES = {"ja":["empreintes.bin?v=989b5886",20233,40133],"en":["empreintes-en.bin?v=d18444bf",0,21439]}; // langue : [fichier, première carte, fin]. ouvrier : reconnaissance.js, hors de l'écran
+let recto = null, tour = 0; // cadrages de la face, pour recommencer si on change de langue
+
+async function demarrer() {
+  if (!session) return;
+  if (!session.premium) { session.fin = 0; await jeton().catch(() => {}); } // le droit vient peut-être d'être donné
+  document.body.classList.toggle('reserve', !!session && !session.premium);
+}
+function scanner() {
+  scan = true; carte = modifiee = place = fiche = recto = gardees = null; photos = []; propositions = null; etat = ''; manuel = false; tour++; $('ajouter').textContent = 'Add';
+  montrer(); vignettes();
+}
+$('scanner').onclick = scanner;
+$('vers-liste').onclick = () => { onglet('liste'); history.back(); };
+function mettreDeCote(p) {
+  gardees = p;
+  $('gardees').replaceChildren(...p.map(x => el('img', { src: x.apercu, alt: '' })), el('span', { textContent: 'Search for the card in these photos' }), el('button', { className: 'leger', textContent: 'Retake', onclick: scanner }));
+  afficher();
+}
+$('chercher').onclick = () => { // les photos sont gardées, la recherche est celle de l'app classique
+  $('q').value = ''; mettreDeCote(photos); onglet('ajout'); $('q').focus(); history.back();
+};
+
+function identifier(images) {
+  recto = images; propositions = carte = null;
+  const [empreintes, de, a] = EMPREINTES[langue];
+  ouvrier.postMessage({ tour: ++tour, empreintes, images, de, a });
+  proposer();
+}
+if (PREMIUM) ouvrier.onmessage = async ({ data }) => {
+  await prete;
+  if (data.tour !== tour || !scan) return;
+  if (data.erreur) { noter('erreur', 'reconnaissance : ' + data.erreur); rater('Could not identify the card: ' + data.erreur + '. You can search for it instead.'); }
+  const t = data.trouvees || [];
+  propositions = t.map(x => parLangue[x[1] - EMPREINTES[langue][1]]); propositions.sur = t.length > 1 && t[0][0] - t[1][0] >= SUR;
+  if (propositions.sur) choisir(propositions[0]);
+  proposer();
+};
+function proposer() {
+  $('propositions').replaceChildren(el('h2', { textContent: !propositions ? 'Identifying…' : !propositions.length ? 'Card not recognized' : propositions.sur ? 'Is this the one?' : 'Which one is it?' }),
+    el('ul', { className: propositions?.sur ? '' : 'doute' }, ...(propositions || [0, 0, 0]).map(c => el('li', {}, !c ? el('span', { className: 'lecture' })
+      : el('button', { carte: c, onclick: () => choisir(c) }, el('i', {}, ...c.img ? [enFondu(c.img)] : []), el('b', { textContent: c.n }), el('span', { textContent: `${numero(c)}, ${c.s}` }))))));
+  titrer();
+}
+
+// Images 320 × 440 comparées aux empreintes. Une photo importée n'a pas été prise dans le cadre : on essaie trois tailles de carte
+const vues = (source, zones) => zones.map(({ x, y, l, h }) => {
+  const t = el('canvas', { width: 320, height: 440 }).getContext('2d', { willReadFrequently: true });
+  t.fillRect(0, 0, 320, 440); t.drawImage(source, x, y, l, h, 0, 0, 320, 440);
+  return t.getImageData(0, 0, 320, 440).data;
+});
+const zonesImport = i => [1.2, 1, .8].map(k => { const h = Math.min(i.height, i.width * 88 / 63) * k, l = h * 63 / 88; return { x: (i.width - l) / 2, y: (i.height - h) / 2, l, h }; });
+
+/* --- Fiche et appareil photo --- */
+function titrer() {
+  if (scan) {
+    const pret = place === null && photos.length > 1;
+    $('fiche').classList.toggle('pret', pret);
+    (pret ? $('video').parentElement : document.querySelector('.actions')).append($('vignettes'));
+    if (!pret) document.querySelector('.actions').prepend($('vignettes'));
+    $('consigne').textContent = place === 0 || !photos.length ? 'Front, inside the frame' : carte ? carte.n + ': show the back' : 'Back, inside the frame';
+    for (const b of $('propositions').querySelectorAll('button')) b.setAttribute('aria-pressed', b.carte === carte);
+  }
+  $('ajouter').disabled = occupe || !carte;
+  if (!carte) { for (const x of ['versions', 'etats']) $(x).inert = true; $('cote').textContent = 'Tap the right card.'; $('prix-fiche').hidden = true; return; }
+  for (const x of ['versions', 'etats']) $(x).inert = false; $('prix-fiche').hidden = false;
+  $('titre').textContent = carte.n;
+  $('sous-titre').textContent = `${carte.s}, ${numero(carte)}`;
+  $('versions').hidden = !carte.e && !carte.v;
+  for (const b of $('versions').children) {
+    b.hidden = b.dataset.v === 'ed1' ? !carte.e : b.dataset.v === 'rev' && !carte.v;
+    b.setAttribute('aria-pressed', variante === b.dataset.v);
+  }
+  for (const b of $('etats').querySelectorAll('button')) b.setAttribute('aria-pressed', etat === b.textContent);
+  // fiche : null = en cours de lecture, 'erreur' = pas de réseau
+  const cote = fiche && fiche !== 'erreur' ? lireCote(fiche, variante) : modifiee?.v === variante ? modifiee.cote ?? null : null;
+  $('cote').replaceChildren(...!fiche ? [el('span', { className: 'lecture', textContent: 'Loading price…' })] : fiche === 'erreur' ? ['Price unavailable.', el('br'), 'It will be loaded in My list.']
+    : cote === null ? ['No market price.', el('br'), 'Set your starting price.'] : [nomCote(carte) + ' ', el('b', { textContent: euros(cote) }), el('br'), variante === 'ed1' && tcg(carte) ? 'not 1st Edition' : taux ? `starts at ${taux}% of market` : 'starts at $1']);
+  // Sans prix, une carte secrète ou une Édition 1 américaine est souvent très chère : le vendeur doit choisir
+  const risquee = (carte.u || US) && +carte.i > +carte.t || US && variante === 'ed1';
+  if (!manuel) poserPrix(cote !== null ? suggerer(cote, taux) : risquee ? '' : tarif(carte, variante));
+}
+const poserPrix = p => $('prix-fiche').replaceChildren(...champPrix(p, () => { manuel = true; }));
+
+// Carte de la fiche, et sa cote
+function choisir(c) {
+  carte = c; fiche = null;
+  if (!modifiee) { manuel = false; if (variante === 'rev' || !c.e) variante = ''; } // Édition 1 reste cochée d’une carte à l’autre
+  titrer();
+  attente = lireFiche(c).catch(() => 'erreur').then(f => { if (carte === c) { fiche = f; titrer(); if (!manuel) sursaut($('prix-fiche')); } });
+}
+
+function montrer() {
+  taire(); $('q').blur();
+  $('fiche').classList.toggle('scan', scan); if (!scan) { $('fiche').classList.remove('pret'); $('video').parentElement.append($('vignettes')); }
+  $('fiche').getAnimations().forEach(a => a.cancel()); $('fiche').inert = $('fiche').hidden = false;
+  if (!ouverte) history.pushState({ fiche: true }, ''); // le bouton retour ferme la fiche
+  ouverte = true; teinter();
+  camera();
+}
+
+function ouvrir(c, x = null) { // x : carte de la liste à corriger
+  const attendues = !x && gardees; // une correction ne prend pas les photos d'une autre carte
+  scan = false; modifiee = x; place = null; manuel = !!x?.main; rang = attendues ? 0 : undefined;
+  photos = attendues || (x?.l.slice(13).filter(Boolean) || []).map(url => ({ url, apercu: url, envoi: Promise.resolve() })); if (attendues) gardees = null;
+  $('ajouter').textContent = x ? 'Save' : 'Add';
+  etat = x?.etat || ''; // jamais repris de la carte précédente : mieux vaut aucun état qu’un faux
+  if (x) { variante = x.v; poserPrix(x.l[6]); }
+  choisir(c); vignettes();
+  montrer();
+  if (x && photos.length) dire('Tap a photo to retake it', 5000);
+}
+
+const teinter = () => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle($(ouverte ? 'fiche' : 'connexion')).getPropertyValue(ouverte ? '--fond' : '--barre-etat'); }; // barre d'état de l'iPhone
+const rhabiller = () => { habiller(); teinter(); };
+setInterval(rhabiller, 60000); document.addEventListener('visibilitychange', rhabiller);
+new ResizeObserver(([e]) => $('vue-ajout').style.setProperty('--haut', e.target.offsetHeight + 'px')).observe(document.querySelector('#vue-ajout .champ'));
+// Fermer sans ajouter garde la recherche : on s'est peut-être trompé de carte
+async function fermer() {
+  if (rang === 0 && !scan && !modifiee && photos.length) mettreDeCote(photos); // mauvaise carte dans la recherche : les photos restent
+  ouverte = scan = false; carte = modifiee = null; photos = []; $('fiche').inert = true;
+  taire(); teinter();
+  await animer($('fiche'), [{}, { transform: 'translateY(100%)' }], 260, 'cubic-bezier(.4, 0, .8, .6)', 'forwards');
+  if (!ouverte) { $('fiche').hidden = true; couper(); $('fiche').getAnimations().forEach(a => a.cancel()); }
+}
+onpopstate = fermer;
+$('fermer').onclick = () => history.back();
+$('etats').append(...Object.entries(ETATS).map(([code, nom]) => el('button', { className: 'etat-carte ' + code, textContent: code, title: nom, ariaLabel: nom, onclick: () => { etat = etat === code ? '' : code; titrer(); } })));
+for (const b of $('versions').children) b.onclick = () => { variante = b.dataset.v; titrer(); };
+
+async function camera() {
+  if (flux) return;
+  try {
+    const f = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 2560 }, height: { ideal: 1920 } } });
+    if (!ouverte || flux) return f.getTracks().forEach(t => t.stop()); // fermée entre-temps
+    $('video').srcObject = flux = f;
+  } catch {
+    if (ouverte) rater('Camera unavailable: the shutter button opens your phone’s camera.', 0);
+  }
+}
+function couper() { flux?.getTracks().forEach(t => t.stop()); flux = null; $('video').srcObject = null; }
+document.addEventListener('visibilitychange', () => { if (document.hidden) couper(); else if (ouverte) camera(); });
+
+// 1600 px max, pour la vitesse d'envoi
+function reduire(source, l, h, x = 0, y = 0) {
+  const k = Math.min(1, 1600 / Math.max(l, h));
+  const toile = el('canvas', { width: l * k, height: h * k });
+  toile.getContext('2d').drawImage(source, x, y, l, h, 0, 0, toile.width, toile.height);
+  return new Promise(ok => toile.toBlob(ok, 'image/jpeg', 0.85));
+}
+
+// shortcut: 1 Go gratuit partagé avec whatstock (environ 3 000 photos), effacer les anciennes ou changer d'hébergeur avant l'ouverture au public
+async function envoyer(blob) {
+  const cle = await jeton(), chemin = `photos/${session.id}/${crypto.randomUUID()}.jpg`;
+  const r = await fetch(`${SUPABASE}/storage/v1/object/${chemin}`, { method: 'POST', headers: { apikey: CLE_PUBLIQUE, authorization: 'Bearer ' + cle, 'content-type': 'image/jpeg' }, body: blob });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'server unavailable (' + r.status + ')');
+  return `${SUPABASE}/storage/v1/object/public/${chemin}`;
+}
+
+function lancer(p) {
+  p.echec = false;
+  p.envoi = p.blob.then(envoyer).then(url => { p.url = url; }, e => {
+    p.echec = true; noter('erreur', 'photo : ' + e.message);
+    if (photos.includes(p)) rater('Photo not sent: ' + e.message, 0);
+  }).then(vignettes);
+}
+
+// La place dans la liste est prise tout de suite : l'ordre de prise de vue est conservé
+function nouvellePhoto(blob, apercu) { // rend l'emplacement pris : 0 pour la face
+  if (photos.length >= 8) return dire('8 photos maximum');
+  const p = { blob, apercu }, i = place ?? photos.length;
+  if (!apercu) blob.then(b => { p.apercu = URL.createObjectURL(b); vignettes(); });
+  photos.splice(i, 0, p); place = null; vignettes();
+  if (apercu) voler(apercu, $('vignettes').children[i]);
+  lancer(p);
+  if (photos.length === 2 && !modifiee && !scan) $('ajouter').click(); // face puis dos : la carte part dans la liste
+  return i;
+}
+
+function vignettes() {
+  const cases = photos.map((p, i) => {
+    const b = el('button', { className: p.echec ? 'echec' : p.url ? '' : 'envoi', ariaLabel: `Remove photo ${i + 1}` + (p.echec ? ', not sent' : p.url ? '' : ', sending'), onclick: () => { if (!occupe) { photos.splice(i, 1); place = i; vignettes(); } } });
+    if (p.apercu) b.append(el('img', { src: p.apercu, alt: '' }));
+    b.append(p.url || p.echec ? el('b', {}, icone(p.echec ? 'alerte' : 'croix')) : el('i', { className: 'tourne' }));
+    return b;
+  });
+  const vide = i => el('span', { textContent: ['Front', 'Back'][i] || 'Photo ' + (i + 1) });
+  if (place !== null) cases.splice(place, 0, vide(place));
+  while (cases.length < 2) cases.push(vide(cases.length));
+  cases.find(x => x.tagName === 'SPAN')?.classList.add('suivante');
+  $('vignettes').replaceChildren(...cases);
+  if (scan) titrer();
+}
+
+$('declic').onclick = () => {
+  const v = $('video');
+  if (!flux || !v.videoWidth) return $('natif').click();
+  let x = 0, y = 0, l = v.videoWidth, h = v.videoHeight, zone;
+  if (scan) { // la photo est recadrée sur la carte, avec un peu de marge
+    zone = cadrer(v, $('cadre')); x = Math.max(0, zone.x); y = Math.max(0, zone.y); l = Math.min(l, zone.x + zone.l) - x; h = Math.min(h, zone.y + zone.h) - y;
+  }
+  const k = 240 / h, mini = el('canvas', { width: l * k, height: 240 }); // aperçu immédiat, sans attendre la grande photo
+  mini.getContext('2d').drawImage(v, x, y, l, h, 0, 0, mini.width, mini.height);
+  const vue = v.parentElement; vue.classList.remove('eclair'); vue.offsetWidth; vue.classList.add('eclair'); vibrer(12);
+  const face = scan && vues(v, [zone]);
+  if (nouvellePhoto(reduire(v, l, h, x, y), mini.toDataURL('image/jpeg', .8)) === 0 && scan) identifier(face);
+};
+// La photo prise rejoint sa vignette
+function voler(src, cible) {
+  const v = $('video'), a = v.getBoundingClientRect(), b = cible.getBoundingClientRect(), haut = Math.min(a.height, a.width * v.videoHeight / v.videoWidth);
+  const e = el('img', { className: 'vol', src, alt: '' });
+  Object.assign(e.style, { left: b.x + 'px', top: b.y + 'px', width: b.width + 'px', height: b.height + 'px' });
+  $('fiche').append(e);
+  animer(e, [{ transform: `translate(${a.x + a.width / 2 - b.x - b.width / 2}px, ${a.y + a.height / 2 - b.y - b.height / 2}px) scale(${haut / b.height})` }, { transform: 'none' }], 420).then(() => e.remove());
+}
+$('importer').onclick = () => $('fichiers').click();
+$('fichiers').onchange = $('natif').onchange = e => {
+  for (const f of e.target.files) {
+    const image = createImageBitmap(f);
+    if (nouvellePhoto(image.then(i => reduire(i, i.width, i.height))) === 0 && scan) { propositions = carte = null; proposer(); image.then(i => identifier(vues(i, zonesImport(i)))); }
+  }
+  e.target.value = '';
+};
+
+/* --- Liste et export --- */
+$('ajouter').onclick = async () => {
+  if (occupe || !carte) return;
+  const c = carte, x = modifiee, lotPhotos = photos;
+  occupe = true; occuper($('ajouter'), 'Sending…', true); taire();
+  lotPhotos.filter(p => p.echec).forEach(lancer);
+  await Promise.all([attente, ...lotPhotos.map(p => p.envoi)]); // la cote aussi : le prix conseillé doit être posé
+  occupe = false; occuper($('ajouter'), modifiee ? 'Save' : 'Add', false); $('ajouter').disabled = !carte;
+  if (carte !== c || photos !== lotPhotos || lotPhotos.some(p => !p.url)) return; // annulé ou en échec
+
+  const prix = +$('prix-fiche').querySelector('input').value;
+  if (!(prix >= 1)) return rater('Enter a starting price, $1 minimum.');
+
+  // Ordre de prise de vue : la face (1re photo) va dans Image URL 1
+  const v = variante, l = ligne(c, v, prix, lotPhotos.map(p => p.url), etat);
+  const nouvelle = { id: x?.id || crypto.randomUUID(), l, c, v, etat, main: manuel, ...(fiche !== 'erreur' ? { cote: lireCote(fiche, v) } : x?.v === v && { cote: x.cote }) };
+  const i = liste.findIndex(y => y.id === nouvelle.id); // cherchée par id : la liste a pu être relue en ligne
+  if (i < 0) liste.push(nouvelle); else liste[i] = nouvelle;
+  sauver();
+  if (scan) rang = propositions.indexOf(c) + 1;
+  if (!x) { noter('carte', l[2].slice(0, 280) + (carte.m ? ' [main]' : '') + (rang === undefined ? '' : ` [${rang}]`)); // [1] : reconnue en 1er, [0] : cherchée à la main. Compté dans l'admin
+    hauteurs.liste = 0; $('q').value = ''; afficher(); }
+  const annoncer = action => { dire(x ? `${c.n} is updated` : `${c.n} is in your list at ${euros(prix)}`, 3000, { signe: 'ok', action }); vibrer([10, 50, 15]); };
+  if (PREMIUM && !x) { scanner(); annoncer(['Undo', () => { liste = liste.filter(y => y.id !== nouvelle.id); sauver(); }]); return; } // carte suivante tout de suite
+  addEventListener('popstate', () => annoncer(), { once: true }); // après fermer(), qui cache les messages
+  history.back();
+};
+
+// Totaux et état de la sauvegarde, sans redessiner les lignes (on peut être en train de taper un prix)
+let lotsEnAttente = 0, combien = 0, totalVu = 0, compteur;
+function compter(n) { // le total défile jusqu'à sa nouvelle valeur
+  cancelAnimationFrame(compteur);
+  const de = totalVu, debut = performance.now(), poser = v => { totalVu = v; $('total').textContent = euros(v); };
+  if (calme.matches || $('vue-liste').hidden || de === n) return poser(n);
+  const pas = t => { const x = Math.min(1, Math.max(0, (t - debut) / 450)); poser(x < 1 ? Math.round(de + (n - de) * (1 - (1 - x) ** 3)) : n); if (x < 1) compteur = requestAnimationFrame(pas); };
+  compteur = requestAnimationFrame(pas);
+}
+quandSauvegarde = echec => {
+  $('vers-liste').textContent = 'List ' + (liste.length || '');
+  $('nb').textContent = liste.length; $('nb').hidden = !liste.length;
+  if (liste.length > combien) sursaut($('nb'));
+  combien = liste.length;
+  compter(liste.reduce((s, x) => s + +x.l[6], 0));
+  $('compte').textContent = `in starting prices, ${liste.length} card${liste.length > 1 ? 's' : ''}`;
+  $('vide').hidden = !!liste.length; $('remplie').hidden = $('somme').hidden = !liste.length;
+  $('sauvegarde').replaceChildren(...!lot.modifs && !archives.length && !echec ? [icone('ok', 'ico'), 'Saved online'] : [echec ? 'Kept on this phone. Will save online as soon as possible.' : 'Saving…']);
+  if (lotsEnAttente !== archives.length) { lotsEnAttente = archives.length; if (!$('vue-liste').hidden) mesLots(); }
+};
+
+function sauver() { enregistrer(); quandListeChange(); }
+quandListeChange = () => {
+  quandSauvegarde();
+  for (const b of $('taux').children) b.setAttribute('aria-pressed', +b.dataset.t === taux);
+  // Les lignes gardées glissent vers leur nouvelle place, et leur photo n'est pas rechargée
+  const avant = new Map([...$('liste').children].map(li => [li.dataset.id, { y: li.getBoundingClientRect().top, img: li.querySelector('.mini img') }]));
+  $('liste').replaceChildren(...liste.map(x => {
+    const { l, c, v, cote } = x, img = avant.get(x.id)?.img;
+    const suppr = el('button', { className: 'suppr', ariaLabel: 'Delete ' + l[2], onclick: async () => {
+      suppr.disabled = true;
+      await animer(li, [{}, { opacity: 0, transform: 'translateX(-32px)' }], 180, 'ease-in');
+      const i = liste.findIndex(y => y.id === x.id);
+      if (i < 0) return;
+      liste.splice(i, 1); sauver();
+      dire(`${c.n} deleted`, 6000, { action: ['Undo', () => { if (!liste.some(y => y.id === x.id)) { liste.splice(i, 0, x); sauver(); } }] });
+    } }, icone('corbeille'));
+    // Toucher la cote remet le prix conseillé
+    const ref = cote > 0 ? el('button', { className: 'cote', textContent: nomCote(c) + ' ' + euros(cote), ariaLabel: `${nomCote(c)} ${euros(cote)}, reset to the suggested price`, onclick: () => { x.main = false; l[6] = suggerer(cote, taux); sauver(); } })
+      : el('span', { className: 'cote sans', textContent: cote === null || c.m ? 'No market price' : 'Price not loaded' });
+    const li = el('li', { className: 'ligne' },
+      el('button', { className: 'mini', tabIndex: -1, ariaHidden: 'true', onclick: () => ouvrir(c, x) }, ...(l[13] ? [img?.src === l[13] ? img : enFondu(l[13])] : [])),
+      el('button', { className: 'nom', ariaLabel: 'Edit ' + l[2], onclick: () => ouvrir(c, x) }, el('b', {}, c.n, ...(x.etat ? [' ', el('span', { className: 'etat-carte ' + x.etat, textContent: x.etat, title: ETATS[x.etat] })] : [])), el('span', { className: 'doux petit', textContent: [c.s, numero(c), { ed1: '1st Edition', rev: 'Reverse Holo' }[v], c.l !== Object.keys(LANGUES)[0] && LANGUES[c.l], !l[13] && 'no photo'].filter(Boolean).join(', ') + ' ' }), el('u', { className: 'petit', textContent: 'Edit' })),
+      suppr,
+      el('div', { className: 'bas-ligne' }, ref, el('div', { className: 'prix' }, ...champPrix(l[6], p => { l[6] = p; x.main = true; enregistrer(); }))));
+    li.dataset.id = x.id;
+    return li;
+  }).reverse());
+  if ($('vue-liste').hidden) return;
+  for (const li of $('liste').children) {
+    const a = avant.get(li.dataset.id), y = li.getBoundingClientRect().top;
+    if (y > innerHeight) break;
+    if (!a) animer(li, [{ opacity: 0, transform: 'translateY(-12px)' }, {}], 320);
+    else if (Math.abs(a.y - y) > 1) animer(li, [{ transform: `translateY(${a.y - y}px)` }, {}], 320);
+  }
+};
+
+/* --- Lots exportés --- */
+async function mesLots() {
+  let enLigne = [];
+  try { enLigne = await base('GET', 'lots?exporte=not.is.null&order=exporte.desc&limit=50&select=id,nom,nb,exporte'); } catch (e) { rater('Exported batches not loaded: ' + e.message); }
+  const recus = ids(enLigne), lots = [...archives.filter(a => !recus.has(a.id)).map(a => ({ ...a, nb: a.cartes.length })).reverse(), ...enLigne];
+  $('lots').hidden = !lots.length;
+  $('mes-lots').replaceChildren(...lots.map(x => {
+    const cartes = async () => x.cartes || (await base('GET', `lots?id=eq.${x.id}&select=cartes`))[0].cartes;
+    const bouton = (textContent, f) => { const b = el('button', { className: 'leger', textContent, onclick: async () => { b.disabled = true; b.ariaBusy = 'true'; try { f(await cartes()); } catch (e) { rater('Batch not loaded: ' + e.message); } b.disabled = false; b.ariaBusy = null; } }); return b; };
+    return el('li', {}, el('b', { textContent: x.nom }),
+      el('span', { className: 'doux petit', textContent: `${x.nb} card${x.nb > 1 ? 's' : ''}, exported on ${new Date(x.exporte).toLocaleDateString(PAYS, { day: 'numeric', month: 'long' })}` }),
+      el('div', {}, bouton('Resend CSV', c => preparerExport(c, true)), bouton('Copy to my list', c => {
+        const copies = c.map(y => ({ ...y, id: crypto.randomUUID(), l: [...y.l] })); // nouvel identifiant, donc nouveau SKU à l'export
+        liste.push(...copies); sauver(); scrollTo({ top: 0, behavior: 'smooth' });
+        dire(copies.length > 1 ? `${copies.length} cards copied to your list` : 'Card copied to your list', 6000, { signe: 'ok', action: ['Undo', () => { liste = absentes(liste, copies); sauver(); }] });
+      })));
+  }));
+}
+
+for (const b of $('taux').children) b.onclick = () => {
+  taux = +b.dataset.t; localStorage.setItem('taux', taux);
+  for (const x of liste) if (x.cote > 0 && !x.main) x.l[6] = suggerer(x.cote, taux);
+  sauver();
+};
+
+// Cartes ajoutées sans réseau : la cote est relue à l'ouverture de la liste
+async function completerCotes() {
+  for (const x of liste.filter(x => x.cote === undefined && !x.c.m)) {
+    try { x.cote = lireCote(await lireFiche(x.c), x.v); } catch { return; }
+    if (x.cote > 0 && !x.main) x.l[6] = suggerer(x.cote, taux);
+    sauver();
+  }
+}
+
+// N° d'export du jour : jean_export_1012_1.csv, _2… ; compté seulement si l'export aboutit
+let aExporter = [], renvoi = false; // renvoi : lot déjà exporté
+function preparerExport(cartes, dejaExporte) {
+  aExporter = [...cartes]; renvoi = dejaExporte;
+  if (!renvoi) for (const x of aExporter) x.l[12] = skuUnique(x); // un renvoi garde les SKU déjà importés dans Whatnot
+  $('champ-lot').hidden = renvoi; $('nom-lot').value = 'Batch of ' + new Date().toLocaleDateString(PAYS, { day: 'numeric', month: 'long' });
+  $('envoi-aide').textContent = `${aExporter.length} card${aExporter.length > 1 ? 's' : ''}, ${euros(aExporter.reduce((s, x) => s + +x.l[6], 0))} in starting prices. We’ll email you the file to import into Whatnot` + (renvoi ? '.' : ', and they move to your exported batches.');
+  $('email').value = localStorage.getItem('email') || ''; $('envoi').showModal();
+}
+function prochainExport() {
+  const jour = new Date().toLocaleDateString('sv'), [dernier, n] = (localStorage.getItem('exports') || '').split(' ');
+  const idx = (dernier === jour ? +n : 0) + 1;
+  return { nom: `${session.nom || 'easylist'}_export_${US ? jour.slice(5, 7) + jour.slice(8) : jour.slice(8) + jour.slice(5, 7)}_${idx}.csv`, contenu: csv(aExporter.map(x => x.l.with(7, session.livraison || x.l[7]))), fait: () => {
+    localStorage.setItem('exports', jour + ' ' + idx); noter('export', aExporter.length + ' carte(s)' + (renvoi ? ', renvoi' : ''));
+    if (!renvoi) archiver(aExporter, $('nom-lot').value.trim() || 'Batch of ' + jour);
+  } };
+}
+
+$('export').onclick = () => preparerExport(liste, false);
+
+$('envoi-form').onsubmit = async e => {
+  e.preventDefault();
+  const { nom, contenu, fait } = prochainExport(), email = $('email').value.trim(), b = $('envoyer');
+  localStorage.setItem('email', email);
+  occuper(b, 'Sending…', true);
+  try {
+    await serveur({ email, nom, csv: contenu });
+    await replier($('envoi')); fait(); dire('CSV sent to ' + email + '. Check your spam folder too.', 7000, { signe: 'ok' });
+  } catch (err) {
+    await replier($('envoi')); // le message passerait sous la feuille
+    noter('erreur', 'mail : ' + err.message);
+    rater('Email not sent: ' + err.message + '. You can get the file without email.', 7000);
+  }
+  occuper(b, 'Send', false);
+};
+
+$('telecharger').onclick = async () => {
+  const { nom, contenu, fait } = prochainExport(), fichier = new File([contenu], nom, { type: 'text/csv' });
+  replier($('envoi')); // sans attendre : le partage doit partir du geste, sinon l'iPhone le refuse
+  if (window.Capacitor?.getPlatform() === 'android') { // la page web d'une app Android ne sait ni partager ni télécharger un fichier
+    try {
+      const { uri } = await Capacitor.nativePromise('Filesystem', 'writeFile', { path: nom, data: contenu, directory: 'CACHE', encoding: 'utf8' });
+      await Capacitor.nativePromise('Share', 'share', { files: [uri] }); fait();
+    } catch (e) { if (!/cancel/i.test(e.message)) rater('Could not share: ' + e.message, 7000); }
+    return;
+  }
+  if (navigator.canShare?.({ files: [fichier] })) {
+    try { await navigator.share({ files: [fichier] }); fait(); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  el('a', { href: URL.createObjectURL(fichier), download: nom }).click();
+  fait();
+};
+
+$('vider').onclick = async () => {
+  const n = liste.length;
+  if (!await demander('Clear the whole list?', `${n} card${n > 1 ? 's' : ''} not exported yet, with photos and prices. This can’t be undone.`, 'Delete all')) return;
+  liste = []; sauver(); scrollTo(0, 0);
+};
+onglet('ajout');
+choisirLangue(langue);
+ailleurs();
+charger(); synchroniser(); if (PREMIUM) demarrer();
+document.addEventListener('visibilitychange', () => document.hidden || synchroniser()); // reprend ce qui a changé sur un autre téléphone
+addEventListener('online', synchroniser);
+teinter();
+</script>
+</body>
+</html>

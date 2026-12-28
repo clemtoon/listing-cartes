@@ -194,7 +194,7 @@ $$;
 revoke all on function private.sauvegarder from public;
 select cron.schedule('easylist-sauvegarde', '15 3 * * *', 'select private.sauvegarder()');
 
--- L'horloge des robots GitHub, qui saute la plupart de ses propres lancements programmés. Sans le secret, ne fait rien.
+-- L'horloge des robots GitHub, qui saute ses propres lancements programmés ou les fait avec des heures de retard. Sans le secret, ne fait rien.
 -- Secret « github_robots » (Supabase, Vault) : clé GitHub limitée à listing-cartes et easylist-sauvegardes, permission Actions seulement
 create extension if not exists pg_net with schema extensions;
 create function private.lancer_robot(depot text, robot text) returns bigint language sql set search_path = '' as $$

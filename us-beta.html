@@ -378,7 +378,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes-en.js?v=f1f84e3b"></script><script src="cartes-ja-en.js?v=cc329c14"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-28T00:40:54.426Z";
+const VERSION = "2026-12-28T20:20:08.396Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours
@@ -405,7 +405,7 @@ const HEADER = US ? ['Category','Sub Category','Title','Description','Quantity',
   : ['Catégorie','Sous-catégorie','Titre','Description','Quantité','Type','Prix','Profil de livraison','Offres Acceptées','Matières dangereuses','État','Coût par article','SKU',...[1,2,3,4,5,6,7,8].map(i => 'Image URL ' + i)];
 
 // carte : { l: langue, c: code extension, s: extension, i: numéro, t: total, n: nom, j: nom japonais, h: holo, r: rareté, e: existe en Édition 1, v: existe en reverse, img, o: logo }
-const LANGUES = US ? { en: 'English', ja: 'Japanese' } : { fr: 'Français', ja: 'Japonais', en: 'Anglais' };
+const LANGUES = US ? { en: 'English', ja: 'Japanese' } : { fr: 'Français', ja: 'Japonais', en: 'Anglais', zh: 'Chinois simplifié' };
 
 // Adresse de la petite image, selon les options de la carte : i = TCGdex dans sa langue ; e, s, d = TCGdex en anglais, espagnol, allemand ; x = Scrydex ; un nombre = produit TCGplayer
 function image(o, i, img, x) {
@@ -416,13 +416,16 @@ function image(o, i, img, x) {
 }
 
 // Déplie cartes.js : une extension = { l, c, s, j, a, t, o, e, img (dossier TCGdex), x (code Scrydex), cartes: [[numéro, nom, options, rareté, nom japonais]] }
+// Chinoises (chinoises.js) : la dernière case est l'image chez CardTrader, et le total suit le numéro quand il n'est pas celui de l'extension (01-03/09 dans les Gem Packs)
+const deplierZh = ({ cartes, ...x }) => cartes.map(([n0, n, o, r, image]) => { const [i, t = x.t] = n0.split('/');
+  return { ...x, i, t, n, r, u: 1, h: o === 'h', v: false, img: image ? 'https://www.cardtrader.com/uploads/blueprints/image/' + image : '' }; });
 const deplier = catalogue => catalogue.flatMap(({ cartes, img, x: scrydex, a, j: sj, ...x }) => cartes.map(([i, n, o, r, j]) =>
   ({ ...x, i, n, r, j, a, sj, h: o.includes('h'), v: o.includes('r'), ...(o.includes('u') && { u: 1 }), img: image(o, i, img, scrydex) })));
 
 // 05/62 (5/62 aux États-Unis), TG12/TG30 ; pas de total pour les promos ni pour les sous-séries (RC5, H12)
 const numero = c => {
   const i = !US && /^\d$/.test(c.i) ? '0' + c.i : c.i, serie = i.match(/^\D*/)[0];
-  return c.t && String(c.t).startsWith(serie) ? i + '/' + (serie ? c.t : String(c.t).padStart(i.length, '0')) : i; // 001/048, comme imprimé
+  return c.t && String(c.t).startsWith(serie) ? i + '/' + (serie ? c.t : String(c.t).padStart(i.split('-').pop().length, '0')) : i; // 001/048, comme imprimé
 };
 
 // Fiche TCGdex d'une carte, qui contient sa cote (le « ? » de Zarbi y est écrit %3F)
@@ -470,7 +473,7 @@ function ligne(c, v, prix = tarif(c, v), photos = [], etat = '') {
     `Pokémon card ${c.n}${c.j ? ` (${c.j})` : ''} ${numero(c)} from ${c.s}.\n${infos(c)}\nSingle card.\n${etat ? `Condition: ${ETATS[etat]}, s` : 'S'}ee photos and live show.`,
     1, 'Auction', prix, '0-1 oz', 'TRUE', 'Not Hazmat', ETATS[etat] || '', '', sku(c, v), ...huit];
   return ['Trading Card Games', 'Cartes Pokémon',
-    `${c.n} ${numero(c)} - ${c.s}${{ ed1: ' - EDITION 1', rev: ' - REVERSE' }[v] || ''}${{ ja: ' - JAP', en: ' - ANG' }[c.l] || ''}`,
+    `${c.n} ${numero(c)} - ${c.s}${{ ed1: ' - EDITION 1', rev: ' - REVERSE' }[v] || ''}${{ ja: ' - JAP', en: ' - ANG', zh: ' - CHN' }[c.l] || ''}`,
     `Carte Pokémon ${c.n}${c.j ? ` (${c.j})` : ''} n° ${numero(c)} de l’extension ${c.s}.\n${infos(c)}\nCarte à l’unité.\nÉtat ${etat ? `: ${etat} (${ETATS[etat]}), ` : ''}vu en live & sur photos.`,
     1, 'Auction', prix, 'De 20 g à <100 g', 'TRUE', 'Not Hazmat', '', '', sku(c, v), ...huit];
 }
@@ -496,16 +499,16 @@ const csv = lignes => '﻿' + [HEADER, ...lignes].map(l => l.map(v => {
 const plat = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const mots = s => plat(s).split(/[\s\-'’()[\]#,;:]+/).filter(Boolean);
 // Comme c'est écrit sur la carte : « SVP FR 156 », « 156/SV-P », « n°156 » → code et numéro
-const saisie = q => plat(q).replace(/fr(?=\s*\d)/g, ' ').replace(/\/(?=\w+-p\b)/g, ' ').replace(/\bn\s*[°º]\s*/g, ' ');
+const saisie = q => plat(q).replace(/fr(?=\s*\d)/g, ' ').replace(/\/(?=\w+-p\b)/g, ' ').replace(/\bn\s*[°º]\s*/g, ' ').replace(/(\d)-(?=\d)/g, '$1_'); // 01-03 : un seul numéro (Gem Packs)
 const sansZeros = s => s.replace(/(^|\D)0+(?=\d)/g, '$1');
 
 // Mots cherchables d'une carte, préparés à la première recherche
 const INDEX = new WeakMap();
 const indexer = c => INDEX.get(c) || INDEX.set(c, {
   nom: plat(c.n), mots: mots([c.n, c.s, c.c, c.a, c.j, c.sj].filter(Boolean).join(' ')),
-  num: sansZeros(plat(c.i)), chiffres: c.t ? '' : sansZeros(plat(c.i).replace(/^\D+/, '')), // promo SWSH277 : « swsh 277 » aussi
+  num: sansZeros(saisie(c.i)), chiffres: c.t ? '' : sansZeros(plat(c.i).replace(/^\D+/, '')), // promo SWSH277 : « swsh 277 » aussi
   colles: [c.c, c.a].filter(Boolean).map(k => sansZeros(plat(k + c.i))), // svp156
-  complet: sansZeros(plat(c.i + '/' + (c.t || ''))),
+  complet: sansZeros(saisie(c.i) + '/' + plat(c.t || '')),
 }).get(c);
 
 // Chaque mot doit être le début d'un mot (nom, extension, code) ou le numéro de la carte (6, 006, 006/165, TG12)
@@ -900,9 +903,9 @@ const lire = url => fetch(url, { signal: AbortSignal.timeout(8000) }).then(r => 
   if (!r.ok) throw new Error(r.status);
   return r.json();
 });
-const tcg = c => c.u || US && c.l === 'ja', lireTcg = c => lire(US ? 'cotes-us.json' : 'cotes.json').then(cotes => ficheTcg(c, cotes));
+const tcg = c => c.u || US && c.l === 'ja', lireTcg = c => lire(US ? 'cotes-us.json' : c.l === 'zh' ? 'cotes-zh.json' : 'cotes.json').then(cotes => ficheTcg(c, cotes));
 const lireFiche = c => c.m ? Promise.resolve({}) : tcg(c) ? lireTcg(c) : lire(urlFiche(c)).then(f => US && !['', 'ed1', 'rev'].some(v => lireCote(f, v)) ? lireTcg(c) : f);
-const nomCote = c => US ? 'Market' : c.u ? 'Prix US' : 'Cote'; // Prix US : TCGplayer, quand la carte n'est pas chez TCGdex
+const nomCote = c => US ? 'Market' : c.l === 'zh' ? 'Annonces' : c.u ? 'Prix US' : 'Cote'; // Prix US : TCGplayer, quand la carte n'est pas chez TCGdex. Annonces : prix demandés sur CardTrader
 
 /* --- Onglets --- */
 const hauteurs = {}; // chaque onglet retrouve l'endroit où on l'a laissé
@@ -946,20 +949,22 @@ $('retour').onsubmit = async e => {
 };
 
 /* --- Recherche --- */
-const MAX = 60, EXEMPLES = { fr: [['base3', '5'], ['sv03.5', '006'], ['sv03.5', '025']], en: [['base3', '5'], ['sv03.5', '006'], ['sv03.5', '025']], ja: [['SV2a', '025'], ['SV2a', '006'], ['SV4a', '331']] }; // cartes en éventail à l'accueil
-let parLangue = [], anglaises = US, prete = Promise.resolve(); // anglaises : dans CARTES. prete : cartes de la langue choisie chargées
-// Les cartes anglaises ne sont chargées dans l'app française que si on les demande, pour ne pas l'alourdir
-const chargerAnglaises = () => anglaises || new Promise((ok, ko) => document.head.append(el('script', { src: 'cartes-en.js?v=f1f84e3b', onload: ok, onerror: () => ko(new Error()) }))).then(() => {
-  if (anglaises) return;
-  anglaises = true; CATALOGUE.push(...CATALOGUE_EN); for (const c of deplier(CATALOGUE_EN)) CARTES.push(c);
+const MAX = 60, EXEMPLES = { fr: [['base3', '5'], ['sv03.5', '006'], ['sv03.5', '025']], en: [['base3', '5'], ['sv03.5', '006'], ['sv03.5', '025']], ja: [['SV2a', '025'], ['SV2a', '006'], ['SV4a', '331']], zh: [['151C', '025'], ['151C', '006'], ['CSV8', '251']] }; // cartes en éventail à l'accueil
+let parLangue = [], prete = Promise.resolve(); // prete : cartes de la langue choisie chargées
+// Les cartes anglaises et chinoises ne sont chargées dans l'app française que si on les demande, pour ne pas l'alourdir
+const A_CHARGER = US ? {} : { en: { src: 'cartes-en.js?v=f1f84e3b', lire: () => [CATALOGUE_EN, deplier(CATALOGUE_EN)] } };
+const chargerCartes = l => new Promise((ok, ko) => document.head.append(el('script', { src: A_CHARGER[l].src, onload: ok, onerror: () => ko(new Error()) }))).then(() => {
+  if (!A_CHARGER[l]) return; // demandées deux fois de suite
+  const [extensions, cartes] = A_CHARGER[l].lire(); delete A_CHARGER[l];
+  CATALOGUE.push(...extensions); for (const c of cartes) CARTES.push(c);
 });
 const choisirLangue = l => prete = changerLangue(l);
 async function changerLangue(l) {
   langue = l; localStorage.setItem('langue-us', l);
   for (const b of document.querySelectorAll('[data-l]')) b.setAttribute('aria-pressed', b.dataset.l === l);
-  if (l === 'en' && !anglaises) {
+  if (A_CHARGER[l]) {
     parLangue = []; dire('Loading English cards…', 0); $('res').replaceChildren();
-    try { await chargerAnglaises(); } catch { if (langue === l) choisirLangue('fr'); return rater('English cards not loaded. Check your connection.'); }
+    try { await chargerCartes(l); } catch { if (langue === l) choisirLangue('fr'); return rater('English cards not loaded. Check your connection.'); }
     if (langue !== l) return; // on a changé d'avis entre-temps
     taire();
   }

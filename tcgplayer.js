@@ -62,7 +62,25 @@ function chercheur(cartes) {
   return (i, ps, n, bonne) => [numeros.get(i.replace(/^0+(?=.)/, '')), ...ps.map(p => produits.get(p)), n && noms.get(cleNom(n))].find(c => c && bonne(c));
 }
 
-module.exports = { PROMOS, groupe, extension, fusionner, cleNom, chercheur };
+const CORRECTIONS = { 'Élector': 'Électhor' };
+// Nom anglais → français, par les cartes qui existent dans les deux langues ; sinon l'anglais reste
+const TRADUCTIONS = { 'nidoran f': 'Nidoran♀', 'nidoran m': 'Nidoran♂', nidoranm: 'Nidoran♂', nidoranf: 'Nidoran♀', 'basic fairy energy': 'Énergie Fée de base' };
+const SUFFIXES = { 'lv x': 'Niv.X', star: '☆' };
+function traducteur(en, fr) {
+  const noms = new Map(fr.map(c => [c.id, CORRECTIONS[c.name] || c.name.trim()])), vus = new Map();
+  // Aussi sans les é, que TCGplayer perd parfois (« Pok Ball »)
+  for (const c of en) if (noms.has(c.id)) for (const k of new Set([cleNom(c.name), cleNom(c.name.replace(/é/g, ''))])) {
+    const m = vus.get(k) || vus.set(k, new Map()).get(k), n = noms.get(c.id);
+    m.set(n, (m.get(n) || 0) + 1);
+  }
+  const usuel = k => vus.has(k) && [...vus.get(k)].sort((a, b) => b[1] - a[1])[0][0];
+  return n => {
+    const k = cleNom(n), [, m, base, suffixe = ''] = k.match(/^(m |mega |meag )?(.*?)( (?:ex|gx|v|vmax|vstar|lv x|star))?$/), nom = usuel(base);
+    return TRADUCTIONS[k] || usuel(k) || (nom ? (m ? 'M ' : '') + nom + (suffixe && ' ' + (SUFFIXES[suffixe.trim()] || suffixe.trim().toUpperCase())) : n);
+  };
+}
+
+module.exports = { PROMOS, groupe, extension, fusionner, cleNom, chercheur, CORRECTIONS, traducteur };
 
 if (require.main === module) (async () => {
   const catalogue = (f, nom) => new Function(fs.readFileSync(f, 'utf8') + `return ${nom};`)(), lireJson = f => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {};

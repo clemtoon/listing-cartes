@@ -21,6 +21,7 @@ Bêta fermée sur le site web, apps mobiles en pause : identifiant et mot de pas
 | `empreintes.py` | Écrit `empreintes.bin` (françaises et japonaises) et `empreintes-en.bin` (anglaises), 128 octets par carte. À relancer après `catalogue.js`, sinon `build.js` refuse. Avec le dossier de l'ancien catalogue en argument, ne calcule que les nouvelles cartes. |
 | `admin.html` | Espace admin : accès des testeurs, utilisation, retours, erreurs. Modifié à la main, sans build. |
 | `catalogue.js` | `node catalogue.js` (1 à 2 min) : télécharge toutes les cartes sur TCGdex, écrit `cartes.js`, `cartes-en.js` et `cartes-ja-en.js`. Lancé par le robot, voir « Robots ». |
+| `chinoises.js` | Cartes chinoises simplifiées de CardTrader, **pas publiées** : voir « Cartes chinoises ». |
 | `tcgplayer.js` | Cartes japonaises que TCGdex n'a pas (62 extensions, promos avant 2023) : TCGplayer, par tcgcsv.com. Donne aussi leur nom anglais aux autres japonaises. Lancé seul, écrit `cotes.json` (euros) et `cotes-us.json` (dollars : toutes les japonaises, et les anglaises sans prix chez TCGdex). Ces cartes portent `u: 1` ; TCGdex reprend la main numéro par numéro dès qu'il les a. |
 | `controle.js` | Compare deux catalogues et refuse ce qui ressemble à une panne de TCGdex (cartes disparues, noms ou images perdus en masse). |
 | `tests/` | Parcours dans un vrai navigateur (`bash tests/tout.sh`, 30 s), attente de la mise en ligne, retour arrière. |
@@ -124,6 +125,15 @@ poser toutes les questions d'un coup, tout faire, une seule mise à jour publié
 - **Alertes** (`alertes.yml`), toutes les 30 min environ : site, connexion et base, prix, envoi du CSV. Une issue par panne, refermée quand c'est réparé ; Clément reçoit un mail à chaque fois. Case « essai » pour simuler une panne.
 - **Retour arrière** (`retour.yml`), à la main dans Actions : remet la version d'avant le dernier envoi, avec la date du jour pour que les téléphones l'acceptent, et met le robot du catalogue en pause.
 - **Sauvegarde** : chaque nuit dans la base (`private.sauvegardes`, 14 jours) : comptes, listes, retours. Pour rendre ses listes à un vendeur : `select private.restaurer('jean', '2026-12-28');`. Copiée ensuite dans le dépôt privé `easylist-sauvegardes` (son README dit comment s'en servir). Les photos ne sont pas sauvegardées.
+
+## Cartes chinoises (en attente)
+
+- Source : API de CardTrader. Ses conditions ne disent rien de l'affichage des images et des prix : accord écrit demandé le 28/12/2026. Le dépôt est public, donc `cartes-zh.js`, `cotes-zh.json` et `empreintes-zh.bin` sont dans `.gitignore`. Sans eux, `build.js` fait l'app sans le bouton CN.
+- Mesuré le 28/12/2026 : 12 896 cartes, 111 extensions, 96 % avec image, 84 % avec prix (au moins 2 vendeurs). Le jeu complet compte environ 21 500 cartes.
+- Prix « Annonces » : milieu des 5 moins chères en Near Mint, une par vendeur. Jamais la première : 5 % des cartes ont un appât sous 15 % du milieu.
+- Master Ball et Poké Ball : extensions à part, même numéro que la carte normale mais pas le même prix.
+- Cardmarket donne aux cartes chinoises de Taïwan la cote de la japonaise : ne pas s'en servir. Le jeu de données GitHub PTCG-CHS-Datasets interdit l'usage commercial.
+- Si l'accord arrive : retirer les 3 lignes de `.gitignore`, `node chinoises.js`, `python3 empreintes.py <ancien>` (12 400 images, essayé sur 842), clé `CARDTRADER` dans les secrets GitHub, passage de nuit dans `catalogue.yml` et contrôle avant publication dans `controle.js`, puis version et « quoi de neuf ». L'app américaine n'a pas les chinoises.
 
 ## Aide
 

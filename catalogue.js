@@ -4,7 +4,7 @@
 // Lancé chaque nuit par .github/workflows/catalogue.yml, qui enchaîne empreintes, contrôles et publication.
 const fs = require('fs'), assert = require('assert');
 const { image } = new Function(fs.readFileSync('core.js', 'utf8') + 'return { image };')();
-const { PROMOS, groupe, extension, cleNom, chercheur } = require('./tcgplayer.js');
+const { PROMOS, groupe, extension, cleNom, chercheur, CORRECTIONS, traducteur } = require('./tcgplayer.js');
 
 const API = 'https://api.tcgdex.net/v2/';
 const get = async (u, essais = 5) => {
@@ -25,7 +25,6 @@ async function chacun(liste, f) {
   return sortie;
 }
 
-const CORRECTIONS = { 'Élector': 'Électhor' };
 // Rangées par erreur dans le japonais : extensions chinoises (CS…), et doublons vides de SM1p, SM2p, SM4p, SM5p
 const exclue = s => s.serie.id === 'tcgp' /* Pokémon Pocket, numérique */ || /^CS|^SM\d\+$/i.test(s.id);
 
@@ -122,23 +121,6 @@ async function langue(l) {
   let n = 0;
   const details = await chacun(cartes, async c => { if (++n % 2000 === 0) console.log(l, n, '/', cartes.length); return get(`${l}/cards/${encodeURIComponent(c.id)}`); });
   return { sets: fiches, details };
-}
-
-// Nom anglais → français, par les cartes qui existent dans les deux langues ; sinon l'anglais reste
-const TRADUCTIONS = { 'nidoran f': 'Nidoran♀', 'nidoran m': 'Nidoran♂', nidoranm: 'Nidoran♂', nidoranf: 'Nidoran♀', 'basic fairy energy': 'Énergie Fée de base' };
-const SUFFIXES = { 'lv x': 'Niv.X', star: '☆' };
-function traducteur(en, fr) {
-  const noms = new Map(fr.map(c => [c.id, CORRECTIONS[c.name] || c.name.trim()])), vus = new Map();
-  // Aussi sans les é, que TCGplayer perd parfois (« Pok Ball »)
-  for (const c of en) if (noms.has(c.id)) for (const k of new Set([cleNom(c.name), cleNom(c.name.replace(/é/g, ''))])) {
-    const m = vus.get(k) || vus.set(k, new Map()).get(k), n = noms.get(c.id);
-    m.set(n, (m.get(n) || 0) + 1);
-  }
-  const usuel = k => vus.has(k) && [...vus.get(k)].sort((a, b) => b[1] - a[1])[0][0];
-  return n => {
-    const k = cleNom(n), [, m, base, suffixe = ''] = k.match(/^(m |mega |meag )?(.*?)( (?:ex|gx|v|vmax|vstar|lv x|star))?$/), nom = usuel(base);
-    return TRADUCTIONS[k] || usuel(k) || (nom ? (m ? 'M ' : '') + nom + (suffixe && ' ' + (SUFFIXES[suffixe.trim()] || suffixe.trim().toUpperCase())) : n);
-  };
 }
 
 // Extensions japonaises vides chez TCGdex, et promos qu'il ne connaît pas : cartes de TCGplayer (u : prix américain). TCGdex garde la priorité, numéro par numéro

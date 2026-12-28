@@ -1,11 +1,14 @@
 // node build.js : vérifie core.js sur tout le catalogue, puis écrit les quatre pages : index.html, beta.html, us.html, us-beta.html
 const fs = require('fs'), assert = require('assert');
 const core = fs.readFileSync('core.js', 'utf8'), catalogue = fs.readFileSync('cartes.js', 'utf8'), anglais = fs.readFileSync('cartes-en.js', 'utf8'), japonais = fs.readFileSync('cartes-ja-en.js', 'utf8');
+// Chinoises : fabriquées par chinoises.js, absentes du dépôt tant que CardTrader n'a pas donné son accord. Sans elles, pas de bouton CN : les passages ⟪…⟫ de template.html sont retirés
+const chinoises = fs.existsSync('cartes-zh.js') && fs.readFileSync('cartes-zh.js', 'utf8');
 const enUS = t => t.replace('/*US*/false', 'true');
-const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique, ficheTcg } =
-  new Function(catalogue + anglais + core + 'return { CARTES: deplier([...CATALOGUE, ...CATALOGUE_EN]), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique, ficheTcg };')();
+const { CARTES, HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique, ficheTcg, deplierZh } =
+  new Function(catalogue + anglais + core + 'return { CARTES: deplier([...CATALOGUE, ...CATALOGUE_EN]), HEADER, ligne, csv, chercher, numero, tarif, sku, carteManuelle, reprendre, urlFiche, lireCote, suggerer, image, skuUnique, ficheTcg, deplierZh };')();
 const fr = CARTES.filter(c => c.l === 'fr'), ja = CARTES.filter(c => c.l === 'ja'), en = CARTES.filter(c => c.l === 'en');
 const us = new Function(anglais + japonais + enUS(core) + 'return { CARTES: deplier([...CATALOGUE_EN, ...CATALOGUE_JA]), HEADER, ETATS, ligne, csv, chercher, numero, sku, urlFiche, lireCote, ficheTcg };')();
+const zh = chinoises ? new Function(chinoises + 'return CATALOGUE_ZH;')().flatMap(deplierZh) : [];
 const trouve = (cartes, q) => chercher(cartes, q).map(c => c.c + ' ' + c.i);
 
 // Catalogue
@@ -97,10 +100,33 @@ const bloc = 'const US = false;' + fs.readFileSync('session.js', 'utf8');
   statut = 400; await assert.rejects(jeton(), /reconnecte-toi/); assert(!connecte() && !memoire.session);
 })().catch(e => { console.error(e); process.exit(1); });
 
+// Chinoises : CardTrader rangé en extensions, sur des fiches inventées ; puis le vrai catalogue s'il est là
+{
+  const { ranger, prixDemande } = require('./chinoises.js'), offre = (id, euros, p = {}) => ({ user: { id }, graded: false, price: { cents: euros * 100, currency: 'EUR' }, properties_hash: { condition: 'Near Mint', pokemon_language: 'zh-CN', ...p } });
+  // 0,10 € est un appât, 3 € un autre prix du vendeur 2, et les cartes abîmées ou japonaises ne comptent pas
+  assert.deepStrictEqual([prixDemande([offre(1, .1), offre(2, 2), offre(2, 3), offre(3, 4), offre(4, 1, { condition: 'Played' }), offre(5, 1, { pokemon_language: 'jp' })]), prixDemande([offre(1, 2)]), prixDemande()], [2, null, null]);
+  const fiche = (id, name, version, n, r = 'Common') => ({ id, name, version, category_id: 73, fixed_properties: { collector_number: n, pokemon_rarity: r }, image_url: `https://cardtrader.com/uploads/blueprints/image/${id}/preview_a.jpg` });
+  const { catalogue, cotes, ecartees } = ranger([
+    { x: { code: 'csv5', name: 'CSV5: Dark' }, b: [fiche(1, 'A', 'CSV5C | 020/129', '020'), fiche(2, 'A', 'CSV5C | Master Ball Reverse Holo | 020/129', '020'), fiche(3, 'B', 'CSV5C | 021/129', '021'), fiche(4, 'B', 'CSV5C | 021/129', '021'), { ...fiche(5, 'Booster'), category_id: 1 }], p: { 1: [offre(1, 1), offre(2, 2)], 2: [offre(1, 9), offre(2, 10)] } },
+    { x: { code: 'csv5-m', name: 'CSV5: Master Ball Reverse' }, b: [fiche(6, 'C', 'CSV5C | Master Ball Reverse | 022/129', '022')], p: {} },
+    { x: { code: 'cbb1c', name: 'Gem Pack Vol.1' }, b: [fiche(7, 'D', 'Star Reverse Holo | 01-03/09', '01-03/09'), fiche(8, 'E', 'Illustration Rare | 02-01/05', '02-01/05'), fiche(9, 'E', '02-02/05', '02-02/05')], p: {} }], n => n.toLowerCase());
+  const cartes = catalogue.flatMap(deplierZh);
+  assert.deepStrictEqual(cartes.map(c => `${c.c} ${c.n} ${numero(c)} ${c.s} ${c.r} ${c.h}`), ['CSV5 a 020/129 CSV5C Dark Commune false', 'CSV5 b 021/129 CSV5C Dark Commune false', 'CSV5-MASTERBALL a 020/129 CSV5C Dark Master Ball Reverse Master Ball true', 'CSV5-M c 022/129 CSV5C Dark Master Ball Reverse Master Ball true',
+    'CBB1C d 01-03/09 Gem Pack Vol.1 Reverse Star true', 'CBB1C e 02-01/05 Gem Pack Vol.1 Illustration rare true', 'CBB1C e 02-02/05 Gem Pack Vol.1 Commune false']);
+  assert.deepStrictEqual([cotes, ecartees.length, trouve(cartes, '01-03/09'), trouve(cartes, 'd 1-3')], [{ 'CSV5-020': [1], 'CSV5-MASTERBALL-020': [9] }, 1, ['CBB1C 01-03'], ['CBB1C 01-03']]);
+  if (chinoises) {
+    const prix = JSON.parse(fs.readFileSync('cotes-zh.json'));
+    assert(zh.length > 12000 && zh.filter(c => !c.img).length < zh.length / 15 && zh.filter(c => lireCote(ficheTcg(c, prix), '') > 0).length > zh.length * .7, 'catalogue chinois incomplet');
+    assert.strictEqual(new Set(zh.map(c => sku(c, ''))).size, zh.length, 'deux cartes chinoises ont le même SKU');
+    for (const c of zh) { const l = ligne(c, ''); assert(l[2].endsWith(' - CHN') && l.length === HEADER.length && !/undefined|null|NaN/.test(l.join()), l.join()); }
+    for (const [q, id] of [['pikachu 025/151', '151C 025'], ['csv8c 251/207', 'CSV8 251'], ['gem pack 01-03/09', 'CBB1C 01-03']]) assert(trouve(zh, q).includes(id), q);
+  }
+}
+
 // Reconnaissance : empreintes accordées au catalogue, et carte décalée retrouvée parmi deux dessins inventés
 {
   const { lireEmpreintes, controler, contours, reconnaitre } = new Function(fs.readFileSync('reconnaissance.js', 'utf8') + 'return { lireEmpreintes, controler, contours, reconnaitre };')();
-  for (const [f, cartes] of [['empreintes.bin', [...fr, ...ja]], ['empreintes-en.bin', en]]) {
+  for (const [f, cartes] of [['empreintes.bin', [...fr, ...ja]], ['empreintes-en.bin', en], ...chinoises ? [['empreintes-zh.bin', zh]] : []]) {
     const b = fs.readFileSync(f), E = lireEmpreintes(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
     assert(E.n === cartes.length && E.controle === controler(cartes), f + ' : catalogue changé, relancer python3 empreintes.py');
   }
@@ -207,8 +233,8 @@ const version = JSON.stringify(new Date().toISOString());
 // Quatre pages, un seul code : reconnaissance par photo ou non (testeurs premium), France ou États-Unis. Dans template.html, ⟦texte français|English text⟧
 for (const [page, premium, amerique] of [['index.html', false, false], ['beta.html', true, false], ['us.html', false, true], ['us-beta.html', true, true]]) {
   const pays = t => amerique ? enUS(t) : t, n = [fr, ja, en].map(l => l.length);
-  const reperes = { ...(!amerique && { fr: [empreinte('empreintes.bin'), 0, n[0]] }), ja: [empreinte('empreintes.bin'), n[0], n[0] + n[1]], en: [empreinte('empreintes-en.bin'), 0, n[2]] };
-  const texte = fs.readFileSync('template.html', 'utf8').replace(/⟦([^|⟧]*)\|([^⟧]*)⟧/g, (_, francais, english) => amerique ? english : francais);
+  const reperes = { ...(!amerique && { fr: [empreinte('empreintes.bin'), 0, n[0]] }), ja: [empreinte('empreintes.bin'), n[0], n[0] + n[1]], en: [empreinte('empreintes-en.bin'), 0, n[2]], ...(chinoises && !amerique && { zh: [empreinte('empreintes-zh.bin'), 0, zh.length] }) };
+  const texte = fs.readFileSync('template.html', 'utf8').replace(/⟦([^|⟧]*)\|([^⟧]*)⟧/g, (_, francais, english) => amerique ? english : francais).replace(/⟪([^⟫]*)⟫/g, chinoises && !amerique ? '$1' : '');
   const contenu = texte
   .replace('/*CORE*/', () => pays(core))
   .replace('/*SESSION*/', () => fs.readFileSync('session.js', 'utf8'))
@@ -218,11 +244,11 @@ for (const [page, premium, amerique] of [['index.html', false, false], ['beta.ht
   .replace('/*OUVRIER*/', empreinte('reconnaissance.js')).replace('/*EMPREINTES*/{}', () => JSON.stringify(reperes))
   .replace(/(src(?:=|: )["'])(cartes[\w-]*\.js)/g, (_, avant, f) => avant + empreinte(f))
   .replace("/*VERSION*/'dev'", () => version);
-  assert(!/[⟦⟧]/.test(texte), page + ' : traduction mal fermée');
+  assert(!/[⟦⟧⟪⟫]/.test(texte), page + ' : traduction mal fermée');
   // Aucun mot français ne doit rester dans l'app américaine. Les commentaires restent en français
   if (amerique) { const reste = texte.replace(/<style>[\s\S]*?<\/style>/, '').replace(/(^|\s)\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter(l => /[àâçèêëîïôùûœ]|é(?!mon)|\b(carte absente|ta liste|ton|les)\b/i.test(l)); assert(!reste.length, page + ', texte français : ' + reste.join('\n').slice(0, 1500)); }
   const sansDate = t => t.replace(/const VERSION = "[^"]+"/, '');
   if (!verifier) fs.writeFileSync(page, contenu);
   else assert(sansDate(fs.readFileSync(page, 'utf8')) === sansDate(contenu), page + ' : relancer node build.js avant de publier');
 }
-console.log('OK', fr.length, 'cartes FR,', ja.length, 'cartes JAP,', en.length, 'cartes EN');
+console.log('OK', fr.length, 'cartes FR,', ja.length, 'cartes JAP,', en.length, 'cartes EN,', zh.length, 'cartes CN');

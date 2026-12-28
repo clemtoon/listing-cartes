@@ -8,11 +8,14 @@
 !cartes.js
 !cartes-en.js
 !cartes-ja-en.js
+!cartes-zh.js
 !cotes.json
+!cotes-zh.json
 !cotes-us.json
 !core.js
 !reconnaissance.js
 !empreintes.bin
 !empreintes-en.bin
+!empreintes-zh.bin
 !apple-touch-icon.png
 !aide-import.png

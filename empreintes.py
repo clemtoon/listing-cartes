@@ -1,4 +1,4 @@
-# python3 empreintes.py [dossier] : écrit empreintes.bin (cartes.js) et empreintes-en.bin (cartes-en.js), à refaire après chaque catalogue.js. Demande numpy et Pillow.
+# python3 empreintes.py [dossier] : écrit empreintes.bin (cartes.js), empreintes-en.bin (cartes-en.js) et, s'il est là, empreintes-zh.bin (cartes-zh.js), à refaire après chaque catalogue.js. Demande numpy et Pillow.
 # Avec le dossier de l'ancien catalogue (ses cartes.js et cartes-en.js), celui des empreintes actuelles, seules les nouvelles images sont téléchargées et les autres empreintes ne bougent pas.
 # Sans lui, tout est recalculé (environ 8 min). shortcut: les axes restent ceux du premier calcul, à refaire en entier si la reconnaissance baisse
 import io, json, os, subprocess, sys, time, urllib.request
@@ -7,9 +7,9 @@ import numpy as np
 from PIL import Image
 
 K, SENS, D = 128, 8, 704  # composantes gardées, directions de contour, mesures par image
-JS = "const fs=require('fs'),lire=f=>fs.readFileSync(f,'utf8');const [C,n]=new Function(lire(process.argv[1])+lire('core.js')+lire('reconnaissance.js')+'const C=deplier(typeof CATALOGUE===`undefined`?CATALOGUE_EN:CATALOGUE);return [C,controler(C)]')();console.log(JSON.stringify([C.map(c=>c.img||''),n]))"
+JS = "const fs=require('fs'),lire=f=>fs.readFileSync(f,'utf8');const [C,n]=new Function(lire(process.argv[1])+lire('core.js')+lire('reconnaissance.js')+'const C=typeof CATALOGUE!==`undefined`?deplier(CATALOGUE):typeof CATALOGUE_EN!==`undefined`?deplier(CATALOGUE_EN):CATALOGUE_ZH.flatMap(deplierZh);return [C,controler(C)]')();console.log(JSON.stringify([C.map(c=>c.img||''),n]))"
 catalogue = lambda f: json.loads(subprocess.run(['node', '-e', JS, f], capture_output=True, check=True, text=True).stdout)
-PAIRES = [('cartes.js', 'empreintes.bin'), ('cartes-en.js', 'empreintes-en.bin')]
+PAIRES = [('cartes.js', 'empreintes.bin'), ('cartes-en.js', 'empreintes-en.bin')] + [('cartes-zh.js', 'empreintes-zh.bin')] * os.path.exists('cartes-zh.js')
 listes = [catalogue(f) for f, _ in PAIRES]
 urls = [u for l, _ in listes for u in l]
 

@@ -5,7 +5,7 @@ const HEADER = US ? ['Category','Sub Category','Title','Description','Quantity',
   : ['Catégorie','Sous-catégorie','Titre','Description','Quantité','Type','Prix','Profil de livraison','Offres Acceptées','Matières dangereuses','État','Coût par article','SKU',...[1,2,3,4,5,6,7,8].map(i => 'Image URL ' + i)];
 
 // carte : { l: langue, c: code extension, s: extension, i: numéro, t: total, n: nom, j: nom japonais, h: holo, r: rareté, e: existe en Édition 1, v: existe en reverse, img, o: logo }
-const LANGUES = US ? { en: 'English', ja: 'Japanese' } : { fr: 'Français', ja: 'Japonais', en: 'Anglais' };
+const LANGUES = US ? { en: 'English', ja: 'Japanese' } : { fr: 'Français', ja: 'Japonais', en: 'Anglais', zh: 'Chinois simplifié' };
 
 // Adresse de la petite image, selon les options de la carte : i = TCGdex dans sa langue ; e, s, d = TCGdex en anglais, espagnol, allemand ; x = Scrydex ; un nombre = produit TCGplayer
 function image(o, i, img, x) {
@@ -16,13 +16,16 @@ function image(o, i, img, x) {
 }
 
 // Déplie cartes.js : une extension = { l, c, s, j, a, t, o, e, img (dossier TCGdex), x (code Scrydex), cartes: [[numéro, nom, options, rareté, nom japonais]] }
+// Chinoises (chinoises.js) : la dernière case est l'image chez CardTrader, et le total suit le numéro quand il n'est pas celui de l'extension (01-03/09 dans les Gem Packs)
+const deplierZh = ({ cartes, ...x }) => cartes.map(([n0, n, o, r, image]) => { const [i, t = x.t] = n0.split('/');
+  return { ...x, i, t, n, r, u: 1, h: o === 'h', v: false, img: image ? 'https://www.cardtrader.com/uploads/blueprints/image/' + image : '' }; });
 const deplier = catalogue => catalogue.flatMap(({ cartes, img, x: scrydex, a, j: sj, ...x }) => cartes.map(([i, n, o, r, j]) =>
   ({ ...x, i, n, r, j, a, sj, h: o.includes('h'), v: o.includes('r'), ...(o.includes('u') && { u: 1 }), img: image(o, i, img, scrydex) })));
 
 // 05/62 (5/62 aux États-Unis), TG12/TG30 ; pas de total pour les promos ni pour les sous-séries (RC5, H12)
 const numero = c => {
   const i = !US && /^\d$/.test(c.i) ? '0' + c.i : c.i, serie = i.match(/^\D*/)[0];
-  return c.t && String(c.t).startsWith(serie) ? i + '/' + (serie ? c.t : String(c.t).padStart(i.length, '0')) : i; // 001/048, comme imprimé
+  return c.t && String(c.t).startsWith(serie) ? i + '/' + (serie ? c.t : String(c.t).padStart(i.split('-').pop().length, '0')) : i; // 001/048, comme imprimé
 };
 
 // Fiche TCGdex d'une carte, qui contient sa cote (le « ? » de Zarbi y est écrit %3F)
@@ -70,7 +73,7 @@ function ligne(c, v, prix = tarif(c, v), photos = [], etat = '') {
     `Pokémon card ${c.n}${c.j ? ` (${c.j})` : ''} ${numero(c)} from ${c.s}.\n${infos(c)}\nSingle card.\n${etat ? `Condition: ${ETATS[etat]}, s` : 'S'}ee photos and live show.`,
     1, 'Auction', prix, '0-1 oz', 'TRUE', 'Not Hazmat', ETATS[etat] || '', '', sku(c, v), ...huit];
   return ['Trading Card Games', 'Cartes Pokémon',
-    `${c.n} ${numero(c)} - ${c.s}${{ ed1: ' - EDITION 1', rev: ' - REVERSE' }[v] || ''}${{ ja: ' - JAP', en: ' - ANG' }[c.l] || ''}`,
+    `${c.n} ${numero(c)} - ${c.s}${{ ed1: ' - EDITION 1', rev: ' - REVERSE' }[v] || ''}${{ ja: ' - JAP', en: ' - ANG', zh: ' - CHN' }[c.l] || ''}`,
     `Carte Pokémon ${c.n}${c.j ? ` (${c.j})` : ''} n° ${numero(c)} de l’extension ${c.s}.\n${infos(c)}\nCarte à l’unité.\nÉtat ${etat ? `: ${etat} (${ETATS[etat]}), ` : ''}vu en live & sur photos.`,
     1, 'Auction', prix, 'De 20 g à <100 g', 'TRUE', 'Not Hazmat', '', '', sku(c, v), ...huit];
 }
@@ -96,16 +99,16 @@ const csv = lignes => '﻿' + [HEADER, ...lignes].map(l => l.map(v => {
 const plat = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const mots = s => plat(s).split(/[\s\-'’()[\]#,;:]+/).filter(Boolean);
 // Comme c'est écrit sur la carte : « SVP FR 156 », « 156/SV-P », « n°156 » → code et numéro
-const saisie = q => plat(q).replace(/fr(?=\s*\d)/g, ' ').replace(/\/(?=\w+-p\b)/g, ' ').replace(/\bn\s*[°º]\s*/g, ' ');
+const saisie = q => plat(q).replace(/fr(?=\s*\d)/g, ' ').replace(/\/(?=\w+-p\b)/g, ' ').replace(/\bn\s*[°º]\s*/g, ' ').replace(/(\d)-(?=\d)/g, '$1_'); // 01-03 : un seul numéro (Gem Packs)
 const sansZeros = s => s.replace(/(^|\D)0+(?=\d)/g, '$1');
 
 // Mots cherchables d'une carte, préparés à la première recherche
 const INDEX = new WeakMap();
 const indexer = c => INDEX.get(c) || INDEX.set(c, {
   nom: plat(c.n), mots: mots([c.n, c.s, c.c, c.a, c.j, c.sj].filter(Boolean).join(' ')),
-  num: sansZeros(plat(c.i)), chiffres: c.t ? '' : sansZeros(plat(c.i).replace(/^\D+/, '')), // promo SWSH277 : « swsh 277 » aussi
+  num: sansZeros(saisie(c.i)), chiffres: c.t ? '' : sansZeros(plat(c.i).replace(/^\D+/, '')), // promo SWSH277 : « swsh 277 » aussi
   colles: [c.c, c.a].filter(Boolean).map(k => sansZeros(plat(k + c.i))), // svp156
-  complet: sansZeros(plat(c.i + '/' + (c.t || ''))),
+  complet: sansZeros(saisie(c.i) + '/' + plat(c.t || '')),
 }).get(c);
 
 // Chaque mot doit être le début d'un mot (nom, extension, code) ou le numéro de la carte (6, 006, 006/165, TG12)

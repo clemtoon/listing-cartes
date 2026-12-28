@@ -25,6 +25,14 @@ const SERVICES = {
     const jours = Math.min(...fiches.map(f => (Date.now() - new Date(f.pricing?.cardmarket?.updated)) / 864e5 || 0));
     if (jours > 5) throw new Error(`prix Cardmarket arrêtés depuis ${Math.floor(jours)} jours chez TCGdex`);
   },
+  // Supabase lance les robots (private.lancer_robot). S'il s'arrête, ou si sa clé GitHub ne vaut plus rien, le lancement de secours de GitHub finit par passer ici
+  'l’horloge des robots': async () => {
+    if (!process.env.GH_TOKEN) return;
+    const r = await demander(`https://api.github.com/repos/${process.env.GH_REPO}/actions/workflows/alertes.yml/runs?event=workflow_dispatch&per_page=1`, { headers: { authorization: 'Bearer ' + process.env.GH_TOKEN, 'user-agent': 'EasyList' } });
+    verifier(r.code === 200, r);
+    const heures = (Date.now() - new Date(JSON.parse(r.texte).workflow_runs[0]?.created_at || 0)) / 36e5;
+    if (heures > 3) throw new Error(`Supabase n'a plus lancé les robots depuis ${Math.floor(heures)} h (clé GitHub « github_robots » expirée ?)`);
+  },
   'l’envoi du CSV par mail': async () => { const r = await demander(SERVEUR, { method: 'POST', body: '{}' }); verifier(r.texte.includes('adresse mail invalide'), r); },
 };
 

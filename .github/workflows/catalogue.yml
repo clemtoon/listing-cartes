@@ -4,13 +4,23 @@
 # Prévient par une issue : refermée d'office si tout va bien, laissée ouverte si la mise à jour a été bloquée (le site garde alors l'ancien catalogue).
 name: Catalogue
 on:
-  schedule: [{ cron: '37 2 * * *' }]
+  schedule: [{ cron: '37 2 * * *' }] # secours : souvent en retard ou sauté, c'est Supabase qui lance ce robot à l'heure (comptes.sql)
   workflow_dispatch: { inputs: { complet: { description: 'Tout relire, même sans nouvelle carte', type: boolean, default: false } } }
 permissions: { contents: write, issues: write, actions: write }
 concurrency: publication
 env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
 jobs:
+  # Le lancement de secours ne sert à rien si celui de Supabase a déjà réussi cette nuit
+  horloge:
+    runs-on: ubuntu-latest
+    outputs: { deja: '${{ steps.x.outputs.deja }}' }
+    steps:
+      - id: x
+        if: github.event_name == 'schedule'
+        run: echo "deja=$(gh api "repos/$GH_REPO/actions/workflows/catalogue.yml/runs?event=workflow_dispatch&status=success&created=>$(date -u -d '-20 hours' +%FT%TZ)" --jq .total_count)" >> "$GITHUB_OUTPUT"
   catalogue:
+    needs: horloge
+    if: github.event_name != 'schedule' || needs.horloge.outputs.deja == '0'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

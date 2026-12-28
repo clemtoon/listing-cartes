@@ -1,4 +1,4 @@
-# Toutes les 30 min environ (GitHub prend parfois du retard) : le site, la connexion, les prix et l'envoi du CSV répondent-ils ?
+# Toutes les 30 min, lancé par Supabase (comptes.sql) ; le « schedule » de GitHub, souvent en retard ou sauté, est un secours : le site, la connexion, les prix et l'envoi du CSV répondent-ils ?
 # Une issue par panne, donc un mail ; refermée avec un second mail quand c'est réparé.
 name: Alertes
 on:

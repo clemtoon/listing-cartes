@@ -194,6 +194,22 @@ $$;
 revoke all on function private.sauvegarder from public;
 select cron.schedule('easylist-sauvegarde', '15 3 * * *', 'select private.sauvegarder()');
 
+-- L'horloge des robots GitHub, qui saute la plupart de ses propres lancements programmés. Sans le secret, ne fait rien.
+-- Secret « github_robots » (Supabase, Vault) : clé GitHub limitée à listing-cartes et easylist-sauvegardes, permission Actions seulement
+create extension if not exists pg_net with schema extensions;
+create function private.lancer_robot(depot text, robot text) returns bigint language sql set search_path = '' as $$
+  select net.http_post(
+    url := format('https://api.github.com/repos/clemtoon/%s/actions/workflows/%s.yml/dispatches', depot, robot),
+    body := '{"ref": "main"}'::jsonb,
+    headers := jsonb_build_object('authorization', 'Bearer ' || btrim(decrypted_secret, E' \n\r\t'), 'accept', 'application/vnd.github+json', 'content-type', 'application/json', 'user-agent', 'EasyList'),
+    timeout_milliseconds := 10000)
+  from vault.decrypted_secrets where name = 'github_robots';
+$$;
+revoke all on function private.lancer_robot from public;
+select cron.schedule('easylist-catalogue', '37 2 * * *', $$select private.lancer_robot('listing-cartes', 'catalogue')$$);
+select cron.schedule('easylist-copie', '52 3 * * *', $$select private.lancer_robot('easylist-sauvegardes', 'copie')$$);
+select cron.schedule('easylist-alertes', '11,41 * * * *', $$select private.lancer_robot('listing-cartes', 'alertes')$$);
+
 -- Rend à un vendeur ses listes telles qu'elles étaient : select private.restaurer('jean', '2026-12-28');
 -- Elles arrivent dans ses « Lots exportés », d'où il peut les reprendre. Rien de ce qu'il a aujourd'hui n'est touché.
 create function private.restaurer(identifiant text, jour date) returns int language plpgsql set search_path = '' as $$

@@ -114,6 +114,7 @@ poser toutes les questions d'un coup, tout faire, une seule mise à jour publié
 
 ## Robots (GitHub Actions) et sécurité
 
+- **Horloge** : Supabase lance les robots à l'heure (`private.lancer_robot`, dans `comptes.sql`), avec une clé GitHub rangée dans son coffre (Vault, `github_robots`). GitHub saute la plupart de ses propres lancements (28/12/2026 : une alerte en 9 h, catalogue et copie jamais partis) : son « schedule » reste en secours. Si l'horloge s'arrête, alerte « Panne : l’horloge des robots ».
 - **Catalogue** (`catalogue.yml`), chaque nuit : s'il y a de nouvelles cartes chez TCGdex, il les ajoute, passe tous les contrôles, publie **sans attendre** (choix de Clément, pour les cartes seulement) et prévient par une issue. Le lundi il relit tout. Bloqué, il laisse l'ancien catalogue en ligne et une issue ouverte.
 - Il écrit sur `main` : avant de travailler, `git fetch` puis fusionner `origin/main` dans sa branche. `index.html` et `beta.html` se contredisent à chaque fois : `node build.js` les refait.
 - **Tests** (`tests.yml`) à chaque envoi. Publier l'app : pousser la branche, attendre qu'il soit vert, demander l'accord de Clément, pousser sur `main`, puis `node tests/en-ligne.js`.

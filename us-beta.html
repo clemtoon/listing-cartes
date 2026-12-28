@@ -231,6 +231,17 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 @keyframes briller { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes eclair { from { opacity: .85; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } .tourne, button[aria-busy="true"]::before { animation-duration: 1.4s !important; } }
+/* Langues : un drapeau dans chaque bouton, vif et au vent sur la langue choisie (voir DRAPEAUX), adouci sur les autres */
+:is(#langues, #scan-langues) { gap: 7px; justify-content: center; padding: 0 3px; background: none; }
+:is(#langues, #scan-langues)::before { display: none; }
+:is(#langues, #scan-langues) button { flex: none; width: 54px; min-height: 46px; padding: 0; border-radius: 9px; font-size: 15px; font-weight: 800; transition: scale .3s var(--rebond); }
+:is(#langues, #scan-langues) canvas { position: absolute; inset: 0; width: 100%; height: 46px; opacity: .42; transition: opacity .25s; }
+:is(#langues, #scan-langues) span { position: relative; color: #25222f; }
+.nuit #langues span, #scan-langues span { color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+:is(#langues, #scan-langues) [aria-pressed="true"] { scale: 1.12; }
+:is(#langues, #scan-langues) [aria-pressed="true"] canvas { opacity: 1; filter: drop-shadow(0 1px 1.5px #0006); }
+:is(#langues, #scan-langues) [aria-pressed="true"] span { color: #fff; -webkit-text-stroke: 4px #1a1626; paint-order: stroke fill; text-shadow: none; }
+@media (max-width: 359px) { :is(#langues, #scan-langues) { gap: 5px; } :is(#langues, #scan-langues) button { width: 46px; font-size: 13px; } }
 .prix input { text-align: left; width: 3.4ch; } #etats { gap: 5px; } #etats span { font-size: 14px; margin-right: 4px; }
 </style>
 </head>
@@ -248,7 +259,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <main id="vue-ajout">
   <header class="champ">
     <div class="haut"><span class="marque">EasyList</span>
-      <div class="segments" id="langues" role="group" aria-label="Card language"><button data-l="en">English</button><button data-l="ja">Japanese</button></div><button class="rond aide" aria-label="Help">?</button></div>
+      <div class="segments" id="langues" role="group" aria-label="Card language"><button data-l="en" aria-label="EN, English"><span>EN</span></button><button data-l="ja" aria-label="JP, Japanese"><span>JP</span></button></div><button class="rond aide" aria-label="Help">?</button></div>
     <h1 id="question">Which card?</h1>
     <div class="recherche">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
@@ -318,7 +329,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <div class="entete">
     <button id="fermer" class="rond" aria-label="Cancel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <div><b id="titre"></b><span class="doux petit" id="sous-titre"></span></div>
-    <div class="segments" id="scan-langues" role="group" aria-label="Card language"><button data-l="en">English</button><button data-l="ja">Japanese</button></div>
+    <div class="segments" id="scan-langues" role="group" aria-label="Card language"><button data-l="en" aria-label="EN, English"><span>EN</span></button><button data-l="ja" aria-label="JP, Japanese"><span>JP</span></button></div>
     <button class="leger" id="vers-liste"></button>
   </div>
   <div class="vue"><video id="video" autoplay muted playsinline></video><div id="cadre"></div><p id="consigne" role="status"></p><div id="propositions"></div><div id="vignettes"></div></div>
@@ -355,7 +366,8 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <details name="aide"><summary>Why should I check prices?</summary><p>We get one price per version, whatever the condition: a damaged card can be worth much less, a perfect one more. With no market price, the app uses $3, $5 or $15, or asks you for the price when the card could be expensive. For your valuable cards, compare with listings on <a href="https://www.tcgplayer.com/search/pokemon/product" target="_blank" rel="noopener">TCGplayer</a>.</p></details>
   <details name="aide"><summary>I didn’t get the email</summary><p>Check your spam folder. Otherwise, go to My list, “Exported batches”, then “Resend CSV”. You can also get the file without email.</p></details>
   <details name="aide"><summary>Is my list saved?</summary><p>Yes, online. Log in with the same username on another phone and you’ll find it there.</p></details>
-  <details name="aide" id="nouveautes"><summary>Version 1.5: what’s new?</summary><ul>
+  <details name="aide" id="nouveautes"><summary>Version 1.6: what’s new?</summary><ul>
+    <li>Flags to pick the card language: EN or JP.</li>
     <li>EasyList is now in English, with 21,000 English cards, nearly 20,000 Japanese cards and prices in dollars.</li>
   </ul></details>
   <button class="leger" id="aide-retour">Ask another question</button>
@@ -366,7 +378,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes-en.js?v=f1f84e3b"></script><script src="cartes-ja-en.js?v=cc329c14"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-28T00:20:38.103Z";
+const VERSION = "2026-12-28T00:40:54.426Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours
@@ -830,6 +842,41 @@ for (const s of document.querySelectorAll('.segments')) {
   new MutationObserver(() => placer(touche ? '.32s' : '0s')).observe(s, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
   new ResizeObserver(() => placer('0s')).observe(s);
 }
+
+// Drapeaux des langues : [couleur, tracé] dans un cadre de 60 × 40
+const DRAPEAUX = {
+  fr: [['#fff', 'M0 0h60v40H0z'], ['#0a2f9c', 'M0 0h20v40H0z'], ['#e8283c', 'M40 0h20v40H40z']],
+  ja: [['#fff', 'M0 0h60v40H0z'], ['#d3143c', 'M30 7a13 13 0 1 0 .01 0z']],
+  en: [['#fff', 'M0 0h60v40H0z'], ['#cc2038', [0, 2, 4, 6, 8, 10, 12].map(i => `M0 ${i * 40 / 13}h60v3.08H0z`).join('')], ['#1c2f6e', 'M0 0h27v21.5H0z'], ['#fff', [4, 10.5, 17].flatMap(y => [4, 10.3, 16.6, 22.9].map(x => `M${x - 1.5} ${y}a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0z`)).join('')]],
+};
+// Le tissu est redessiné colonne par colonne : l'onde grandit en s'éloignant du mât (à gauche), une ombre suit les plis
+function drapeau(b) {
+  const E = 3, marge = 5 * E, toile = el('canvas', { width: 54 * E, height: 46 * E }), haut = toile.height - 2 * marge, g = toile.getContext('2d'), plat = el('canvas', { width: 240, height: 160 }), p = plat.getContext('2d');
+  p.scale(4, 4); for (const [couleur, trace] of DRAPEAUX[b.dataset.l]) { p.fillStyle = couleur; p.fill(new Path2D(trace)); }
+  b.prepend(toile);
+  return t => {
+    g.clearRect(0, 0, toile.width, toile.height);
+    for (let x = 0; x < toile.width; x++) {
+      const u = x / toile.width, phase = u * 6.5 - t / 420, y = marge + E * (.3 + 1.5 * u) * Math.sin(phase), pli = Math.cos(phase) * (.25 + .4 * u);
+      const r = 5 * E, bord = Math.min(x + .5, toile.width - x - .5), coin = bord < r ? r - Math.sqrt(r * r - (r - bord) ** 2) : 0, h = haut - 2 * coin; // coins arrondis
+      g.drawImage(plat, u * plat.width, coin / haut * plat.height, 1, h / haut * plat.height, x, y + coin, 1, h);
+      g.fillStyle = pli > 0 ? `rgba(10,8,30,${.34 * pli})` : `rgba(255,255,255,${-.3 * pli})`; g.fillRect(x, y + coin, 1, h);
+    }
+  };
+}
+const auVent = new Map(), visibles = new Set(); // seul le drapeau choisi bouge, et seulement s'il est à l'écran
+let dernier = 0;
+function souffler(t) {
+  if (!visibles.size || calme.matches) { dernier = 0; return; }
+  if (t - dernier > 30) { dernier = t; for (const b of visibles) if (b.ariaPressed === 'true') auVent.get(b)(t); } // 30 images par seconde suffisent
+  requestAnimationFrame(souffler);
+}
+const guetteur = new IntersectionObserver(vus => {
+  const arret = !visibles.size;
+  for (const { target, isIntersecting } of vus) visibles[isIntersecting ? 'add' : 'delete'](target);
+  if (arret && visibles.size) requestAnimationFrame(souffler);
+});
+for (const b of document.querySelectorAll('[data-l]')) { auVent.set(b, drapeau(b)); auVent.get(b)(700); guetteur.observe(b); }
 
 // Champ prix avec − et +, utilisé dans la fiche et dans la liste
 function champPrix(valeur, change) {

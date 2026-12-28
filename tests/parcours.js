@@ -28,7 +28,8 @@ lancer(async () => {
     await p.waitForFunction(n => liste.length === n + 1 && !carte && $('fiche').hidden, n);
   };
   await p.click('#langues [data-l=ja]'); await p.waitForTimeout(700);
-  dit('pastille sous Japonais', await p.evaluate(() => Math.abs(parseFloat($('langues').style.getPropertyValue('--x')) - $('langues').children[1].offsetLeft) < 1));
+  const image = l => p.evaluate(l => document.querySelector(`#langues [data-l=${l}] canvas`).toDataURL(), l), jp = await image('ja'), fr = await image('fr'); await p.waitForTimeout(300);
+  dit('le vent souffle sur la langue choisie seulement', await image('ja') !== jp && await image('fr') === fr);
   await p.click('#langues [data-l=fr]');
 
   await p.fill('#q', 'ectoplasma'); await p.click('.choix >> nth=1'); await camera(); await p.waitForTimeout(500);

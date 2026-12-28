@@ -78,6 +78,17 @@ create policy "lire ses retours, ou tous pour l'administrateur" on public.retour
   using (qui = (select auth.uid()) or (select auth.jwt()) -> 'app_metadata' -> 'admin' = 'true'::jsonb);
 create policy "administrateur : marquer traité" on public.retours for update to authenticated
   using ((select auth.jwt()) -> 'app_metadata' -> 'admin' = 'true'::jsonb);
+-- 20 retours par testeur et par 24 h. Le verrou fait passer un par un ceux envoyés en même temps
+create function private.limiter_retours() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('retours ' || new.qui, 0));
+  if (select count(*) from public.retours where qui = new.qui and quand > now() - interval '1 day') >= 20 then
+    raise exception using message = case when auth.jwt() -> 'app_metadata' ->> 'marche' = 'us' then 'limit of 20 per day reached' else 'limite de 20 par jour atteinte' end;
+  end if;
+  return new;
+end $$;
+revoke execute on function private.limiter_retours() from public;
+create trigger limite before insert on public.retours for each row execute function private.limiter_retours();
 
 -- Fonctions de admin.html. Le droit est relu dans la base à chaque appel, pas dans le jeton
 create function private.exiger_admin() returns void language plpgsql security definer set search_path = '' as $$

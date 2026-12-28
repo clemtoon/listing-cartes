@@ -1,6 +1,6 @@
 // Une page déjà ouverte passe seule à la nouvelle version, sans jamais couper le vendeur dans ce qu'il fait
-const { dit, lire, serveur, navigateur, telephone, lancer } = require('./outils.js');
-const futur = f => (lire(f) + '').replace(/const VERSION = "[^"]+"/, 'const VERSION = "2090-01-01T00:00:00.000Z"');
+const { dit, lire, serveur, navigateur, telephone, lancer } = require('./outils.js'), barriere = require('../barriere.js');
+const futur = f => barriere((lire(f) + '').replace(/const VERSION = "[^"]+"/, 'const VERSION = "2090-01-01T00:00:00.000Z"'));
 lancer(async () => {
   const b = await navigateur();
   const cas = async (nom, f) => {
@@ -27,7 +27,7 @@ lancer(async () => {
     cas('serveur qui hésite entre deux versions : pas de boucle', async (s, ouvrir) => { let n = 0; s.page = f => n++ % 2 ? futur(f) : lire(f); await ouvrir('/').catch(() => {}); n = 0; await new Promise(o => setTimeout(o, 2500)); return n < 6; }),
     cas('ne revient jamais à une version plus ancienne', async (s, ouvrir) => { s.page = futur; const p = await ouvrir('/'); s.page = lire; await reveil(p); await p.waitForTimeout(1500); return await version(p) === '2090'; }),
     cas('une version cassée peut se remplacer', async (s, ouvrir, U) => {
-      s.page = f => (lire(f) + '').replace('const CARTES = deplier', 'throw 1; const CARTES = deplier'); const p = await (await b.newContext()).newPage(); await p.goto(U + '/');
+      s.page = f => barriere((lire(f) + '').replace('const CARTES = deplier', 'throw 1; const CARTES = deplier')); const p = await (await b.newContext()).newPage(); await p.goto(U + '/');
       s.page = futur; await reveil(p); await neuve(p);
     }),
   ]);

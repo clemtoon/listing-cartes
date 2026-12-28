@@ -226,12 +226,17 @@ if (process.argv[2] && !verifier) fs.writeFileSync(process.argv[2], mails[0].htm
 // ?v= : l'iPhone recharge cartes.js quand il change
 const empreinte = f => f + '?v=' + require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8);
 const version = JSON.stringify(new Date().toISOString());
+const barriere = require('./barriere.js');
+{ // admin.html est écrit à la main : seule sa barrière est refaite ici
+  const admin = fs.readFileSync('admin.html', 'utf8');
+  if (!verifier) fs.writeFileSync('admin.html', barriere(admin)); else assert(barriere(admin) === admin, 'admin.html : relancer node build.js avant de publier');
+}
 // Quatre pages, un seul code : reconnaissance par photo ou non (testeurs premium), France ou États-Unis. Dans template.html, ⟦texte français|English text⟧
 for (const [page, premium, amerique] of [['index.html', false, false], ['beta.html', true, false], ['us.html', false, true], ['us-beta.html', true, true]]) {
   const pays = t => amerique ? enUS(t) : t, n = [fr, ja, en].map(l => l.length);
   const reperes = { ...(!amerique && { fr: [empreinte('empreintes.bin'), 0, n[0]] }), ja: [empreinte('empreintes.bin'), n[0], n[0] + n[1]], en: [empreinte('empreintes-en.bin'), 0, n[2]], ...(!amerique && { zh: [empreinte('empreintes-zh.bin'), 0, zh.length] }) };
   const texte = fs.readFileSync('template.html', 'utf8').replace(/⟦([^|⟧]*)\|([^⟧]*)⟧/g, (_, francais, english) => amerique ? english : francais);
-  const contenu = texte
+  const contenu = barriere(texte
   .replace('/*CORE*/', () => pays(core))
   .replace('/*SESSION*/', () => fs.readFileSync('session.js', 'utf8'))
   .replace('/*LOTS*/', () => fs.readFileSync('lots.js', 'utf8'))
@@ -239,12 +244,12 @@ for (const [page, premium, amerique] of [['index.html', false, false], ['beta.ht
   .replace('/*PREMIUM*/false', premium)
   .replace('/*OUVRIER*/', empreinte('reconnaissance.js')).replace('/*EMPREINTES*/{}', () => JSON.stringify(reperes))
   .replace(/(src(?:=|: )["'])(cartes[\w-]*\.js)/g, (_, avant, f) => avant + empreinte(f))
-  .replace("/*VERSION*/'dev'", () => version);
+  .replace("/*VERSION*/'dev'", () => version));
   assert(!/[⟦⟧]/.test(texte), page + ' : traduction mal fermée');
   // Aucun mot français ne doit rester dans l'app américaine. Les commentaires restent en français
   if (amerique) { const reste = texte.replace(/<style>[\s\S]*?<\/style>/, '').replace(/(^|\s)\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter(l => /[àâçèêëîïôùûœ]|é(?!mon)|\b(carte absente|ta liste|ton|les)\b/i.test(l)); assert(!reste.length, page + ', texte français : ' + reste.join('\n').slice(0, 1500)); }
-  const sansDate = t => t.replace(/const VERSION = "[^"]+"/, '');
+  const sansDate = t => t.replace(/const VERSION = "[^"]+"/, '').replace(/'sha256-[^']+'/g, '');
   if (!verifier) fs.writeFileSync(page, contenu);
-  else assert(sansDate(fs.readFileSync(page, 'utf8')) === sansDate(contenu), page + ' : relancer node build.js avant de publier');
+  else { const publiee = fs.readFileSync(page, 'utf8'); assert(barriere(publiee) === publiee && sansDate(publiee) === sansDate(contenu), page + ' : relancer node build.js avant de publier'); }
 }
 console.log('OK', fr.length, 'cartes FR,', ja.length, 'cartes JAP,', en.length, 'cartes EN,', zh.length, 'cartes CN');

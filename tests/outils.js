@@ -41,6 +41,7 @@ async function telephone(b, { compte = { premium: true }, ...options } = {}) {
   const c = await b.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, deviceScaleFactor: 1, ...options }), p = await c.newPage();
   p.setDefaultTimeout(20000);
   p.on('pageerror', e => dit('erreur dans la page : ' + e.message, false));
+  p.on('console', m => /Content Security Policy/.test(m.text()) && dit('bloqué par la barrière : ' + m.text().slice(0, 200), false));
   p.on('dialog', d => { dit('boîte du navigateur : ' + d.message(), false); d.accept(); });
   if (compte) await p.addInitScript(x => localStorage.getItem('session') || localStorage.setItem('session', JSON.stringify({ id: 'd', nom: 'jean', jeton: 'x', relance: 'r', fin: Date.now() + 1e9, ...x })), compte);
   await p.route('**/auth/v1/**', r => r.fulfill({ headers: ok, json: { access_token: 'x', refresh_token: 'r', expires_in: 3600, user: { id: 'd', email: 'jean@testeur.invalid', app_metadata: { testeur: true } } } }));

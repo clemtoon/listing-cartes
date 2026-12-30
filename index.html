@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; child-src 'self'; frame-src 'none'; img-src https: data: blob: 'self'; script-src 'self' 'sha256-IVyQiG+i4R0M+DZG7FCaF9166ZwS7gTMQ9pEVyyGdwk=' 'sha256-ZvmCF9uo9VBb7pRErlYwZlNHEJZbFqiwwuR4zkVqJrA='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://kgxxqzmpqseaukqybikt.supabase.co https://api.tcgdex.net https://script.google.com https://script.googleusercontent.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; child-src 'self'; frame-src 'none'; img-src https: data: blob: 'self'; script-src 'self' 'sha256-IVyQiG+i4R0M+DZG7FCaF9166ZwS7gTMQ9pEVyyGdwk=' 'sha256-+aSFANtMx5d+eqdwdXKpHLmraZbRARxfqwwTgtkmcog='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://kgxxqzmpqseaukqybikt.supabase.co https://api.tcgdex.net https://script.google.com https://script.googleusercontent.com">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -369,9 +369,9 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <details name="aide"><summary>Pourquoi vérifier les prix ?</summary><p>On ne reçoit qu’un prix par carte, toutes langues, tous états et toutes éditions confondus. Une 1re&nbsp;Édition ou une carte abîmée peut valoir bien plus, ou bien moins. Sans cote, l’app met 3, 5 ou 15&nbsp;€ par défaut. Pour tes cartes chères, compare avec les annonces sur <a href="https://www.cardmarket.com/fr/Pokemon" target="_blank" rel="noopener">Cardmarket</a>.</p></details>
   <details name="aide"><summary>Je n’ai pas reçu le mail</summary><p>Regarde dans tes spams. Sinon, va dans Ma liste, «&nbsp;Lots exportés&nbsp;», puis «&nbsp;Renvoyer le CSV&nbsp;». Tu peux aussi récupérer le fichier sans mail.</p></details>
   <details name="aide"><summary>Ma liste est-elle sauvegardée ?</summary><p>Oui, en ligne. Connecte-toi avec le même identifiant sur un autre téléphone, tu la retrouves.</p></details>
-  <details name="aide" id="nouveautes"><summary>Version 1.7 : quoi de neuf ?</summary><ul>
-    <li>12&nbsp;900 cartes chinoises (Gem Packs, Collect 151…) : touche «&nbsp;CN&nbsp;» à côté de la recherche. Leur prix vient des annonces de CardTrader.</li>
-    <li>Des drapeaux pour choisir la langue des cartes.</li>
+  <details name="aide" id="nouveautes"><summary>Version 1.8 : quoi de neuf ?</summary><ul>
+    <li>Export plus sûr : pendant qu’un mail part, l’app attend la fin avant d’en envoyer un autre. Aucune carte ne quitte ta liste sans avoir été envoyée.</li>
+    <li>Moins de déconnexions quand l’app est ouverte dans deux onglets.</li>
   </ul></details>
   <button class="leger" id="aide-retour">Poser une autre question</button>
 </dialog>
@@ -381,7 +381,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes.js?v=aba183ed"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-30T00:21:45.268Z";
+const VERSION = "2026-12-30T00:25:33.277Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours

@@ -10,7 +10,7 @@ function garder(s) {
 garder(session);
 
 async function ouvrirSession(type, corps) {
-  const r = await fetch(`${SUPABASE}/auth/v1/token?grant_type=${type}`, { method: 'POST', headers: { apikey: CLE_PUBLIQUE, 'content-type': 'application/json' }, body: JSON.stringify(corps) });
+  const r = await fetch(`${SUPABASE}/auth/v1/token?grant_type=${type}`, { method: 'POST', headers: { apikey: CLE_PUBLIQUE, 'content-type': 'application/json' }, body: JSON.stringify(corps), signal: AbortSignal.timeout(30000) });
   const j = await r.json().catch(() => ({}));
   if (r.status === 429) throw new Error(US ? 'too many attempts, wait a few minutes' : 'trop d’essais, attends quelques minutes');
   if (r.status >= 500) throw new Error((US ? 'server unavailable (' : 'serveur indisponible (') + r.status + ')');
@@ -26,6 +26,7 @@ const connecter = (identifiant, mdp) => ouvrirSession('password', { email: ident
 let renouvellement = null;
 async function jeton() {
   if (!session) throw new Error(US ? 'please log in again' : 'reconnecte-toi');
+  if (Date.now() > session.fin - 60000) { const s = JSON.parse(localStorage.getItem('session')); if (s?.id === session.id) session = s; } // un autre onglet a pu renouveler : l'ancienne clé serait refusée
   if (Date.now() > session.fin - 60000) await (renouvellement ??= ouvrirSession('refresh_token', { refresh_token: session.relance }).finally(() => { renouvellement = null; }));
   return session.jeton;
 }

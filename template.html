@@ -443,7 +443,7 @@ document.addEventListener('visibilitychange', () => document.hidden || ouverture
 const SERVEUR = 'https://script.google.com/macros/s/AKfycbxwlJ3m4_Rc0c-g-QWAb27wB8ZVny4GL0JY4YbSEMmHilylt9YDV1rYKzQXe5Hh-AeW/exec';
 async function serveur(corps) {
   if (!SERVEUR) throw new Error('⟦le serveur de l’app n’est pas encore branché|the app server is not connected yet⟧');
-  const r = await fetch(SERVEUR, { method: 'POST', body: JSON.stringify(corps) }); // texte simple : pas de requête préalable, que Google refuse
+  const r = await fetch(SERVEUR, { method: 'POST', body: JSON.stringify(corps), signal: AbortSignal.timeout(60000) }); // texte simple : pas de requête préalable, que Google refuse
   if (!r.ok) throw new Error('⟦serveur indisponible|server unavailable⟧ (' + r.status + ')');
   const j = await r.json();
   if (j.erreur) throw new Error(j.erreur);
@@ -682,7 +682,7 @@ let recto = null, tour = 0; // cadrages de la face, pour recommencer si on chang
 
 async function demarrer() {
   if (!session) return;
-  if (!session.premium) { session.fin = 0; await jeton().catch(() => {}); } // le droit vient peut-être d'être donné
+  if (!session.premium) { garder({ ...session, fin: 0 }); await jeton().catch(() => {}); } // le droit vient peut-être d'être donné
   document.body.classList.toggle('reserve', !!session && !session.premium);
 }
 function scanner() {
@@ -1023,6 +1023,7 @@ async function completerCotes() {
 // N° d'export du jour : jean_export_1012_1.csv, _2… ; compté seulement si l'export aboutit
 let aExporter = [], renvoi = false; // renvoi : lot déjà exporté
 function preparerExport(cartes, dejaExporte) {
+  if ($('envoyer').disabled) return dire('⟦Un envoi est déjà en cours, attends qu’il se termine.|An email is still being sent, wait for it to finish.⟧');
   aExporter = [...cartes]; renvoi = dejaExporte;
   if (!renvoi) for (const x of aExporter) x.l[12] = skuUnique(x); // un renvoi garde les SKU déjà importés dans Whatnot
   $('champ-lot').hidden = renvoi; $('nom-lot').value = '⟦Lot du|Batch of⟧ ' + new Date().toLocaleDateString(PAYS, { day: 'numeric', month: 'long' });
@@ -1031,10 +1032,10 @@ function preparerExport(cartes, dejaExporte) {
 }
 function prochainExport() {
   const jour = new Date().toLocaleDateString('sv'), [dernier, n] = (localStorage.getItem('exports') || '').split(' ');
-  const idx = (dernier === jour ? +n : 0) + 1;
-  return { nom: `${session.nom || 'easylist'}_export_${US ? jour.slice(5, 7) + jour.slice(8) : jour.slice(8) + jour.slice(5, 7)}_${idx}.csv`, contenu: csv(aExporter.map(x => x.l.with(7, session.livraison || x.l[7]))), fait: () => {
-    localStorage.setItem('exports', jour + ' ' + idx); noter('export', aExporter.length + ' carte(s)' + (renvoi ? ', renvoi' : ''));
-    if (!renvoi) archiver(aExporter, $('nom-lot').value.trim() || '⟦Lot du|Batch of⟧ ' + jour);
+  const idx = (dernier === jour ? +n : 0) + 1, cartes = aExporter, deja = renvoi, titre = $('nom-lot').value.trim() || '⟦Lot du|Batch of⟧ ' + jour; // retenus dès le départ : la feuille peut servir à un autre lot avant la fin
+  return { nom: `${session.nom || 'easylist'}_export_${US ? jour.slice(5, 7) + jour.slice(8) : jour.slice(8) + jour.slice(5, 7)}_${idx}.csv`, contenu: csv(cartes.map(x => x.l.with(7, session.livraison || x.l[7]))), fait: () => {
+    localStorage.setItem('exports', jour + ' ' + idx); noter('export', cartes.length + ' carte(s)' + (deja ? ', renvoi' : ''));
+    if (!deja) archiver(cartes, titre);
   } };
 }
 
@@ -1044,16 +1045,16 @@ $('envoi-form').onsubmit = async e => {
   e.preventDefault();
   const { nom, contenu, fait } = prochainExport(), email = $('email').value.trim(), b = $('envoyer');
   localStorage.setItem('email', email);
-  occuper(b, '⟦Envoi…|Sending…⟧', true);
+  occuper(b, '⟦Envoi…|Sending…⟧', true); $('telecharger').disabled = true;
   try {
-    await serveur({ email, nom, csv: contenu });
+    await serveur({ email, nom, csv: contenu, jeton: await jeton() });
     await replier($('envoi')); fait(); dire('⟦CSV envoyé à|CSV sent to⟧ ' + email + '⟦. Regarde aussi dans tes spams.|. Check your spam folder too.⟧', 7000, { signe: 'ok' });
   } catch (err) {
     await replier($('envoi')); // le message passerait sous la feuille
     noter('erreur', 'mail : ' + err.message);
     rater('⟦Mail non envoyé : |Email not sent: ⟧' + err.message + '⟦. Tu peux récupérer le fichier sans mail.|. You can get the file without email.⟧', 7000);
   }
-  occuper(b, '⟦Envoyer|Send⟧', false);
+  occuper(b, '⟦Envoyer|Send⟧', false); $('telecharger').disabled = false;
 };
 
 $('telecharger').onclick = async () => {

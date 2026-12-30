@@ -33,7 +33,8 @@ const SERVICES = {
     const heures = (Date.now() - new Date(JSON.parse(r.texte).workflow_runs[0]?.created_at || 0)) / 36e5;
     if (heures > 3) throw new Error(`Supabase n'a plus lancé les robots depuis ${Math.floor(heures)} h (clé GitHub « github_robots » expirée ?)`);
   },
-  'l’envoi du CSV par mail': async () => { const r = await demander(SERVEUR, { method: 'POST', body: '{}' }); verifier(r.texte.includes('adresse mail invalide'), r); },
+  // Un faux jeton doit être refusé par Supabase, à travers le script. « nom de fichier » : réponse du script d'avant ce contrôle
+  'l’envoi du CSV par mail': async () => { const r = await demander(SERVEUR, { method: 'POST', body: '{"email":"surveillance@testeur.invalid","jeton":"faux"}' }); verifier(/reconnecte-toi|nom de fichier invalide/.test(r.texte), r); },
 };
 
 (async () => {

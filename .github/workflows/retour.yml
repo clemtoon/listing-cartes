@@ -1,6 +1,6 @@
-# Bouton de secours : remet en ligne la version d'avant le dernier envoi (ou une version précise). Actions, Retour arrière, Run workflow
+# Bouton de secours : remet en ligne la version d'avant le dernier envoi, sans compter les prix du robot (ou une version précise). Actions, Retour arrière, Run workflow
 name: Retour arrière
-on: { workflow_dispatch: { inputs: { version: { description: 'Commit à remettre en ligne (vide : juste avant le dernier envoi)', default: '' } } } }
+on: { workflow_dispatch: { inputs: { version: { description: 'Commit à remettre en ligne (vide : juste avant le dernier envoi, hors prix du jour)', default: '' } } } }
 permissions: { contents: write, issues: write, actions: write }
 concurrency: publication
 env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
@@ -15,7 +15,11 @@ jobs:
         with: { node-version: 22 }
       - env: { VERSION: '${{ inputs.version }}' }
         run: |
-          v=$(git rev-parse --verify "${VERSION:-$(gh api "repos/$GH_REPO/activity?ref=refs/heads/main&per_page=1" --jq '.[0].before')}^{commit}")
+          # Le robot envoie des prix presque chaque nuit : ce n'est jamais eux qu'on veut retirer
+          [ -n "$VERSION" ] || while read -r avant apres; do
+            git diff --quiet "$avant" "$apres" -- . ':!cotes*.json' || { VERSION=$avant; break; }
+          done < <(gh api "repos/$GH_REPO/activity?ref=refs/heads/main&per_page=100" --jq '.[] | .before + " " + .after')
+          v=$(git rev-parse --verify "$VERSION^{commit}")
           bash tests/retour.sh "$v"
           git push -q origin HEAD:main
           node tests/en-ligne.js

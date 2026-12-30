@@ -1,7 +1,9 @@
 // Serveur de l'app, dans Google Apps Script sur le compte pokegrapplercorp@gmail.com : envoie le CSV par mail.
 // Installation : script.google.com > Nouveau projet > coller ce fichier.
 // Déployer > Nouveau déploiement > Application Web, « Exécuter en tant que : Moi », « Accès : Tout le monde ». L'URL va dans SERVEUR (template.html).
-// L'URL est publique : rien de ce qui est reçu n'est repris sans contrôle, pour que personne n'envoie son propre message depuis cette adresse.
+// Après une mise à jour : exécuter une fois doPost dans l'éditeur, pour accepter les autorisations demandées, puis Gérer les déploiements > Modifier > Nouvelle version.
+// L'URL est publique : seul un testeur connecté peut envoyer un mail, et rien de ce qui est reçu n'est repris sans contrôle, pour que personne n'envoie son propre message depuis cette adresse.
+const SUPABASE = 'https://kgxxqzmpqseaukqybikt.supabase.co', CLE_PUBLIQUE = 'sb_publishable_MCrPiyRtaoLVGOaCpLfQWQ_2EeBnpuU'; // les mêmes que dans session.js
 const MAILS_MAX = 5; // par adresse et par tranche de 6 h
 
 function doPost(e) {
@@ -23,16 +25,24 @@ const FR = { entete: 'Catégorie,Sous-catégorie,Titre,', prix: function (n) { r
   etapes: ['Sur ton ordinateur, ouvre ton inventaire Whatnot.', 'Clique sur le nuage, en haut à droite, et choisis le fichier joint.', 'Vérifie tes brouillons, puis publie-les.'],
   image: '<img src="' + SITE + 'aide-import.png" alt="Le nuage est en haut à droite de l’inventaire Whatnot" width="100%" style="display:block;border-radius:10px">', bouton: 'Ouvrir mon inventaire Whatnot',
   par: 'Envoyé par ', pied: '. Reçu dans tes spams ? Marque-le «&nbsp;non spam&nbsp;». Pas toi ? Ignore-le.', resume: ' de prix de départ. Le fichier est en pièce jointe.',
-  adresse: 'adresse mail invalide', nom: 'nom de fichier invalide', csv: 'CSV invalide', quota: 'limite de mails du jour atteinte', trop: 'trop d’envois vers cette adresse, réessaie dans quelques heures' };
+  adresse: 'adresse mail invalide', compte: 'reconnecte-toi', nom: 'nom de fichier invalide', csv: 'CSV invalide', quota: 'limite de mails du jour atteinte', trop: 'trop d’envois vers cette adresse, réessaie dans quelques heures' };
 const EN = { entete: 'Category,Sub Category,Title,', prix: function (n) { return '$' + n; }, une: 'Your card is ready', plusieurs: ' cards ready', sujet: ' for Whatnot',
   etapes: ['On your computer, open your Whatnot inventory.', 'Select “Import from CSV” (the cloud icon, top right) and choose the attached file.', 'Check your drafts, then publish them.'],
   image: '', bouton: 'Open my Whatnot inventory',
   par: 'Sent by ', pied: '. Found it in spam? Mark it as “not spam”. Not you? Just ignore it.', resume: ' in starting prices. The file is attached.',
-  adresse: 'invalid email address', nom: 'invalid file name', csv: 'invalid CSV', quota: 'daily email limit reached', trop: 'too many emails to this address, try again in a few hours' };
+  adresse: 'invalid email address', compte: 'please log in again', nom: 'invalid file name', csv: 'invalid CSV', quota: 'daily email limit reached', trop: 'too many emails to this address, try again in a few hours' };
+
+// Demande à Supabase à qui est ce jeton. S'inscrire soi-même ne suffit pas : il faut le droit « testeur » (comptes.sql)
+function estTesteur(jeton) {
+  if (!jeton) return false;
+  const r = UrlFetchApp.fetch(SUPABASE + '/auth/v1/user', { headers: { apikey: CLE_PUBLIQUE, Authorization: 'Bearer ' + jeton }, muteHttpExceptions: true });
+  return r.getResponseCode() === 200 && (JSON.parse(r.getContentText()).app_metadata || {}).testeur === true;
+}
 
 function envoyer(d) {
   const email = String(d.email || '').trim().toLowerCase(), csv = String(d.csv || ''), T = csv.indexOf('\uFEFF' + EN.entete) === 0 ? EN : FR;
   if (email.length > 254 || !/^[^\s@,;:<>"()]+@[^\s@,;:<>"()]+\.[^\s@,;:<>"()]+$/.test(email)) throw new Error(T.adresse);
+  if (!estTesteur(d.jeton)) throw new Error(T.compte);
   if (!/^([a-z0-9_-]{2,30}_export_\d{4}|whatnot_\d{4}-\d\d-\d\d)_\d{1,4}\.csv$/.test(d.nom)) throw new Error(T.nom);
   if (csv.length > 1000000 || csv.indexOf('\uFEFF' + T.entete) !== 0) throw new Error(T.csv);
   const lignes = Utilities.parseCsv(csv.slice(1)).slice(1);

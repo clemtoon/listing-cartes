@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; child-src 'self'; frame-src 'none'; img-src https: data: blob: 'self'; script-src 'self' 'sha256-IVyQiG+i4R0M+DZG7FCaF9166ZwS7gTMQ9pEVyyGdwk=' 'sha256-lebjufi/iA0fzz3bpa3LN7zf+VUgXh9AOKHJ/7Iyz6I='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://kgxxqzmpqseaukqybikt.supabase.co https://api.tcgdex.net https://script.google.com https://script.googleusercontent.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; child-src 'self'; frame-src 'none'; img-src https: data: blob: 'self'; script-src 'self' 'sha256-IVyQiG+i4R0M+DZG7FCaF9166ZwS7gTMQ9pEVyyGdwk=' 'sha256-WHG/FET5uXfasWwqK8yYAs7azJ6FNJVJ8tDIY9nOEOo='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://kgxxqzmpqseaukqybikt.supabase.co https://api.tcgdex.net https://script.google.com https://script.googleusercontent.com">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -379,7 +379,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes-en.js?v=f1f84e3b"></script><script src="cartes-ja-en.js?v=8a4dba42"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-28T21:28:05.741Z";
+const VERSION = "2026-12-30T00:21:45.268Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours
@@ -544,7 +544,7 @@ function garder(s) {
 garder(session);
 
 async function ouvrirSession(type, corps) {
-  const r = await fetch(`${SUPABASE}/auth/v1/token?grant_type=${type}`, { method: 'POST', headers: { apikey: CLE_PUBLIQUE, 'content-type': 'application/json' }, body: JSON.stringify(corps) });
+  const r = await fetch(`${SUPABASE}/auth/v1/token?grant_type=${type}`, { method: 'POST', headers: { apikey: CLE_PUBLIQUE, 'content-type': 'application/json' }, body: JSON.stringify(corps), signal: AbortSignal.timeout(30000) });
   const j = await r.json().catch(() => ({}));
   if (r.status === 429) throw new Error(US ? 'too many attempts, wait a few minutes' : 'trop d’essais, attends quelques minutes');
   if (r.status >= 500) throw new Error((US ? 'server unavailable (' : 'serveur indisponible (') + r.status + ')');
@@ -560,6 +560,7 @@ const connecter = (identifiant, mdp) => ouvrirSession('password', { email: ident
 let renouvellement = null;
 async function jeton() {
   if (!session) throw new Error(US ? 'please log in again' : 'reconnecte-toi');
+  if (Date.now() > session.fin - 60000) { const s = JSON.parse(localStorage.getItem('session')); if (s?.id === session.id) session = s; } // un autre onglet a pu renouveler : l'ancienne clé serait refusée
   if (Date.now() > session.fin - 60000) await (renouvellement ??= ouvrirSession('refresh_token', { refresh_token: session.relance }).finally(() => { renouvellement = null; }));
   return session.jeton;
 }
@@ -689,7 +690,7 @@ document.addEventListener('visibilitychange', () => document.hidden || ouverture
 const SERVEUR = 'https://script.google.com/macros/s/AKfycbxwlJ3m4_Rc0c-g-QWAb27wB8ZVny4GL0JY4YbSEMmHilylt9YDV1rYKzQXe5Hh-AeW/exec';
 async function serveur(corps) {
   if (!SERVEUR) throw new Error('the app server is not connected yet');
-  const r = await fetch(SERVEUR, { method: 'POST', body: JSON.stringify(corps) }); // texte simple : pas de requête préalable, que Google refuse
+  const r = await fetch(SERVEUR, { method: 'POST', body: JSON.stringify(corps), signal: AbortSignal.timeout(60000) }); // texte simple : pas de requête préalable, que Google refuse
   if (!r.ok) throw new Error('server unavailable (' + r.status + ')');
   const j = await r.json();
   if (j.erreur) throw new Error(j.erreur);
@@ -927,7 +928,7 @@ let recto = null, tour = 0; // cadrages de la face, pour recommencer si on chang
 
 async function demarrer() {
   if (!session) return;
-  if (!session.premium) { session.fin = 0; await jeton().catch(() => {}); } // le droit vient peut-être d'être donné
+  if (!session.premium) { garder({ ...session, fin: 0 }); await jeton().catch(() => {}); } // le droit vient peut-être d'être donné
   document.body.classList.toggle('reserve', !!session && !session.premium);
 }
 function scanner() {
@@ -1268,6 +1269,7 @@ async function completerCotes() {
 // N° d'export du jour : jean_export_1012_1.csv, _2… ; compté seulement si l'export aboutit
 let aExporter = [], renvoi = false; // renvoi : lot déjà exporté
 function preparerExport(cartes, dejaExporte) {
+  if ($('envoyer').disabled) return dire('An email is still being sent, wait for it to finish.');
   aExporter = [...cartes]; renvoi = dejaExporte;
   if (!renvoi) for (const x of aExporter) x.l[12] = skuUnique(x); // un renvoi garde les SKU déjà importés dans Whatnot
   $('champ-lot').hidden = renvoi; $('nom-lot').value = 'Batch of ' + new Date().toLocaleDateString(PAYS, { day: 'numeric', month: 'long' });
@@ -1276,10 +1278,10 @@ function preparerExport(cartes, dejaExporte) {
 }
 function prochainExport() {
   const jour = new Date().toLocaleDateString('sv'), [dernier, n] = (localStorage.getItem('exports') || '').split(' ');
-  const idx = (dernier === jour ? +n : 0) + 1;
-  return { nom: `${session.nom || 'easylist'}_export_${US ? jour.slice(5, 7) + jour.slice(8) : jour.slice(8) + jour.slice(5, 7)}_${idx}.csv`, contenu: csv(aExporter.map(x => x.l.with(7, session.livraison || x.l[7]))), fait: () => {
-    localStorage.setItem('exports', jour + ' ' + idx); noter('export', aExporter.length + ' carte(s)' + (renvoi ? ', renvoi' : ''));
-    if (!renvoi) archiver(aExporter, $('nom-lot').value.trim() || 'Batch of ' + jour);
+  const idx = (dernier === jour ? +n : 0) + 1, cartes = aExporter, deja = renvoi, titre = $('nom-lot').value.trim() || 'Batch of ' + jour; // retenus dès le départ : la feuille peut servir à un autre lot avant la fin
+  return { nom: `${session.nom || 'easylist'}_export_${US ? jour.slice(5, 7) + jour.slice(8) : jour.slice(8) + jour.slice(5, 7)}_${idx}.csv`, contenu: csv(cartes.map(x => x.l.with(7, session.livraison || x.l[7]))), fait: () => {
+    localStorage.setItem('exports', jour + ' ' + idx); noter('export', cartes.length + ' carte(s)' + (deja ? ', renvoi' : ''));
+    if (!deja) archiver(cartes, titre);
   } };
 }
 
@@ -1289,16 +1291,16 @@ $('envoi-form').onsubmit = async e => {
   e.preventDefault();
   const { nom, contenu, fait } = prochainExport(), email = $('email').value.trim(), b = $('envoyer');
   localStorage.setItem('email', email);
-  occuper(b, 'Sending…', true);
+  occuper(b, 'Sending…', true); $('telecharger').disabled = true;
   try {
-    await serveur({ email, nom, csv: contenu });
+    await serveur({ email, nom, csv: contenu, jeton: await jeton() });
     await replier($('envoi')); fait(); dire('CSV sent to ' + email + '. Check your spam folder too.', 7000, { signe: 'ok' });
   } catch (err) {
     await replier($('envoi')); // le message passerait sous la feuille
     noter('erreur', 'mail : ' + err.message);
     rater('Email not sent: ' + err.message + '. You can get the file without email.', 7000);
   }
-  occuper(b, 'Send', false);
+  occuper(b, 'Send', false); $('telecharger').disabled = false;
 };
 
 $('telecharger').onclick = async () => {

@@ -65,7 +65,7 @@ Mise à jour : modifier `core.js` / `template.html`, `node build.js`, puis commi
 - Caméra intégrée via `getUserMedia` : déclencheur en rafale ; ajout automatique à la 2e photo (face + dos).
 - Photos réduites à 1600 px max, en JPEG, avant l'envoi.
 
-**Serveur (`serveur.gs`)** : Web App (« Exécuter en tant que : Moi », « Accès : Tout le monde »). L’URL est publique, donc le script rédige lui-même le mail, vérifie le CSV et l’adresse, et limite à 5 mails par adresse par tranche de 6 h. Gmail gratuit : 100 mails par jour au total. Le mail ne demande pas de compte.
+**Serveur (`serveur.gs`)** : Web App (« Exécuter en tant que : Moi », « Accès : Tout le monde »). L’URL est publique, donc le script rédige lui-même le mail, vérifie le CSV et l’adresse, et limite à 5 mails par adresse par tranche de 6 h. Gmail gratuit : 100 mails par jour au total. L'app joint son jeton de connexion : le script demande à Supabase s'il est à un testeur, sinon il refuse.
 Pour mettre à jour sans changer l'URL : Déployer, Gérer les déploiements, Modifier, Nouvelle version.
 
 **Comptes et photos (Supabase, projet `whatstock`)** : l’identifiant devient `<identifiant>@testeur.invalid`, aucun mail ne part. Les droits (`testeur`, `livraison`) sont dans `raw_app_meta_data`, que le vendeur ne peut pas changer ; `livraison` remplace le profil de livraison du CSV. L’inscription libre reste ouverte dans Supabase mais ne donne aucun droit. Un accès coupé l’est vraiment au bout d’1 h (durée du jeton).
@@ -124,7 +124,7 @@ poser toutes les questions d'un coup, tout faire, une seule mise à jour publié
 - **Prix américains** : le même robot refait `cotes.json` chaque nuit (tcgcsv.com, BCE pour le dollar) et le publie. Prix du marché, sinon l'annonce la moins chère. Une carte secrète sans prix n'a pas de prix par défaut : le vendeur doit le donner.
 - Un ajout de plus de 3 000 cartes est refusé par `controle.js` : à faire à la main (`catalogue.js`, `empreintes.py`, `tcgplayer.js`, `build.js`).
 - **Alertes** (`alertes.yml`), toutes les 30 min environ : site, connexion et base, prix, envoi du CSV. Une issue par panne, refermée quand c'est réparé ; Clément reçoit un mail à chaque fois. Case « essai » pour simuler une panne.
-- **Retour arrière** (`retour.yml`), à la main dans Actions : remet la version d'avant le dernier envoi, avec la date du jour pour que les téléphones l'acceptent, et met le robot du catalogue en pause.
+- **Retour arrière** (`retour.yml`), à la main dans Actions : remet la version d'avant le dernier envoi (les prix du robot ne comptent pas), avec la date du jour pour que les téléphones l'acceptent, et met le robot du catalogue en pause.
 - **Sauvegarde** : chaque nuit dans la base (`private.sauvegardes`, 14 jours) : comptes, listes, retours. Pour rendre ses listes à un vendeur : `select private.restaurer('jean', '2026-12-28');`. Copiée ensuite dans le dépôt privé `easylist-sauvegardes` (son README dit comment s'en servir). Les photos ne sont pas sauvegardées.
 
 ## Cartes chinoises

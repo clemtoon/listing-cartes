@@ -62,7 +62,13 @@ lancer(async () => {
   await p.click('#export'); await p.fill('#email', 'a@b.fr'); await p.click('#envoyer'); await p.waitForFunction(() => !liste.length && !$('envoi').open); await p.waitForSelector('#mes-lots li');
   for (let k = 0; k < 20 && !lots.some(l => l.exporte); k++) await p.waitForTimeout(250); // le lot part en ligne juste après
   dit('export', mails === 1 && lots.some(l => l.exporte && l.cartes.length === 3));
-  await p.click('#mes-lots button >> nth=1'); await p.waitForFunction(() => liste.length === 3); await p.click('#vider'); await p.click('#accord-oui'); await p.waitForFunction(() => !liste.length && !$('accord').open); dit('vider la liste', true);
+  await p.click('#mes-lots button >> nth=1'); await p.waitForFunction(() => liste.length === 3);
+  // Renvoi lent d'un vieux lot, feuille fermée, puis export de la liste : la liste ne doit pas être rangée sans avoir été envoyée
+  let finir; await p.route('**/script.google.com/**', async r => { await new Promise(o => { finir = o; }); mails++; r.fulfill({ headers: ok, json: { ok: true } }); }, { times: 1 });
+  await p.click('#mes-lots button >> nth=0'); await p.waitForFunction(() => $('envoi').open); await p.click('#envoyer'); await p.waitForTimeout(400); const bloque = await p.isDisabled('#telecharger');
+  await p.mouse.click(190, 60); await p.waitForFunction(() => !$('envoi').open); await p.click('#export'); await p.waitForFunction(() => $('msg').textContent.includes('déjà en cours')); finir(); await p.waitForFunction(() => $('msg').textContent.includes('CSV envoyé'));
+  dit('export pendant un renvoi : la liste reste', bloque && mails === 2 && await p.evaluate(() => liste.length === 3 && !$('envoyer').disabled && !$('telecharger').disabled));
+  await p.click('#vider'); await p.click('#accord-oui'); await p.waitForFunction(() => !liste.length && !$('accord').open); dit('vider la liste', true);
   await p.click('#onglet-ajout'); await p.fill('#q', 'carte introuvable'); await p.click('#absente'); await p.fill('#s-nom', 'Mew'); await p.fill('#s-set', 'Rare'); await p.fill('#s-num', '8');
   const note = p.waitForRequest(r => r.url().includes('/evenements') && r.postData()?.includes('[main]'), { timeout: 15000 });
   await p.click('#saisie button'); await camera(); await p.click('#declic'); await p.waitForTimeout(600); await p.click('#declic'); await note; dit('carte saisie à la main signalée', true);

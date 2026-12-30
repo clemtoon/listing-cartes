@@ -83,5 +83,11 @@ lancer(async () => {
   await us('noctali vmax 095/069', 'Pas de cote', '');
   await p.click('#declic'); await p.waitForTimeout(600); await p.click('#declic'); await p.waitForFunction(() => $('msg').textContent.includes('prix de départ')); dit('prix demandé avant d’ajouter', await p.evaluate(() => !liste.some(x => x.c.u)));
   await p.fill('#prix-fiche input', '900'); await p.click('#ajouter'); await p.waitForFunction(() => liste.some(x => x.c.u && +x.l[6] === 900) && $('fiche').hidden); dit('ajoutée une fois le prix donné', true);
+  // Réseau coincé : la photo ne part jamais (délai ramené à 1 s), une autre carte doit pouvoir être ajoutée ensuite
+  await p.evaluate(() => { const vrai = AbortSignal.timeout; AbortSignal.timeout = ms => vrai.call(AbortSignal, ms === 60000 ? 1000 : ms); $('q').value = ''; });
+  await p.route('**/storage/v1/**', () => {}, { times: 1 }); const combien = await p.evaluate(() => liste.length);
+  await p.click('#onglet-ajout'); await p.click('#langues [data-l=fr]'); await p.fill('#q', 'ectoplasma fossile'); await p.click('.choix >> nth=0'); await camera(); await p.click('#declic'); await p.waitForTimeout(300); await p.click('#ajouter');
+  await p.waitForFunction(() => $('msg').textContent.includes('Photo non envoyée') && !occupe); await p.click('#msg'); await p.click('#fermer'); await p.waitForFunction(() => $('fiche').hidden && !flux);
+  await ajouter('pikachu 025/165'); dit('photo coincée : la carte suivante passe', await p.evaluate(() => liste.length) === combien + 1);
   await p.click('#onglet-retours'); await p.fill('#texte', 'super'); await p.click('#envoyer-retour'); await p.waitForFunction(() => $('msg').textContent.includes('noté')); dit('retour envoyé', true);
 });

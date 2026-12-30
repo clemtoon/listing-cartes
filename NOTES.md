@@ -117,7 +117,7 @@ poser toutes les questions d'un coup, tout faire, une seule mise à jour publié
 ## Robots (GitHub Actions) et sécurité
 
 - **Horloge** : Supabase lance les robots à l'heure (`private.lancer_robot`, dans `comptes.sql`), avec une clé GitHub rangée dans son coffre (Vault, `github_robots`). GitHub saute ou retarde ses propres lancements (28/12/2026 : deux alertes en 13 h, catalogue 7 h 40 en retard, copie 8 h 40) : son « schedule » reste en secours. Si l'horloge s'arrête, alerte « Panne : l’horloge des robots ».
-- **Catalogue** (`catalogue.yml`), chaque nuit : s'il y a de nouvelles cartes chez TCGdex, il les ajoute, passe tous les contrôles, publie **sans attendre** (choix de Clément, pour les cartes seulement) et prévient par une issue. Le lundi il relit tout. Bloqué, il laisse l'ancien catalogue en ligne et une issue ouverte.
+- **Catalogue** (`catalogue.yml`), chaque nuit : s'il y a de nouvelles cartes chez TCGdex, il les ajoute, passe tous les contrôles, publie **sans attendre** (choix de Clément, pour les cartes seulement) et prévient par une issue. Le lundi il relit tout. Bloqué, il laisse l'ancien catalogue en ligne, continue de refaire les prix et laisse une issue ouverte (« prix arrêtés » dans le titre si eux aussi ont raté).
 - Il écrit sur `main` : avant de travailler, `git fetch` puis fusionner `origin/main` dans sa branche. `index.html` et `beta.html` se contredisent à chaque fois : `node build.js` les refait.
 - **Tests** (`tests.yml`) à chaque envoi. Publier l'app : pousser la branche, attendre qu'il soit vert, demander l'accord de Clément, pousser sur `main`, puis `node tests/en-ligne.js`.
 - Cloudflare lance `node build.js verifier` avant chaque mise en ligne (`wrangler.jsonc`) : en cas d'échec, l'ancienne version reste. Les parcours du navigateur n'y tournent pas.
@@ -125,7 +125,7 @@ poser toutes les questions d'un coup, tout faire, une seule mise à jour publié
 - Un ajout de plus de 3 000 cartes est refusé par `controle.js` : à faire à la main (`catalogue.js`, `empreintes.py`, `tcgplayer.js`, `build.js`).
 - **Alertes** (`alertes.yml`), toutes les 30 min environ : site, connexion et base, prix, envoi du CSV. Une issue par panne, refermée quand c'est réparé ; Clément reçoit un mail à chaque fois. Case « essai » pour simuler une panne.
 - **Retour arrière** (`retour.yml`), à la main dans Actions : remet la version d'avant le dernier envoi (les prix du robot ne comptent pas), avec la date du jour pour que les téléphones l'acceptent, et met le robot du catalogue en pause.
-- **Sauvegarde** : chaque nuit dans la base (`private.sauvegardes`, 14 jours) : comptes, listes, retours. Pour rendre ses listes à un vendeur : `select private.restaurer('jean', '2026-12-28');`. Copiée ensuite dans le dépôt privé `easylist-sauvegardes` (son README dit comment s'en servir). Les photos ne sont pas sauvegardées.
+- **Sauvegarde** : chaque nuit dans la base (`private.sauvegardes`, 14 jours) : comptes (mot de passe chiffré seulement), listes, retours. Pour rendre ses listes à un vendeur : `select private.restaurer('jean', '2026-12-28');`. Copiée ensuite dans le dépôt privé `easylist-sauvegardes` (son README dit comment s'en servir). Les photos ne sont pas sauvegardées.
 
 ## Cartes chinoises
 

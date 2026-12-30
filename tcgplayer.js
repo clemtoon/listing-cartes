@@ -102,10 +102,11 @@ if (require.main === module) (async () => {
     const trouver = chercheur(await extension(GROUPES_EN[s.c], 3));
     for (const [i, n] of s.cartes) { const x = trouver(i, [], n, c => cleNom(c.n).startsWith(cleNom(n).split(' ')[0])); if (x?.prix || x?.miroir) dollars[`en:${s.c}-${i}`] = prix(x); }
   }
-  for (const [f, cotes] of [['cotes.json', euros], ['cotes-us.json', dollars]]) {
-    const nb = Object.keys(cotes).length, hier = Object.keys(lireJson(f)).length;
-    assert(nb > hier * .9, `${f} : ${nb} prix seulement, contre ${hier} hier`);
+  const fichiers = [['cotes.json', euros], ['cotes-us.json', dollars]], combien = o => Object.keys(o).length;
+  // Les deux ou aucun : l'alerte des quatre jours (catalogue.yml) ne regarde que la date de cotes.json
+  for (const [f, cotes] of fichiers) assert(combien(cotes) > combien(lireJson(f)) * .9, `${f} : ${combien(cotes)} prix seulement, contre ${combien(lireJson(f))} hier`);
+  for (const [f, cotes] of fichiers) {
     fs.writeFileSync(f, JSON.stringify(cotes).replace(/\],/g, '],\n') + '\n');
-    console.log('OK', f, nb, 'prix, 1 € =', taux, '$');
+    console.log('OK', f, combien(cotes), 'prix, 1 € =', taux, '$');
   }
 })().catch(e => { console.error(e); process.exit(1); });

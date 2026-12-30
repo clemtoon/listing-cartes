@@ -370,9 +370,11 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <details name="aide"><summary>⟦Pourquoi vérifier les prix ?|Why should I check prices?⟧</summary>⟦<p>On ne reçoit qu’un prix par carte, toutes langues, tous états et toutes éditions confondus. Une 1re&nbsp;Édition ou une carte abîmée peut valoir bien plus, ou bien moins. Sans cote, l’app met 3, 5 ou 15&nbsp;€ par défaut. Pour tes cartes chères, compare avec les annonces sur <a href="https://www.cardmarket.com/fr/Pokemon" target="_blank" rel="noopener">Cardmarket</a>.</p>|<p>We get one price per version, whatever the condition: a damaged card can be worth much less, a perfect one more. With no market price, the app uses $3, $5 or $15, or asks you for the price when the card could be expensive. For your valuable cards, compare with listings on <a href="https://www.tcgplayer.com/search/pokemon/product" target="_blank" rel="noopener">TCGplayer</a>.</p>⟧</details>
   <details name="aide"><summary>⟦Je n’ai pas reçu le mail|I didn’t get the email⟧</summary><p>⟦Regarde dans tes spams. Sinon, va dans Ma liste, «&nbsp;Lots exportés&nbsp;», puis «&nbsp;Renvoyer le CSV&nbsp;». Tu peux aussi récupérer le fichier sans mail.|Check your spam folder. Otherwise, go to My list, “Exported batches”, then “Resend CSV”. You can also get the file without email.⟧</p></details>
   <details name="aide"><summary>⟦Ma liste est-elle sauvegardée ?|Is my list saved?⟧</summary><p>⟦Oui, en ligne. Connecte-toi avec le même identifiant sur un autre téléphone, tu la retrouves.|Yes, online. Log in with the same username on another phone and you’ll find it there.⟧</p></details>
-  <details name="aide" id="nouveautes"><summary>⟦Version 1.8 : quoi de neuf ?|Version 1.8: what’s new?⟧</summary><ul>
-    ⟦<li>Export plus sûr : pendant qu’un mail part, l’app attend la fin avant d’en envoyer un autre. Aucune carte ne quitte ta liste sans avoir été envoyée.</li>
-    <li>Moins de déconnexions quand l’app est ouverte dans deux onglets.</li>|<li>Safer exports: while an email is being sent, the app waits before sending another one. No card leaves your list without being sent.</li>
+  <details name="aide" id="nouveautes"><summary>⟦Version 1.9 : quoi de neuf ?|Version 1.9: what’s new?⟧</summary><ul>
+    ⟦<li>Réseau trop lent : une photo qui n’arrive pas à partir ne bloque plus l’ajout des autres cartes.</li>
+    <li>Export plus sûr : pendant qu’un mail part, l’app attend la fin avant d’en envoyer un autre. Aucune carte ne quitte ta liste sans avoir été envoyée.</li>
+    <li>Moins de déconnexions quand l’app est ouverte dans deux onglets.</li>|<li>Slow connection: a photo that can’t be sent no longer blocks adding other cards.</li>
+    <li>Safer exports: while an email is being sent, the app waits before sending another one. No card leaves your list without being sent.</li>
     <li>Fewer logouts when the app is open in two tabs.</li>⟧
   </ul></details>
   <button class="leger" id="aide-retour">⟦Poser une autre question|Ask another question⟧</button>
@@ -468,6 +470,7 @@ const vibrer = ms => navigator.vibrate?.(ms); // Android seulement : Safari ne l
 // Message en haut de l'écran. ms = 0 : reste jusqu'au prochain taire(). action : [texte, fonction], pour annuler
 let finMessage;
 const taire = () => $('msg').classList.remove('vu');
+$('msg').onclick = e => { if (!e.target.closest('button')) taire(); }; // il recouvre la croix de la fiche : le toucher la libère
 function dire(texte, ms = 3000, { signe, action } = {}) {
   clearTimeout(finMessage);
   $('msg').replaceChildren(...signe ? [icone(signe, signe)] : [], el('span', { textContent: texte }), ...action ? [el('button', { textContent: action[0], onclick: () => { taire(); action[1](); } })] : []);
@@ -831,7 +834,7 @@ function reduire(source, l, h, x = 0, y = 0) {
 // shortcut: 1 Go gratuit partagé avec whatstock (environ 3 000 photos), effacer les anciennes ou changer d'hébergeur avant l'ouverture au public
 async function envoyer(blob) {
   const cle = await jeton(), chemin = `photos/${session.id}/${crypto.randomUUID()}.jpg`;
-  const r = await fetch(`${SUPABASE}/storage/v1/object/${chemin}`, { method: 'POST', headers: { apikey: CLE_PUBLIQUE, authorization: 'Bearer ' + cle, 'content-type': 'image/jpeg' }, body: blob });
+  const r = await fetch(`${SUPABASE}/storage/v1/object/${chemin}`, { method: 'POST', headers: { apikey: CLE_PUBLIQUE, authorization: 'Bearer ' + cle, 'content-type': 'image/jpeg' }, body: blob, signal: AbortSignal.timeout(60000) }); // coincée, elle bloquerait « Ajouter » pour toutes les cartes
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || '⟦serveur indisponible|server unavailable⟧ (' + r.status + ')');
   return `${SUPABASE}/storage/v1/object/public/${chemin}`;
 }

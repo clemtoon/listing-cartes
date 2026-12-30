@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; child-src 'self'; frame-src 'none'; img-src https: data: blob: 'self'; script-src 'self' 'sha256-IVyQiG+i4R0M+DZG7FCaF9166ZwS7gTMQ9pEVyyGdwk=' 'sha256-jnW1Z3WEfdcqPfPO2s89bOPcZMk/uB5xxrbSjMx6Cdc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://kgxxqzmpqseaukqybikt.supabase.co https://api.tcgdex.net https://script.google.com https://script.googleusercontent.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; child-src 'self'; frame-src 'none'; img-src https: data: blob: 'self'; script-src 'self' 'sha256-IVyQiG+i4R0M+DZG7FCaF9166ZwS7gTMQ9pEVyyGdwk=' 'sha256-IBTOj7k8qF1IXgcmXZxtKgIglIatnxVhp+4JboAyo1c='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://kgxxqzmpqseaukqybikt.supabase.co https://api.tcgdex.net https://script.google.com https://script.googleusercontent.com">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -367,7 +367,8 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
   <details name="aide"><summary>Why should I check prices?</summary><p>We get one price per version, whatever the condition: a damaged card can be worth much less, a perfect one more. With no market price, the app uses $3, $5 or $15, or asks you for the price when the card could be expensive. For your valuable cards, compare with listings on <a href="https://www.tcgplayer.com/search/pokemon/product" target="_blank" rel="noopener">TCGplayer</a>.</p></details>
   <details name="aide"><summary>I didn’t get the email</summary><p>Check your spam folder. Otherwise, go to My list, “Exported batches”, then “Resend CSV”. You can also get the file without email.</p></details>
   <details name="aide"><summary>Is my list saved?</summary><p>Yes, online. Log in with the same username on another phone and you’ll find it there.</p></details>
-  <details name="aide" id="nouveautes"><summary>Version 1.8: what’s new?</summary><ul>
+  <details name="aide" id="nouveautes"><summary>Version 1.9: what’s new?</summary><ul>
+    <li>Slow connection: a photo that can’t be sent no longer blocks adding other cards.</li>
     <li>Safer exports: while an email is being sent, the app waits before sending another one. No card leaves your list without being sent.</li>
     <li>Fewer logouts when the app is open in two tabs.</li>
   </ul></details>
@@ -379,7 +380,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes-en.js?v=f1f84e3b"></script><script src="cartes-ja-en.js?v=8a4dba42"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-30T00:25:33.277Z";
+const VERSION = "2026-12-30T00:37:07.978Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours
@@ -715,6 +716,7 @@ const vibrer = ms => navigator.vibrate?.(ms); // Android seulement : Safari ne l
 // Message en haut de l'écran. ms = 0 : reste jusqu'au prochain taire(). action : [texte, fonction], pour annuler
 let finMessage;
 const taire = () => $('msg').classList.remove('vu');
+$('msg').onclick = e => { if (!e.target.closest('button')) taire(); }; // il recouvre la croix de la fiche : le toucher la libère
 function dire(texte, ms = 3000, { signe, action } = {}) {
   clearTimeout(finMessage);
   $('msg').replaceChildren(...signe ? [icone(signe, signe)] : [], el('span', { textContent: texte }), ...action ? [el('button', { textContent: action[0], onclick: () => { taire(); action[1](); } })] : []);
@@ -1077,7 +1079,7 @@ function reduire(source, l, h, x = 0, y = 0) {
 // shortcut: 1 Go gratuit partagé avec whatstock (environ 3 000 photos), effacer les anciennes ou changer d'hébergeur avant l'ouverture au public
 async function envoyer(blob) {
   const cle = await jeton(), chemin = `photos/${session.id}/${crypto.randomUUID()}.jpg`;
-  const r = await fetch(`${SUPABASE}/storage/v1/object/${chemin}`, { method: 'POST', headers: { apikey: CLE_PUBLIQUE, authorization: 'Bearer ' + cle, 'content-type': 'image/jpeg' }, body: blob });
+  const r = await fetch(`${SUPABASE}/storage/v1/object/${chemin}`, { method: 'POST', headers: { apikey: CLE_PUBLIQUE, authorization: 'Bearer ' + cle, 'content-type': 'image/jpeg' }, body: blob, signal: AbortSignal.timeout(60000) }); // coincée, elle bloquerait « Ajouter » pour toutes les cartes
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'server unavailable (' + r.status + ')');
   return `${SUPABASE}/storage/v1/object/public/${chemin}`;
 }

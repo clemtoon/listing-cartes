@@ -189,6 +189,7 @@ create policy "testeurs : modifier ses lots" on public.lots for update to authen
   using (qui = (select auth.uid()) and (select auth.jwt()) -> 'app_metadata' -> 'testeur' = 'true'::jsonb) with check (qui = (select auth.uid()));
 
 -- Sauvegarde de chaque nuit : comptes, listes et retours, 14 jours. Répare une erreur ou un bug, pas la perte du projet entier (même base).
+-- Sans les mots de passe lisibles : la copie part dans l'historique d'un dépôt GitHub, et la version chiffrée suffit pour rendre un compte
 -- shortcut: chaque copie est complète, à alléger si les listes dépassent quelques dizaines de Mo (base gratuite : 500 Mo)
 create table private.sauvegardes (quand timestamptz primary key default now(), donnees jsonb not null);
 alter table private.sauvegardes enable row level security;
@@ -196,8 +197,8 @@ revoke all on private.sauvegardes from public, anon, authenticated;
 
 create function private.sauvegarder() returns void language sql set search_path = '' as $$
   insert into private.sauvegardes (donnees) select jsonb_build_object(
-    'comptes', (select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email, 'encrypted_password', u.encrypted_password, 'raw_app_meta_data', u.raw_app_meta_data, 'created_at', u.created_at, 'mdp', m.mdp)), '[]')
-      from auth.users u left join private.mots_de_passe m on m.qui = u.id where u.raw_app_meta_data -> 'testeur' = 'true'::jsonb),
+    'comptes', (select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email, 'encrypted_password', u.encrypted_password, 'raw_app_meta_data', u.raw_app_meta_data, 'created_at', u.created_at)), '[]')
+      from auth.users u where u.raw_app_meta_data -> 'testeur' = 'true'::jsonb),
     'lots', (select coalesce(jsonb_agg(l), '[]') from public.lots l),
     'retours', (select coalesce(jsonb_agg(r), '[]') from public.retours r));
   delete from private.sauvegardes where quand < now() - interval '14 days';

@@ -54,6 +54,7 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
           bash tests/tout.sh
       - name: Publier
+        id: publier
         if: steps.cartes.outputs.change
         run: |
           git config user.name 'Robot catalogue'
@@ -69,9 +70,12 @@ jobs:
           { echo "@${GITHUB_REPOSITORY_OWNER}, le catalogue est à jour et en ligne."; echo; tail -n +2 /tmp/resume.txt; echo; grep 'À TRADUIRE' /tmp/catalogue.txt || true; } > /tmp/message.md
           url=$(gh issue create --title "Catalogue : $(head -1 /tmp/resume.txt)" --body-file /tmp/message.md)
           grep -q 'À TRADUIRE' /tmp/catalogue.txt || gh issue close "$url"
+      # Aussi quand le nouveau catalogue est refusé ou que TCGdex ne répond pas : l'ancien catalogue garde des prix frais
       - name: Prix du jour
-        if: '!steps.cartes.outputs.change'
+        id: prix
+        if: "!cancelled() && steps.publier.outcome == 'skipped'"
         run: |
+          git checkout -q -- cartes*.js empreintes*.bin ./*.html
           # tcgcsv.com est tenu par une seule personne : une nuit sans réponse n'est pas une panne, quatre jours si
           node tcgplayer.js || [ $(( $(date +%s) - $(gh api "repos/$GH_REPO/commits?path=cotes.json&per_page=1" --jq '.[0].commit.committer.date | fromdate') )) -lt 345600 ]
           git diff --quiet cotes*.json && exit 0
@@ -82,6 +86,8 @@ jobs:
           git push -q origin HEAD:main
           node tests/en-ligne.js
       - name: Prix chinois arrêtés
+        id: chinois
+        if: '!cancelled()'
         run: |
           [ $(( $(date +%s) - $(gh api "repos/$GH_REPO/commits?path=cotes-zh.json&per_page=1" --jq '.[0].commit.committer.date | fromdate') )) -lt 345600 ] && exit 0
           echo '- CardTrader ne répond plus depuis 4 jours. Clé CARDTRADER expirée ? Le reste du catalogue est à jour.' >> /tmp/resume.txt; exit 1
@@ -90,8 +96,9 @@ jobs:
           gh issue list --state open --search 'in:title "Catalogue : mise à jour bloquée"' --json number --jq '.[].number' | xargs -r -n1 gh issue close --comment 'Réglé au passage suivant.'
       - name: Prévenir d'un blocage
         if: failure()
+        env: { PRIX: "${{ (steps.prix.outcome == 'failure' || steps.chinois.outcome == 'failure') && ', prix arrêtés' || '' }}", PRIX_FAITS: "${{ steps.prix.outcome == 'success' }}" }
         run: |
-          titre='Catalogue : mise à jour bloquée'
+          titre="Catalogue : mise à jour bloquée$PRIX"
           [ -n "$(gh issue list --state open --search "in:title \"$titre\"" --json number --jq '.[].number')" ] && exit 0
-          { echo "@${GITHUB_REPOSITORY_OWNER}, la mise à jour automatique du catalogue s'est arrêtée. Nouvel essai la nuit prochaine."; echo; cat /tmp/resume.txt 2>/dev/null || true; echo; echo "Détail : $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"; } > /tmp/message.md
+          { echo "@${GITHUB_REPOSITORY_OWNER}, la mise à jour automatique du catalogue s'est arrêtée. Nouvel essai la nuit prochaine."; [ "$PRIX_FAITS" = false ] || echo 'Les prix, eux, continuent.'; echo; cat /tmp/resume.txt 2>/dev/null || true; echo; echo "Détail : $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"; } > /tmp/message.md
           gh issue create --title "$titre" --body-file /tmp/message.md

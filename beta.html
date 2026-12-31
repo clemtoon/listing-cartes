@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; child-src 'self'; frame-src 'none'; img-src https: data: blob: 'self'; script-src 'self' 'sha256-IVyQiG+i4R0M+DZG7FCaF9166ZwS7gTMQ9pEVyyGdwk=' 'sha256-dw84VDzsX486uc5wpxHRqDvLrz4qDFqdPfMKzE3rFbI='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://kgxxqzmpqseaukqybikt.supabase.co https://api.tcgdex.net https://script.google.com https://script.googleusercontent.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; child-src 'self'; frame-src 'none'; img-src https: data: blob: 'self'; script-src 'self' 'sha256-IVyQiG+i4R0M+DZG7FCaF9166ZwS7gTMQ9pEVyyGdwk=' 'sha256-S4C3On63gr2a3ZELTRBE1frM0jr7e9EMlEigEMy9D8w='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://kgxxqzmpqseaukqybikt.supabase.co https://api.tcgdex.net https://script.google.com https://script.googleusercontent.com">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -381,7 +381,7 @@ main > header > *, main > .corps > :not(.barre), .vide, #lots { animation: entre
 <script src="cartes.js?v=aba183ed"></script>
 <script>
 // Mise à jour auto : ouverte depuis l'écran d'accueil, l'app reste en mémoire des jours sans que l'iPhone recharge la page
-const VERSION = "2026-12-30T00:25:33.277Z";
+const VERSION = "2026-12-31T02:37:54.186Z";
 const dejaTentee = new URLSearchParams(location.search).get('v'); // version pour laquelle on vient de recharger : pas de boucle si le serveur donne encore l'ancienne
 if (dejaTentee) history.replaceState(null, '', location.pathname);
 let verifiee = 0; // dernière vérification réussie ou en cours
@@ -957,7 +957,7 @@ $('retour').onsubmit = async e => {
 const MAX = 60, EXEMPLES = { fr: [['base3', '5'], ['sv03.5', '006'], ['sv03.5', '025']], en: [['base3', '5'], ['sv03.5', '006'], ['sv03.5', '025']], ja: [['SV2a', '025'], ['SV2a', '006'], ['SV4a', '331']], zh: [['151C', '025'], ['151C', '006'], ['CSV8', '251']] }; // cartes en éventail à l'accueil
 let parLangue = [], prete = Promise.resolve(); // prete : cartes de la langue choisie chargées
 // Les cartes anglaises et chinoises ne sont chargées dans l'app française que si on les demande, pour ne pas l'alourdir
-const A_CHARGER = US ? {} : { en: { src: 'cartes-en.js?v=f1f84e3b', lire: () => [CATALOGUE_EN, deplier(CATALOGUE_EN)] }, zh: { src: 'cartes-zh.js?v=fe6536ee', lire: () => [CATALOGUE_ZH, CATALOGUE_ZH.flatMap(deplierZh)] } };
+const A_CHARGER = US ? {} : { en: { src: 'cartes-en.js?v=f1f84e3b', lire: () => [CATALOGUE_EN, deplier(CATALOGUE_EN)] }, zh: { src: 'cartes-zh.js?v=08eaceae', lire: () => [CATALOGUE_ZH, CATALOGUE_ZH.flatMap(deplierZh)] } };
 const chargerCartes = l => new Promise((ok, ko) => document.head.append(el('script', { src: A_CHARGER[l].src, onload: ok, onerror: () => ko(new Error()) }))).then(() => {
   if (!A_CHARGER[l]) return; // demandées deux fois de suite
   const [extensions, cartes] = A_CHARGER[l].lire(); delete A_CHARGER[l];
@@ -1014,7 +1014,7 @@ $('q').onkeydown = e => { if (e.key === 'Enter') $('res').querySelector('.choix'
 
 /* --- Reconnaissance (beta.html) --- */
 const SUR = .06; // écart de ressemblance avec la 2e carte à partir duquel la 1re est presque toujours la bonne
-const ouvrier = PREMIUM ? new Worker('reconnaissance.js?v=949b5fdd') : null, EMPREINTES = {"fr":["empreintes.bin?v=989b5886",0,20233],"ja":["empreintes.bin?v=989b5886",20233,40133],"en":["empreintes-en.bin?v=d18444bf",0,21439],"zh":["empreintes-zh.bin?v=b05ade48",0,12896]}; // langue : [fichier, première carte, fin]. ouvrier : reconnaissance.js, hors de l'écran
+const ouvrier = PREMIUM ? new Worker('reconnaissance.js?v=949b5fdd') : null, EMPREINTES = {"fr":["empreintes.bin?v=989b5886",0,20233],"ja":["empreintes.bin?v=989b5886",20233,40133],"en":["empreintes-en.bin?v=d18444bf",0,21439],"zh":["empreintes-zh.bin?v=88ed7fc4",0,12900]}; // langue : [fichier, première carte, fin]. ouvrier : reconnaissance.js, hors de l'écran
 let recto = null, tour = 0; // cadrages de la face, pour recommencer si on change de langue
 
 async function demarrer() {
